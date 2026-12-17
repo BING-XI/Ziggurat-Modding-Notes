@@ -54,6 +54,9 @@ included, with a skipdata disassembly of the whole function)
                 kind 1 ability, fixed id   ATK [ebp-0xD], DAM [ebp-0xC]
                 kind 2 spell,   fixed id   ATK [ebp-0x16], DAM [ebp-0x15]; spell id in the table
                 kind 4 ability, id [msg+0xC]   kind 5 spell, id [msg+0xC]     ([ebp-8] = message)
+                kind 6 spell, as kind 2 unless [msg+0x10] = 'BANE', then id [msg+0xC]: the test
+                       build_deathfire_tc.py's c_hid makes at the two PILLAR_SITES (0x405F06,
+                       0x432CC7), so Pillar of Banefire's hits carry its own name
                 kind 3 fire tick (0x31007)  ATK [[0x4693C4]+4] = TCAttack[1], DAM [[0x4693FC]+4]
               Source = [msg+8] (vanilla itself dereferences its +0x4C, so it is a TCombatUnit);
               the fire tick's source is a TCombatFire and is not read ("Fire").
@@ -90,11 +93,13 @@ bodies use one anchor each for literals, AoWHSSet and nothing else.  No absolute
 
 Caves: AoWEPACK 0x5589D000-0x5589D7FF exclusive (stubs, literals 0x5589D010, sg_log 0x5589D290,
 ms_log 0x5589D4F0); AoWTCPCK 0x0043B200-0x0043B5BF exclusive (cave_int 0x43B200, cave_abs 0x43B278,
-cave_wall 0x43B34C, cave_str 0x43B368, cave_ter 0x43B384, sg_common 0x43B3AC, tables 0x43B4B4).
+cave_wall 0x43B34C, cave_str 0x43B368, cave_ter 0x43B384, sg_common 0x43B3AC, tables 0x43B4CC, end
+0x43B59C).
 --apply writes AoWEPACK first; --undo unhooks AoWTCPCK first.  The AoWEPACK half has no hook, so its
 dry run prints "state: VANILLA" even when installed -- read its "slot: our caves" line instead.
 Applied 2026-10-14; --undo/--apply round trip, build_relocfix.py --audit (0) and rng_audit.py
---owners (no new site) clean.
+--owners (no new site) clean.  Re-applied 2026-11-19 for kind 6 (AoWTCPCK zone only, 300 bytes;
+AoWEPACK unchanged); both audits clean again.
 No writable state (the TC BSS 0x46C920-0x46C9FF offered to P4 is NOT used).
 Requires build_combatlog_lib.py (cl_* entries 0x5589AC00..) and build_combatlog_dll.py's roll capture.
 
@@ -106,19 +111,25 @@ FORWARD HAZARDS
     scan asserts the expected list and aborts on any change).
   * build_combatlog_wallcrush.py owns the Wall Crushing call (return 0x40A29F); the two must stay
     disjoint -- do not add 0x40A29F to the table.
-  * build_flamingskull.py (2026-10-19) turns the `mov edx,0x18` before Hurl Boulder's GetAbility in
-    both MapFieldMsgProcs (0x405E0A, 0x432BC5) into `call cave_hid` (0x43B7A0).  hid_id() matches
-    cave_hid's shape and takes its fallback 0x18, so the tables are byte-identical with or without
-    Flaming Skull (checked against the root copy 2026-10-23) and either script may be applied or
-    undone first.  Before that, this script died at import with "no id before GetAbility/GetSpell
-    at 00405E0F".  Reshaping cave_hid brings that abort back: update HID_SHAPE with it.
-  * ⚠ OPEN (2026-10-25): build_deathfire_tc.py turned the `mov edx,0x75` before GetSpell at
-    0x405F06 (and three more sites) into `call 0x43E8A0`, a different shape (`cmp [edx+0x10],
-    'BANE'`, fallback 0x75).  hid_id() does not match it, so this script now dies at import with
-    "no id before GetAbility/GetSpell at 00405F0B" -- dry run, --apply and --undo alike.  The
-    installed caves are unaffected (a 5-byte mov became a 5-byte call; no SetHitPoints return
-    address moved; hooks 0x405AE4/0x432930/0x410138 checked live).  Teach hid_id() that shape
-    before re-running this script.
+  * Hid calls.  Two scripts turn the `mov edx,imm` id load before a GetAbility/GetSpell in both
+    MapFieldMsgProcs into a 5-byte call to a cave that returns that id unless the message is theirs:
+      build_flamingskull.py (2026-10-19)  `mov edx,0x18` before Hurl Boulder's GetAbility, 0x405E0A
+                                          and 0x432BC5 -> cave_hid 0x43B7A0
+      build_deathfire_tc.py (2026-10-25)  `mov edx,0x75` before Triple Fireball's GetSpell, 0x405F06
+                                          and 0x432CC7 -> c_hid 0x43E8A0 ([msg+0xC] when [msg+0x10]
+                                          = 'BANE')
+    hid_id() matches each cave against its HID_SHAPES entry (only before its own call kind, and
+    c_hid only at a PILLAR_SITE) and takes the fallback.  A GetSpell whose id is loaded at a
+    PILLAR_SITE is kind 6 whether c_hid or vanilla's `mov edx,0x75` loads it, so the tables are
+    byte-identical with or without either script (checked 2026-11-19 with both sites reverted in
+    memory), and the three may be applied or undone in any order.  A call it cannot match aborts
+    at import with "no id before GetAbility/GetSpell at <addr>: call <cave>" (dry run, --apply and
+    --undo alike); reshaping either cave brings that back: update HID_SHAPES with it.  This script
+    aborted that way at 00405F0B from 2026-10-25 until c_hid's shape was added on 2026-11-19.
+  * sg_common's kind 6 repeats c_hid's test: marker 'BANE' (PILLAR_MARKER) at msg+0x10, spell id
+    at msg+0xC.  The HID_SHAPES pattern pins both offsets and the marker, and the import checks
+    build_deathfire_tc.py's MARKER and HID_SITES against PILLAR_MARKER / PILLAR_SITES, so a change
+    there aborts this script until both are updated.
 
     python build_scripts/build_combatlog_siege.py            dry run + state, both modules
     python build_scripts/build_combatlog_siege.py --apply
@@ -469,11 +480,17 @@ FN_TERSHP = (0x00410138, 0x0041014F)
 MFMP_WALL = (0x00405D04, 0x004062FC)
 MFMP_STR = (0x00432AA8, 0x004331CC)
 
-AB, SP, FIRE, ABM, SPM = 1, 2, 3, 4, 5
-EXPECT_WALL = [(0x405DF8, AB, 0x41), (0x405E76, AB, 0x18), (0x405EF4, AB, 0x2C), (0x405F6F, SP, 0x75),
+AB, SP, FIRE, ABM, SPM, SPH = 1, 2, 3, 4, 5, 6
+PILLAR_SITES = (0x00405F06, 0x00432CC7)   # build_deathfire_tc.py's c_hid sites in the two procs
+PILLAR_MARKER = 0x454E4142                # 'BANE' at msg+0x10 -> the spell id is msg+0xC
+_t = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "build_deathfire_tc.py")).read()
+assert re.search(r"\bMARKER\s*=\s*0x%X\b" % PILLAR_MARKER, _t) and all(
+    re.search(r"\bHID_SITES\s*=\s*\[[^\]]*\b0x%08X\b" % a, _t) for a in PILLAR_SITES), \
+    "build_deathfire_tc.py's MARKER or HID_SITES moved: update PILLAR_MARKER / PILLAR_SITES"
+EXPECT_WALL = [(0x405DF8, AB, 0x41), (0x405E76, AB, 0x18), (0x405EF4, AB, 0x2C), (0x405F6F, SPH, 0x75),
                (0x405FFA, AB, 0x1F), (0x406082, SP, 0x71), (0x4060FD, SP, 0x74), (0x406178, SP, 0x7F),
                (0x406200, SP, 0x80), (0x40628B, SP, 0x70), (0x4062F7, FIRE, 0)]
-EXPECT_STR = [(0x432BB3, AB, 0x41), (0x432C34, AB, 0x18), (0x432CB5, AB, 0x2C), (0x432D33, SP, 0x75),
+EXPECT_STR = [(0x432BB3, AB, 0x41), (0x432C34, AB, 0x18), (0x432CB5, AB, 0x2C), (0x432D33, SPH, 0x75),
               (0x432DB4, AB, 0x1F), (0x432E32, SP, 0x71), (0x432ECA, ABM, 0), (0x432F56, SPM, 0),
               (0x432FD4, SP, 0x74), (0x433052, SP, 0x7F), (0x4330D0, SP, 0x80), (0x43315E, SP, 0x70),
               (0x4331C4, FIRE, 0)]
@@ -484,37 +501,58 @@ def _tc_bytes():
     return open(TCPCK, "rb").read()
 
 
-HID_SHAPE = [r"mov edx, dword ptr \[ebp - 8\]", r"mov edx, dword ptr \[edx \+ 0xc\]",
-             r"cmp edx, 0x[0-9a-f]+", r"je (0x[0-9a-f]+)", r"mov edx, (0x[0-9a-f]+)", r"ret"]
+# Hid calls: a later script's `call cave` in place of the `mov edx,imm` id load before GetAbility /
+# GetSpell.  Each cave returns the site's own id unless the message ([ebp-8]) is that script's.
+# (call kind, shape, (index of the jcc, index of the instruction it must target), fallback index,
+#  sites it may stand at or None)
+HID_SHAPES = [
+    # build_flamingskull.py cave_hid 0x43B7A0 (sites 0x405E0A, 0x432BC5): [msg+0xC] if Hurl Flaming
+    # Skull's id, else 0x18
+    (AB, [r"mov edx, dword ptr \[ebp - 8\]", r"mov edx, dword ptr \[edx \+ 0xc\]",
+          r"cmp edx, 0x[0-9a-f]+", r"je (0x[0-9a-f]+)", r"mov edx, (0x[0-9a-f]+)", r"ret"], (3, 5), 4,
+     None),
+    # build_deathfire_tc.py c_hid 0x43E8A0: [msg+0xC] if [msg+0x10] holds PILLAR_MARKER (Pillar of
+    # Banefire), else 0x75.  sg_common repeats this test for kind SPH, so the marker and both
+    # offsets are pinned here.
+    (SP, [r"mov edx, dword ptr \[ebp - 8\]", r"cmp dword ptr \[edx \+ 0x10\], 0x%x" % PILLAR_MARKER,
+          r"jne (0x[0-9a-f]+)", r"mov edx, dword ptr \[edx \+ 0xc\]", r"ret", r"mov edx, (0x[0-9a-f]+)",
+          r"ret"], (2, 5), 5, PILLAR_SITES),
+]
 
 
-def hid_id(d, md, prev):
-    """build_flamingskull.py turns `mov edx,0x18` before GetAbility into `call cave_hid` (H1 0x405E0A,
-    H3 0x432BC5): EDX := [msg+0xC] if it is Hurl Flaming Skull's id, else 0x18.  Given that call,
-    return the fallback id, so the table is the same with or without Flaming Skull; else None."""
+def hid_id(d, md, prev, prev_at, kind):
+    """Given `call cave` at prev_at as the last EDX load before a GetAbility (kind AB) / GetSpell (SP),
+    return the fallback id of the HID_SHAPES entry the cave matches, so the table is the same with
+    or without that script; else None.  A match at a site the entry does not list aborts."""
     m = re.fullmatch(r"call (0x[0-9a-f]+)", prev or "")
     if not m:
         return None
     t = int(m.group(1), 16)
     o = P.va2off(d, t)
-    ins = list(md.disasm(bytes(d[o:o + 0x20]), t))[:len(HID_SHAPE)]
-    got = [re.fullmatch(p, ("%s %s" % (x.mnemonic, x.op_str)).strip()) for p, x in zip(HID_SHAPE, ins)]
-    if len(ins) < len(HID_SHAPE) or not all(got) or int(got[3].group(1), 16) != ins[5].address:
-        return None
-    return int(got[4].group(1), 16)
+    for k, shape, (jcc, dst), fb, sites in HID_SHAPES:
+        ins = list(md.disasm(bytes(d[o:o + 0x20]), t))[:len(shape)]
+        if k != kind or len(ins) < len(shape):
+            continue
+        got = [re.fullmatch(p, ("%s %s" % (x.mnemonic, x.op_str)).strip()) for p, x in zip(shape, ins)]
+        if all(got) and int(got[jcc].group(1), 16) == ins[dst].address:
+            assert sites is None or prev_at in sites, "hid call %08X -> %08X at an unlisted site" % (prev_at, t)
+            return int(got[fb].group(1), 16)
+    return None
 
 
 def scan_table(d, fn, shp, expect):
     """Derive (ret, kind, atk_off, id) for every SetHitPoints call in a MapFieldMsgProc and assert
     the pattern vanilla uses: id -> GetAbility/GetSpell -> GetCombatInfo -> ExecuteDamageRole with
-    ATK [ebp+off] / DAM [ebp+off+1], or the fire tick's TCAttack/TCDamage cells.  An ability id
-    loaded by Flaming Skull's cave_hid reads as its fallback (hid_id)."""
+    ATK [ebp+off] / DAM [ebp+off+1], or the fire tick's TCAttack/TCDamage cells.  An id loaded by
+    a hid call (Flaming Skull's cave_hid, Deathfire's c_hid) reads as its fallback (hid_id).  A
+    GetSpell whose id is loaded at a PILLAR_SITE, by c_hid or by vanilla's `mov edx,0x75`, is kind
+    SPH, so the table is the same with or without Deathfire."""
     from capstone import Cs, CS_ARCH_X86, CS_MODE_32
     md = Cs(CS_ARCH_X86, CS_MODE_32)
     md.skipdata = True
     o = P.va2off(d, fn[0])
     ins = list(md.disasm(bytes(d[o:o + fn[1] - fn[0]]), fn[0]))
-    out, st, prev = [], {}, None
+    out, st, prev, prev_at = [], {}, None, None
     for x in ins:
         s = "%s %s" % (x.mnemonic, x.op_str)
         if x.mnemonic == "call" and x.op_str in (hex(GETABILITY_T), hex(GETSPELL_T)):
@@ -523,8 +561,11 @@ def scan_table(d, fn, shp, expect):
                 st = {"kind": kind + 3, "id": 0}
             else:
                 m = re.fullmatch(r"mov edx, (0x[0-9a-f]+)", prev or "")
-                hid = hid_id(d, md, prev) if kind == AB and not m else None
+                hid = hid_id(d, md, prev, prev_at, kind) if not m else None
                 assert m or hid is not None, "no id before GetAbility/GetSpell at %08X: %s" % (x.address, prev)
+                if prev_at in PILLAR_SITES:
+                    assert kind == SP, "Pillar site %08X no longer loads a spell id" % prev_at
+                    kind = SPH
                 st = {"kind": kind, "id": int(m.group(1), 16) if m else hid}
         m = re.fullmatch(r"movsx edx, byte ptr \[ebp - (0x[0-9a-f]+)\]", s)
         if m:
@@ -542,7 +583,7 @@ def scan_table(d, fn, shp, expect):
             out.append((x.address + 5, st["kind"], st["atk"], st["id"]))
             st = {}
         if s.startswith("mov edx, ") or x.mnemonic == "call":
-            prev = s                      # the last EDX load (or call) before the next call
+            prev, prev_at = s, x.address  # the last EDX load (or call) before the next call
     got = [(a, k, i) for a, k, _o, i in out]
     assert got == expect, "MapFieldMsgProc %08X changed:\n  got    %s\n  expect %s" % (
         fn[0], [(hex(a), k, hex(i)) for a, k, i in got], [(hex(a), k, hex(i)) for a, k, i in expect])
@@ -725,7 +766,14 @@ def t_caves():
         jmp  sc_s9
     sc_s2:
         cmp  ecx, {SPM}
+        je   sc_msg
+        cmp  ecx, {SPH}
         jne  sc_s9
+        movzx eax, word ptr [edi+6]
+        mov  edx, [ebp-8]
+        cmp  dword ptr [edx+0x10], 0x{PILLAR_MARKER:X}
+        jne  sc_s9
+    sc_msg:
         mov  eax, [ebp-8]
         mov  eax, [eax+0x0C]
     sc_s9:

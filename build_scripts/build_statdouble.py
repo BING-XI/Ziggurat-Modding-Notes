@@ -51,6 +51,7 @@ USAGE
     python build_statdouble.py --undo      surgical revert of every applied stage
 """
 import os, sys, json, zlib, shutil, struct, argparse, subprocess
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -356,7 +357,7 @@ def main():
                 n += 1
         marker_clear(dll)
         for nm, f in MODULE_PATHS.items():
-            open(f, "wb").write(bytes(mods[nm]))
+            write_atomic(f, bytes(mods[nm]))
         nd = 0
         if 2 in done:
             for fn, (path, d, sites) in pfs_state.items():
@@ -399,7 +400,7 @@ def main():
                   % (e["module"], e["immVA"], e["live"], e["newValue"],
                      str(e.get("what", ""))[:58]))
         for nm, f in MODULE_PATHS.items():
-            open(f, "wb").write(bytes(mods[nm]))
+            write_atomic(f, bytes(mods[nm]))
         print("\nREPAIRED -- %d immediate(s) written. Marker untouched." % len(stale))
         return
 
@@ -432,7 +433,7 @@ def main():
         nw += 1
     marker_write(dll, mask | sum(stage_bit(s) for s in pending))
     for nm, f in MODULE_PATHS.items():
-        open(f, "wb").write(bytes(mods[nm]))
+        write_atomic(f, bytes(mods[nm]))
 
     nd = 0
     if 2 in pending:

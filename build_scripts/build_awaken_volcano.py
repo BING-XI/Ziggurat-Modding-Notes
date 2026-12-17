@@ -103,6 +103,9 @@ Couplings
     retarget of TAbstractUnit.ExecuteDamageRole's core roll (0x55781B0D).  Without them the d20
     becomes a to-hit roll of up to 20 points; undo this script before build_flight_fall.py.
   * build_gripofwinter.py / build_raiseterrain_ug_earth.py own the other TFrozenWaterHS caves.
+  * build_firestorm_lava.py chains the TFrozenWaterHS Show slot in front of ENTRY["show"] (its E_SHOW
+    0x558E000F draws its own Desert/Lava markers and passes the rest here).  Accepted as applied
+    the same way as the Moon's; --undo refuses while it is there (undo build_firestorm_lava.py first).
 
 Unproven, static checks cannot reach it: the swap's redraw, the shimmer's draw order against the
 volcano sprite, shunts onto hexes PlaceEx refuses, new parties of AI players (no AI group), and the
@@ -1361,16 +1364,22 @@ if __name__ == "__main__":
     print("  core %08X, %d of %d B; entries %s" % (SLOT[0], len(CAVES[0][2]), SLOT[1] - SLOT[0],
           ", ".join("%s %08X" % (n, v) for n, v in ENTRY.items())))
     checks()
-    # build_blazing_moon.py's cave_msg (pinned there) chains in front of ENTRY["msg"]: an accepted
-    # applied state for SLOT_MSG; --apply and --undo refuse while it is in place.
-    MOON_MSG = 0x558C51C0
+    # Entries pinned in other scripts that chain in front of ours: build_blazing_moon.py's cave_msg
+    # before ENTRY["msg"], build_firestorm_lava.py's E_SHOW before ENTRY["show"].  Each is an
+    # accepted applied state for its slot; --undo, and an --apply that is not a re-tune, refuse
+    # while one is in place.
+    CHAINS = ((SLOT_MSG, 0x558C51C0, "build_blazing_moon.py"),
+              (FW_SHOW_SLOT, 0x558E000F, "build_firestorm_lava.py"))
     _d = open(P.TARGET, "rb").read()
-    if _d[P.va2off(_d, SLOT_MSG):P.va2off(_d, SLOT_MSG) + 4] == pk(MOON_MSG):
-        HOOKS = [(va, van, pk(MOON_MSG) if va == SLOT_MSG else new) for va, van, new in HOOKS]
-        # A re-tune of the core in place (every hook already ours or the Moon's, the pinned entries
-        # unmoved) rewrites only the slot, so the chain survives it. Anything else would break it.
+    held = [c for c in CHAINS if _d[P.va2off(_d, c[0]):P.va2off(_d, c[0]) + 4] == pk(c[1])]
+    if held:
+        swap = {s: pk(v) for s, v, _w in held}
+        HOOKS = [(va, van, swap.get(va, new)) for va, van, new in HOOKS]
+        # A re-tune of the core in place (every hook already ours or a chain's, the pinned entries
+        # unmoved) rewrites only the slot, so the chains survive it. Anything else would break them.
         retune = all(_d[P.va2off(_d, va):P.va2off(_d, va) + len(new)] == new for va, _v, new in HOOKS)
-        if "--undo" in sys.argv or ("--apply" in sys.argv and not retune):
-            sys.exit("REFUSED: build_blazing_moon.py chains through %08X; undo it first." % SLOT_MSG)
-        print("  chained: build_blazing_moon.py holds %08X (accepted as applied)" % SLOT_MSG)
+        for s, _v, who in held:
+            if "--undo" in sys.argv or ("--apply" in sys.argv and not retune):
+                sys.exit("REFUSED: %s chains through %08X; undo it first." % (who, s))
+            print("  chained: %s holds %08X (accepted as applied)" % (who, s))
     run("build_awaken_volcano", HOOKS, CAVES, SLOT, INTERIOR, reloc_ok=RELOC_OK)

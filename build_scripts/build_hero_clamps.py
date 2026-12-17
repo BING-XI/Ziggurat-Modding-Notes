@@ -61,6 +61,7 @@ import os, sys, struct, shutil, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from build_statdouble import kill_aow  # noqa: E402
+from aowepack_patch import write_atomic  # noqa: E402
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(os.path.join(HERE, "..", ".."))
 BACKUP_DIR = os.path.join(GAME, "backups")   # rule 2026-09-03: snapshots live here, never the game root
@@ -156,7 +157,7 @@ def main():
             "%s: value %d is not an encodable imm8 -- 83 /7 sign-extends it and movsx reads it back, "
             "which would INVERT the clamp from a cap into a force. Re-encode the site instead." % (_t, w))
         d[co] = w; d[mo] = w
-    open(TARGET, "wb").write(bytes(d))
+    write_atomic(TARGET, bytes(d))
     print("\n%s -- %d bounds (%d immediates) written."
           % ("UNDONE (ladder[0] everywhere)" if a.undo else "APPLIED (targets)",
              len(rows), 2 * len(rows)))

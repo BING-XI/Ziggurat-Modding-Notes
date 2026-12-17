@@ -9,7 +9,10 @@ THE RULES
     A -> C' and C' -> A        down into the chasm and up out of it
     X' -> X and X -> X'        up and down the wall beside a chasm
   "Above" and "beneath" follow the level chain Firmament 3 / Surface 0 / Caverns 1 / Depths 2 /
-  Abyss 4, skipping levels disabled in the map's mask ([map+0x41C]) as flight does.  The landing
+  Abyss 4 / Dungeon I..XXIV 6..29, skipping missing slots and slots disabled in the map's mask
+  ([map+0x41C]) as flight does: k_next is a jmp to build_maplevel4.py v6's shared walk
+  (twin_strict 0x55844100, 2026-11-01; cave_links is padded to its old 0x360 B so the other two
+  caves did not move).  The landing
   hex is priced with the party's own movement table (Tunneling for Earth, Swimming for water ...)
   and is never a chasm or the border.  Every moving unit needs Mountaineering (move-type bit 0x20);
   with a transport only the transport does (vanilla's transport rule, TArmy.MoveTypes).  A climb
@@ -41,6 +44,15 @@ THE PATH SEARCH -- links, as caves, teleporters and one-hex bridges are
   M < 4 = no climb).  r = what is left of the turn at the hex: m0 - d, or M - ((d - m0) mod M) in
   a later turn.  cost = r when r >= 4, else r + M (wait out the turn, climb the next).  So the
   landing's cost is the end of a turn, and turn markers after a climb are right.
+  r + M is capped at 127 (applied 2026-12-06): the path keeps each step's cost in one signed byte
+  (TMoveControl.CalculatePathEx 0x5574630B `sub al,[ebp-0x24]` / `mov [entry+3],al`).  Since
+  build_army_mp_cap.py, M can be up to 127, and r + M up to 130 would read back as -126..-128.  A
+  capped landing still falls in the right turn (127 - r <= M whenever the cap bites), 1-3 points
+  short of its end; only a party whose every unit has 125-127 maximum movement meets the cap.
+  The cap is 10 bytes at the end of k_cost in cave_links; cave_links stays inside its 0x360
+  padding, so cave_walk and cave_drain keep their addresses.  Applied by patching a copy and
+  renaming it over the live module, since the editor was open; build_relocfix.py --audit total 0;
+  a hidden copy launched to the main menu.
 
 THE EXECUTION
   The army only walks as far as build_patch.py's TrueReachPos (cave 0x5580D75A) allows; its
@@ -62,7 +74,8 @@ RNG: none.  PIC: one call/pop anchor per cave, rel32 calls.  Slot 0x558B9000-0x5
 exclusive.  Surgical --undo.
 
 Unproven: what the player's view does when a pathed climb moves the selected army to another
-level; the cost of the extra checks in AI searches for climbing armies.
+level; the cost of the extra checks in AI searches for climbing armies; whether a capped climb's
+path draws a cheap step after the landing in the same turn (cave_drain still stops the army).
 
     python build_scripts/build_chasm_climb.py            dry run + state
     python build_scripts/build_chasm_climb.py --apply
@@ -89,10 +102,9 @@ CHASM, BORDER = 0x0B, 0x0F
 MOUNTAIN_ON_GRASS = 0x31 + 1 * 16 + 0     # [mc + this] = the mover's grass x mountain cost
 MT_MOUNTAINEER = 0x20
 MIN_MP = 4
-MASK_OFF = 0x41C
-NO = 0xFF
-UP_T = bytes([3, 0, 1, NO, 2])
-DN_T = bytes([1, 2, 4, 0, NO])
+STEP_MAX = 0x7F                  # a path step's cost is a signed byte (CalculatePathEx 0x5574631A)
+TWIN_STRICT = 0x55844100         # build_maplevel4.py v6: the shared level walk (EAX slot, DL down)
+LINKS_SIZE = 0x360               # cave_links keeps its size, so cave_walk / cave_drain stay put
 
 LINK_SITES = {"hexagon": (0x557458CE, 0x557456F8, 0x557458E6),
               "external": (0x55745A88, 0x55745928, 0x55745AE8),
@@ -378,6 +390,9 @@ def build_links(va):
         cmp  eax, {MIN_MP}
         jge  kc_ret
         add  eax, edi
+        cmp  eax, {STEP_MAX}
+        jle  kc_ret
+        mov  eax, {STEP_MAX}
         jmp  kc_ret
     kc_no:
         or   eax, -1
@@ -387,37 +402,11 @@ def build_links(va):
         ret
 
     k_next:
-        push ecx
-        push esi
-        mov  ecx, dword ptr [edi+{{MAP}}]
-    kn_loop:
-        cmp  eax, 4
-        ja   kn_no
-        test dl, dl
-        jne  kn_dn
-        movzx eax, byte ptr [edi+eax+{{UPT}}]
-        jmp  kn_t
-    kn_dn:
-        movzx eax, byte ptr [edi+eax+{{DNT}}]
-    kn_t:
-        cmp  eax, {NO:#x}
-        je   kn_no
-        mov  esi, dword ptr [ecx+0x10]
-        cmp  eax, dword ptr [esi+0x14]
-        jge  kn_no
-        movzx esi, byte ptr [ecx+{MASK_OFF:#x}]
-        bt   esi, eax
-        jb   kn_loop
-        jmp  kn_ret
-    kn_no:
-        or   eax, -1
-    kn_ret:
-        pop  esi
-        pop  ecx
-        ret
+        jmp  {TWIN_STRICT:#x}
     """
-    return pic(src, va, "edi", {"MAP": AOWHSMAP, "UPT": ("TAIL", 0), "DNT": ("TAIL", 8)},
-               UP_T + b"\0" * 3 + DN_T + b"\0" * 3)
+    code = pic(src, va, "edi", {"MAP": AOWHSMAP})
+    assert len(code) <= LINKS_SIZE, "cave_links outgrew its 2026-10-25 size"
+    return code + b"\xCC" * (LINKS_SIZE - len(code))
 
 
 def build_walk(va):
@@ -545,4 +534,6 @@ assert max(va + len(b) for _n, va, b in CAVES) <= SLOT[1]
 if __name__ == "__main__":
     print("  layout:", ", ".join("%s %08X" % (n, v) for n, v in AT.items()))
     print("  slot used: %d of %d B" % (max(va + len(b) for _n, va, b in CAVES) - SLOT[0], SLOT[1] - SLOT[0]))
+    from aowepack_patch import require_shared_walk
+    require_shared_walk()
     run("build_chasm_climb", HOOKS, CAVES, SLOT, INTERIOR)

@@ -133,6 +133,8 @@ import sys
 from capstone import CS_ARCH_X86, CS_MODE_32, Cs
 from keystone import KS_ARCH_X86, KS_MODE_32, Ks
 
+from aowepack_patch import write_atomic
+
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
@@ -359,7 +361,7 @@ def main():
         blob = old if undo else new
         d[o:o + len(blob)] = blob
         print(f"  wrote {va:08X}  {desc}")
-    open(DLL, "wb").write(bytes(d))
+    write_atomic(DLL, bytes(d))
     print("undone." if undo else "applied.")
     return 0
 

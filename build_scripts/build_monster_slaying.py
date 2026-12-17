@@ -48,6 +48,7 @@ from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import monsterslay as ms
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -110,7 +111,7 @@ def process(path):
     def rd(va, n): o = va2off(secs, va); return bytes(data[o:o + n])
     def wr(va, b): o = va2off(secs, va); data[o:o + len(b)] = b
     def flush():
-        try: open(path, "wb").write(data)
+        try: write_atomic(path, data)
         except PermissionError: print("[x] LOCKED -- close AoW binaries"); return False
         return True
 

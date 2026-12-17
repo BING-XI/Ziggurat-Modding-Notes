@@ -245,8 +245,9 @@ THE ARC MATHS
       * dHXtoHNfast @0x5560E338 returns 1 for dx=0, y2<y1, and HNtoXYTable @0x5562E024 decodes
         to 1=(0,-1) 2=(+1,-1) 3=(+1,0) 4=(0,+1) 5=(-1,0) 6=(-1,-1): direction 1 is North and
         the numbering runs CLOCKWISE. So ARC=(0,5) is front + one step ANTICLOCKWISE in MAP
-        coordinates. Whether that is the left-hand side ON SCREEN still needs the user's eyes --
-        the sprite/display transform is the one link no static read settles (see ARC below).
+        coordinates. ON SCREEN that is the front and the front-LEFT: the owner confirmed it in
+        game on 2026-08-27 (01-combat-maths.md, "Handedness"), which closed the one link no
+        static read settles, the sprite/display transform (see ARC below).
 
 GETTING THE HEXES -- read the fields, never the VMT
     ⚠ On TTacticalCombatUnit, VMT +0x74 is GetResistance and +0x78 is GetDamage. GetXhx/GetYhx
@@ -299,7 +300,9 @@ Release/Ability.pfs
         cave's `mov dword [eax+0x14],6` is decorative from here on. Changing the number is an
         AoWDevEd edit, not a script edit.
       * tag 5 (the info-card text) is owned by build_pfs_typos.py (row for record 186, which
-        appended "75% proc chance in auto combat." 2026-10-14). A text edit is a record-LENGTH
+        appended "75% proc chance in auto combat." 2026-10-14; re-worded 2026-12-17 by
+        build_card_texts_2026_12_17.py: "against ranged attacks coming from the front or
+        front-left. 75% chance per shot in auto-combat."). A text edit is a record-LENGTH
         change -- never through this script, which only rewrites fixed-width values in place
         and finds tag 9 through the record directory, so it survives the text moving it.
 
@@ -314,6 +317,7 @@ Release/Ability.pfs
   The fix is `python build_scripts/build_herodlg_columns.py --apply`.
 """
 import os, sys, struct, shutil, zlib
+from aowepack_patch import write_atomic
 
 # The Windows console defaults to cp1252, which cannot encode the U+26A0 warning sign used in
 # this script's output. Without this, --apply writes its bytes correctly and THEN dies with a
@@ -351,10 +355,10 @@ SEL_TYPES    = 0x03FF        # astUnit..astEditor -- hero-buyable. Ability.pfs t
 # ANTIclockwise = front-LEFT (user, 2026-08-26).
 # The MAP handedness is settled: HNtoXYTable @0x5562E024 decodes 1=(0,-1) 2=(+1,-1) 3=(+1,0)
 # 4=(0,+1) 5=(-1,0) 6=(-1,-1), so direction 1 is North and the numbering runs clockwise; 5 is
-# therefore one step anticlockwise of the facing. The SCREEN handedness is not -- the
-# sprite-set/display transform is the one link no static read settles.
-# ⚠ If the in-game look shows the protected side is the wrong one, flip this to (0, 1) and
-# re-apply. Nothing else changes; --apply rewrites the cave in place.
+# therefore one step anticlockwise of the facing. The SCREEN handedness is settled too: front
+# and front-left on screen, confirmed in game by the owner on 2026-08-27 (01-combat-maths.md,
+# "Handedness"). The sprite-set/display transform was the one link no static read settles.
+# (0, 1) would cover the front and the front-RIGHT; --apply rewrites the cave in place.
 ARC = (0, 5)
 SHIELD_ATK = 5               # points off the attack number when Shield applies (both modes)
 
@@ -1375,7 +1379,7 @@ def main():
             d[p:p + len(new)] = new
 
     try:
-        open(DLL, "wb").write(bytes(d))
+        write_atomic(DLL, bytes(d))
     except PermissionError:
         sys.exit("ABORT: AoWEPACK.dpl is LOCKED. Kill the AoW binaries and re-run:\n"
                  "  Get-Process | Where-Object { $_.ProcessName -match "
@@ -1415,9 +1419,9 @@ NEEDS THE USER'S IN-GAME TEST -- none of this can be checked from the binary:
     same unit from its rear or flank. The front/front-left shots must hit visibly less often
     (-%d ATK is about -%d percentage points on this install -- a step up from the -20pp the
     2026-08-26 build gave, so if it feels unchanged the re-tune did not take).
-  * MANUAL, arc. The protected side must be the FRONT-LEFT one, not the front-RIGHT one. The
-    MAP handedness is settled statically; the on-screen sprite transform is not. If the
-    protected side looks mirrored, set ARC = (0, 1) and re-run --apply (rewrites in place).
+  * MANUAL, arc: settled, nothing to test. The protected side is the front and the FRONT-LEFT
+    on screen; the owner confirmed it in game on 2026-08-27 (01-combat-maths.md,
+    "Handedness"). ARC = (0, 1) would cover the front and the front-RIGHT instead.
   * AUTO-RESOLVE, the new behaviour -- THIS IS THE CHANGE THAT NEEDS THE MOST EYES.
     Before today Shield did nothing at all in auto-resolve. Auto-resolve a battle in which a
     shielded unit is shot at repeatedly and compare with the same battle unshielded: the

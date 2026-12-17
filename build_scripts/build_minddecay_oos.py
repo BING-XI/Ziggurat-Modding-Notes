@@ -225,6 +225,7 @@ import sys
 
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -367,6 +368,11 @@ def rel32(src, dst):
 
 HOOK_NEW = b"\xE9" + rel32(HOOK, CAVE)          # 5-byte jmp, exactly replacing the 5-byte call
 
+# build_thaumaturgy.py calls in from 0x55842084 (the RES read before the roll): accept its call as
+# applied; --undo and a re-tune are refused while it is in place (thaum_chain.py).
+import thaum_chain                               # noqa: E402
+CAVE_CODE = thaum_chain.accept_blob(CAVE, CAVE_CODE, "build_minddecay_oos.py")
+
 
 def load_sections(data):
     e = struct.unpack_from("<I", data, 0x3C)[0]
@@ -500,7 +506,7 @@ def process(path, base):
         print("[u ] %08X hook restored (5 bytes, no orphans): %s" % (HOOK, ORIG.hex(" ")))
         print("[u ] %08X cave_mdroll zeroed (%d B reservation)" % (CAVE, CAVE_ZONE_LEN))
         try:
-            open(path, "wb").write(data)
+            write_atomic(path, data)
         except PermissionError:
             print("[x] LOCKED -- close AoW binaries (AoW.exe/AoWCompat.exe/AoWDevEd.exe)")
             return False
@@ -541,7 +547,7 @@ def process(path, base):
     print("[w ] %08X cave_mdroll (%d B)" % (CAVE, len(CAVE_CODE)))
     print("[w ] %08X hook -> jmp cave: %s" % (HOOK, HOOK_NEW.hex(" ")))
     try:
-        open(path, "wb").write(data)
+        write_atomic(path, data)
     except PermissionError:
         print("[x] LOCKED -- close AoW binaries (AoW.exe/AoWCompat.exe/AoWDevEd.exe)")
         return False

@@ -20,7 +20,7 @@ WHO READS IT -- every reader is a direct `call 0x405ACC` (the method has no VMT 
     TCityWall.MapFieldMsgProc  11 calls, each `ExecuteDamageRole(DAM, ATK - GetDefense)` -- siege
                                shots, spells, blasts, fire ticks (0x405DC6 .. 0x4062BC)
     TCAbTouchMoveTE.LastMove   0x40A260, manual Wall Crushing
-    combat-log caves           0x43B055 (build_combatlog_wallcrush.py), 0x43B48B
+    combat-log caves           0x43B055 (build_combatlog_wallcrush.py), 0x43B4A0
                                (build_combatlog_siege.py) -- they call the same getter, so wall
                                lines now print "vs 0 DEF" with no change of their own
 The AI's Wall Crushing estimate (TWallCrushingAbility.tcGetDamageValueEx @0x557687C8) already used

@@ -108,7 +108,22 @@ TURNUNDEAD_DAM = (0x5576B223, 0x5576B226, 0x5576B229, 0x5576B22C)   # per level 
 # reports what the binary in front of it actually does.
 TURNUNDEAD_CALL = 0x5576B589            # `call GetTurnUndeadDamage` in CreateTurnUndeadCA
 TURNUNDEAD_DAMFN = 0x5576B214           # ... its vanilla target
+# The second roll's attacker term (build_turnundead_resroll.py): `call GetTouchAttack` at
+# TURNUNDEAD_ROLLCALL repointed to TURNUNDEAD_ROLLCAVE = round(casterRES x (bias+level) / den);
+# bias is the imm8 of `add edx,imm8`, den the imm32 of `mov ecx,imm32`.
+TURNUNDEAD_ROLLCALL, TURNUNDEAD_ROLLCAVE = 0x5576B57C, 0x55831000
+TURNUNDEAD_ROLL_BIAS, TURNUNDEAD_ROLL_DEN = 0x55831011, 0x55831019
+# The damage cave (build_turnundead_resdiff.py): `movzx ecx,al / pop eax / sub eax,ecx` (the target's
+# Resistance off the caster's) at TURNUNDEAD_RESDIFF, then `cmp eax,imm8` holding the per-level floor.
+TURNUNDEAD_RESDIFF = 0x5580E2B4
+RESDIFF_SIG, FLOOR_CMP = bytes.fromhex("0fb6c85829c8"), bytes.fromhex("83f8")
 HEAL_AMOUNT = 0x5576C098        # ⚠ a CAP on the HP deficit: min(N, maxHits - currentHits)
+# The second roll of the command abilities (build_command_resroll.py): the `call dword
+# [ecx+0x10C]` (GetTouchAttack) at COMMAND_ROLLCALL in TTouchAbility.CombatTouchRole becomes a
+# call to a cave that tests the ability id (`cmp dword [eax+0xC], id / je`) and, for those ids,
+# returns the user's own combat Resistance. TOUCH_ATK's immediate is then no longer reached for
+# them, so the reader TESTS the call and reads the ids out of the cave it finds.
+COMMAND_ROLLCALL = 0x557681ED
 
 
 def _sections(d):
@@ -217,6 +232,20 @@ def touch(path):
         if o is not None:
             out[aid] = {"atk": str(d[o]), "dam": "-"}
 
+    co = _off(secs, COMMAND_ROLLCALL)
+    if co is not None and d[co] == 0xE8:
+        cave = _off(secs, COMMAND_ROLLCALL + 5 + struct.unpack_from("<i", d, co + 1)[0])
+        k, end = cave, (cave or 0) + 0x40
+        while cave is not None and k < end:
+            if d[k:k + 3] == b"\x83\x78\x0C" and d[k + 4] == 0x74:
+                aid, k = d[k + 3], k + 6
+            elif d[k:k + 3] == b"\x81\x78\x0C" and d[k + 7] == 0x74:
+                aid, k = struct.unpack_from("<I", d, k + 3)[0], k + 9
+            else:
+                break
+            if aid in out:
+                out[aid] = {"atk": "own ATK vs DEF, then RES vs RES", "dam": "-"}
+
     lv = [_off(secs, v) for v in TURNUNDEAD_ATK]
     if all(x is not None for x in lv):
         atk = "/".join(str(d[x]) for x in lv)
@@ -227,6 +256,18 @@ def touch(path):
             hooked = tgt != TURNUNDEAD_DAMFN
         if hooked:
             dam = "RES × level"         # build_turnundead_res.py + _double.py: 2*((L*RES+1)>>1)
+            ro = _off(secs, TURNUNDEAD_RESDIFF)
+            if ro is not None and d[ro:ro + 6] == RESDIFF_SIG:
+                dam = "(RES − target RES) × level"
+                if d[ro + 6:ro + 8] == FLOOR_CMP:
+                    dam += ", at least " + "/".join(str(d[ro + 8] * lv_) for lv_ in (1, 2, 3, 4))
+            rc = _off(secs, TURNUNDEAD_ROLLCALL)
+            if rc is not None and d[rc] == 0xE8 and \
+                    TURNUNDEAD_ROLLCALL + 5 + struct.unpack_from("<i", d, rc + 1)[0] == TURNUNDEAD_ROLLCAVE:
+                bias = d[_off(secs, TURNUNDEAD_ROLL_BIAS)]
+                den = struct.unpack_from("<I", d, _off(secs, TURNUNDEAD_ROLL_DEN))[0]
+                mult = "/".join(("%g" % ((bias + lv_) / den)) for lv_ in (1, 2, 3, 4))
+                atk = "own ATK vs DEF, then RES × %s vs RES" % mult
         else:
             dv = [_off(secs, v) for v in TURNUNDEAD_DAM]
             dam = "/".join(str(d[x]) for x in dv) if all(x is not None for x in dv) else "-"

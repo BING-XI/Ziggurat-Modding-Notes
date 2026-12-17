@@ -49,6 +49,7 @@ import struct, sys
 sys.dont_write_bytecode = True
 import aowepack_patch as P
 from aowepack_patch import asm, run
+import thaum_chain as TC          # build_thaumaturgy.py calls in from the stun cave
 
 STATIC, STUNNED, LIGHTNING = 0x55, 0x5C, 4
 FLAG, RW_ID = 0x17, 0x15
@@ -197,7 +198,7 @@ def main():
     checks(d)
     hooks = [(cell, struct.pack("<I", orig), struct.pack("<I", A[n])) for n, (cell, orig) in SLOTS.items()]
     print("  layout: " + ", ".join("%s %08X" % (n, v) for n, v in A.items()))
-    run("build_staticshield -- Static Shield's stun (AoWEPACK)", hooks, blobs, SLOT, [],
+    run("build_staticshield -- Static Shield's stun (AoWEPACK)", hooks, TC.accept(blobs, "build_staticshield.py"), SLOT, [],
         reloc_ok=[cell for cell, _o in SLOTS.values()])
 
 

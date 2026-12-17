@@ -61,6 +61,7 @@ USAGE
     python build_hitslope5.py --undo     surgical revert (restores 03 C0 / 01 C0 in place)
 """
 import os, sys, shutil, argparse, subprocess
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/build_scripts/)
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
@@ -227,7 +228,7 @@ def main():
             off = va2off(data, va)
             assert data[off:off + 2] == APPLIED, "unexpected bytes at %s" % hex(va)
             data[off:off + 2] = orig
-        open(TARGET, "wb").write(bytes(data))
+        write_atomic(TARGET, bytes(data))
         print("\nUNDONE -- %d sites restored in place (no backup touched)." % len(SITES))
         print("REMINDER: undo build_statdouble.py too, or the two halves disagree.")
         return
@@ -247,7 +248,7 @@ def main():
         off = va2off(data, va)
         assert data[off:off + 2] == orig, "verify-before-write failed at %s" % hex(va)
         data[off:off + 2] = APPLIED
-    open(TARGET, "wb").write(bytes(data))
+    write_atomic(TARGET, bytes(data))
     print("\nAPPLIED -- %d sites, %d bytes.  Curve is now clamp(50 + 5d, 10, 90)." % (len(SITES), 2 * len(SITES)))
     print("\n*** NOW APPLY build_statdouble.py -- do not test the game until both are in. ***")
 

@@ -84,7 +84,8 @@ PIC
 LAYOUT -- slot 0x5589AC00-0x5589AFFF, exclusive to this script (zero, no .reloc, 2026-10-14)
   0x5589AC00  7 entry stubs x 8 B          0x5589AC38  reserved (zero)
   0x5589AC80  literals "?" / "Wall"         0x5589ACA0  bodies, each 16-aligned
-  No writable state.  (AoWEPACK DATA slack 0x558E9BA0-0x558E9BFF was offered and is NOT used.)
+  No writable state.  (AoWEPACK DATA slack 0x558E9BA0-0x558E9BBF was offered and is NOT used;
+  0x558E9BC0-0x558E9BFF went to build_combatlog_breakfree.py's queue on 2026-11-27.)
 
 FORWARD HAZARD
   Once callers exist, --undo would leave them calling zeros.  --undo therefore scans AoWEPACK.dpl for
@@ -513,9 +514,8 @@ def main(argv):
     if a.undo and callers:
         sys.exit("ABORT: callers still reach the library -- undo those features first")
     P.kill_aow()
-    with open(P.TARGET, "r+b") as f:
-        f.seek(zo)
-        f.write(IMAGE if a.apply else bytes(len(IMAGE)))
+    d[zo:zh] = IMAGE if a.apply else bytes(len(IMAGE))
+    P.write_atomic(P.TARGET, d)
     back = open(P.TARGET, "rb").read()
     assert back[zo:zh] == (IMAGE if a.apply else bytes(len(IMAGE))), "slot did not stick"
     print("\n%s" % ("APPLIED" if a.apply else "UNDONE -- slot zeroed"))

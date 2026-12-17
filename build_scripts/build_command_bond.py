@@ -1,20 +1,24 @@
 #!/usr/bin/env python
 r"""
 build_command_bond.py -- control by Seduce / Charm / Dominate (and evil Turn Undead) lasts only
-while the commander does; commanders pay 1 Resistance per unit they hold; Dispel Magic can wrest a
+while the commander does; commanders pay 2 Resistance per unit they hold; Dispel Magic can wrest a
 bound unit away.  AoWEPACK.dpl.  Owner's design 2026-09-25 (Zig notes/02-abilities-modded.md,
 "Command abilities -- limiting permanent control": ideas A, B, E).
 
 TWO NEW ABILITIES, registered at package init (⚠ prove by launching the exe)
     0xBB  Bound       a TCommandedAbility instance (the Seduced/Charmed/Dominated class), mask 0.
                       Its TCommandedAbilityData record, already saved by ReadWrite @0x5576FA8C,
-                      holds [+0x14] the master's unit id (unit+0x18) and [+0x10] the master's
-                      Resistance when the bond was made.  A separate status, not the vanilla
+                      holds [+0x14] the master's unit id (unit+0x18), [+0x10] the master's
+                      Resistance when the bond was made and [+0x18] (a byte, tag 0x17) the
+                      player the unit was taken from: its owner byte +0x24 at the CombatDone that
+                      made the bond, which TCombat.Finalize runs on every object before the
+                      settlement passes re-home anything.  0 = independent, and every bond made
+                      before 2026-11-04 (v1 wrote 0 there).  A separate status, not the vanilla
                       three: re-seizing a bound unit strips the vanilla status (TCommandCA.Execute
                       loop 2 -> Uncommand), so reusing them would launder a bond whenever a
                       re-seizure is reverted in the same battle.
     0xBC  Commanding  a TMultiLevelAbility instance, mask 0.  Level (data [+0xC]) = the number of
-                      live units bound to this unit; Resistance -1 per level.
+                      live units bound to this unit; Resistance -2 per level.
     Spliced at the last direct `call RegisterAbility` in PassiveAb.RegisterPassiveAbilities,
     0x557BCDAF (EBX = the ability control there).  Record ids 197/198: build_command_bond_pfs.py.
     Ceilings: LADDER 0xBD in build_abilityid_ceilings.py and build_tcablist_ceiling.py.
@@ -25,6 +29,10 @@ A  BOND
                    commander (TCombatData.FindID on data [+0x10], a TCombatUnit, not destroyed),
                    bind the unit to it (master id + master's strategic RES), then the vanilla
                    Remove.  Finalize calls CombatDone on every object before its settlement passes.
+                   HOME RULE (2026-11-04, from the owner's PBM report): a bond never ties a unit
+                   to the player it was taken from.  h_bind, moving an existing bond to a master
+                   whose owner is [+0x18] (that player seizing it back, or dispelling it, battle or
+                   map), strips the bond instead; the old master still loses its Commanding level.
     CO 0x5576FB6C  TCommandedAbility.CombatObjectDestroyed -> c_cod: skip for Bound (its [+0x14] is
                    a unit id, not the controller ability id vanilla reads there).
     TN 0x5578F7BE  TArmy.NewTurn's `call UpdateDesertion` -> c_turn.  At the owner's turn start:
@@ -43,18 +51,50 @@ A  BOND
     DT 0x55727591  TCombat.ObjectDestroyed's `call CheckTerminate` -> c_death.  Every combat mode
                    reaches it (TCombat and TFastCombat VMT +0x50; AoWTCPCK's TTacticalCombat
                    thunks to it).  When a TCombatUnit dies, every live unit in the battle bound to
-                   it changes side at once (SetCombatPlayer, CO VMT +0x68) to the opposing combat
-                   player -- independents preferred.  Settlement follows the combat player
-                   (TCombatUnit.Finalize), so the unit ends the battle with that side; if that side
-                   is independent the bond is stripped, otherwise the next turn-start check frees it.
+                   it changes side at once (SetCombatPlayer, CO VMT +0x68) to a combat player on the
+                   opposing side: the player it was taken from (bond [+0x18]) first, then
+                   independents.  Settlement follows the combat player (TCombatUnit.Finalize), so
+                   the unit ends the battle with that side.  Landing with the player it was taken
+                   from or with independents strips the bond; with any other player the bond stays
+                   and that player's next turn-start check turns the unit independent.
+                   Each move is followed by `call 0x558A7000` (EAX = the unit) when
+                   build_combatlog_breakfree.py's stubs are present at build time: its bf_note
+                   logs "With the death of his master, X is mentally liberated!" (2026-11-27).
 
 B  COMMANDING
-    VR 0x5571E034  TMultiLevelAbility VMT +0x64 (GetResistance) -> c_res: -level for 0xBC.
+    VR 0x5571E034  TMultiLevelAbility VMT +0x64 (GetResistance) -> c_res: -2 x level for 0xBC
+                   (RES_PER_LEVEL; -1 until 2026-11-05, owner).  Level clamped to 63 so the term
+                   fits the signed byte cache unit+0x46, which GetAbResistanceAll fills with
+                   a wrapping `add bl, al`.
     VL 0x5571E0DC  TMultiLevelAbility VMT +0x10C (GetLevelName) -> c_lname: "Commanding N".
                    Both cells carry .reloc entries, kept (the new value is inside this image).
                    Units cache RES at unit+0x46 (TUnit.Changed); every level change calls
-                   Changed (owner VMT +0x90).  Level changes: +1 on each new bond, -1 on the old
-                   master when a bond moves, and an absolute recount at the commander's turn start.
+                   Changed (owner VMT +0x90).
+    SP 0x5577F4E7  TAbstractUnit.SetPlayer's `mov [esi+0x24],bl / mov eax,esi` -> call c_setpl
+                   (2026-11-16).  Every change of a unit's player passes there: TArmy.AddChild and
+                   TArmy.SetPlayer call it per unit (disband, desertion, battle settlement, the map
+                   Dispel transfer) and TAbstractUnit.Killed calls it with -1 after setting the
+                   killed bit (every death: battle in all three modes, auto-resolve, TArmy.Kill,
+                   map damage through TArmy.Validate).  A registered unit (+0x25 bit 0) that is
+                   bound and moves to or from its living master's player has that master
+                   recounted (h_recount: h_count_thralls, written with Changed only if it
+                   differs).  A commander with a level that changes player other than by dying is
+                   recounted for the new one (disbanded or kept by an enemy: 0; resurrected: its
+                   living thralls).  A resurrected thrall hero (Resurrect: -1 -> 0, then Place:
+                   0 -> player) counts again on the second move.  Units read from a save register
+                   only when their army is placed, after AddChild, so loading never moves a level.
+                   The AI's combat predictor uses TCombatPredictorUnit and never reaches this.
+    LEVEL          +1 on each new bond (at CombatDone, ahead of settlement, which then moves the
+                   unit to the master's player and recounts), -1 on the old master when a bond
+                   moves while the unit still counts for it (h_bind; the map Dispel transfer has
+                   already recounted it through SP), +1 when a master re-binds its own former
+                   thrall that had left its player, a recount through SP whenever a thrall moves
+                   to or from its master's player (death included), and the recount at the
+                   commander's turn start.  During settlement a recount may drop a bond made at
+                   that CombatDone until its own unit moves, which recounts again; the level is
+                   exact once settlement ends.  Until 2026-11-16 SP did not exist: a thrall that
+                   died or was disbanded kept its master's level, and the RES penalty, until that
+                   player's next turn start (PBEM report).
 
 E  DISPEL MAGIC
     E1 0x5577F454  TAbstractUnit.CanDispelEnchantment epilogue -> c_cande.  Also a valid target: a
@@ -70,7 +110,7 @@ E  DISPEL MAGIC
     E3 0x5576CB4C  TDispelMagicCA.Execute's `call TObject.Free` -> c_exec.  Sentinel FRESH:
                    the controller's Uncommand (back to its own side, any older bond intact).
                    Sentinel BOUND: SetCombatPlayer to the dispeller's combat player, rebind to the
-                   dispeller.
+                   dispeller (freed instead under the HOME RULE).
     E4 0x557E8AE3  TDispelMagic.ExecuteSpell's `call ListEnchantments` -> c_mspell (world map).
     E5 0x5576D824  TDispelMagicAbilityTE.Execute's `test eax,eax / setg bl` -> c_tegate, so a
                    bound target with no enchantments still passes the ability's gate.
@@ -79,20 +119,25 @@ E  DISPEL MAGIC
                    hosts draw from it).  Success: the unit leaves for the caster's player the way
                    TDisbandUnitTE.Execute re-homes a unit (detach + TAbstractUnit.Place, or
                    TArmy.SetPlayer for a lone unit outside a player structure) and is rebound to
-                   the caster.  The dispelled count shown to the caster includes it.
+                   the caster (freed instead under the HOME RULE).  The dispelled count shown to
+                   the caster includes it.
 
 RNG: map draws are P1 SYNCED (TAoWHSMap.Random), exactly the generator every Dispel host function
 already draws from; the battle draw sits in Generate, which draws from the same one.  No draw
-anywhere in A or B.
+anywhere in A or B (SP included).
 
-Slot 0x5584E500-0x5584F200, exclusive.  BSS 0x558FAD20 (1 byte, the Desert text flag).  PIC:
-rel32 calls, register-relative data through a call/pop delta helper.  Surgical --undo.
+Slot 0x5584E500-0x5584F200, exclusive (caves end 0x5584F1B2).  BSS 0x558FAD20 (1 byte, the Desert
+text flag).  PIC: rel32 calls, register-relative data through a call/pop delta helper.  Surgical
+--undo.  RE-TUNE: when the hooks hold an earlier layout of this script (the same instruction aimed
+into the slot), --apply rewrites slot and hooks in place and --undo restores vanilla (retune()).
 
 COUPLINGS: build_command_resroll.py (C) is independent.  CommandAbilityIDs is untouched; the
 evil Turn Undead status 0x89 (build_turnundead_evilcommand.py) is one of the four vanilla-style
 statuses handled here.  TArmy.NewTurn's entry belongs to build_drillmaster.py; this hook is the
 later UpdateDesertion call.  TDispelMagicAbilityTE.Execute also carries
-build_abilityte_itemgrant.py's call at 0x5576D7FC.
+build_abilityte_itemgrant.py's call at 0x5576D7FC.  c_death calls build_combatlog_breakfree.py's
+bf_note when that script's stubs are present at build time: re-apply this script after applying
+it; to remove it, use its --undo --detach, which re-applies this script with BF_ABSENT=1 first.
 
     python build_scripts/build_command_bond.py            dry run + state
     python build_scripts/build_command_bond.py --apply
@@ -107,6 +152,10 @@ from aowepack_patch import asm, jmp_to, run
 
 SLOT = (0x5584E500, 0x5584F200)
 BOUND_ID, CMDING_ID = 0xBB, 0xBC
+import build_combatlog_breakfree as _bf          # bf_note: the "breaks free" log line
+BF_NOTE = _bf.STUB["bf_note"]
+BF_ON = _bf.stubs_present(open(P.TARGET, "rb").read())
+RES_PER_LEVEL = 2                              # Commanding: Resistance lost per unit held
 STATUS_IDS = (0x30, 0x95, 0x96, 0x89)          # Seduced, Charmed, Dominated, Commanded Undead
 SENT_FRESH, SENT_BOUND = 0x7FFFFFF0, 0x7FFFFFF1
 G_FLAG = 0x558FAD20
@@ -127,6 +176,7 @@ LSTRASG, INTTOSTR, LSTRCAT3, LSTRCLR = 0x55701150, 0x5570158C, 0x55701190, 0x557
 DESERT, UPDDESERT, DISTRIB, CHECKTERM = 0x5578F0E0, 0x5578F680, 0x557FE558, 0x557274D8
 GETLOC, GETFIELD, FINDNTHS, PLACE, ARMY_SETPLAYER = 0x5577ED94, 0x557020FC, 0x55702004, 0x557810FC, 0x5578D690
 LISTENCH, GETDMANA_AB = 0x5577F45C, 0x5576CEA8
+SETPL_SITE = 0x5577F4E7          # TAbstractUnit.SetPlayer: mov [esi+0x24],bl / mov eax,esi
 
 TXT_BOUND = b"Bound"
 TXT_CMDING = b"Commanding"
@@ -447,7 +497,8 @@ def s_bind(va, S):
         mov dword ptr [edi + 0xC], {BOUND_ID:#x}
         mov dword ptr [edi + 0x14], 0
         mov byte ptr [edi + 0x10], 0
-        mov byte ptr [edi + 0x18], 0
+        mov al, byte ptr [ebx + 0x24]
+        mov byte ptr [edi + 0x18], al
         mov edx, edi
         mov eax, ebx
         call {ADD_ABDATA:#x}
@@ -460,10 +511,29 @@ def s_bind(va, S):
     bi_have:
         mov eax, dword ptr [edi + 0x14]
         cmp eax, dword ptr [esi + 0x18]
-        je bi_setf
+        jne bi_move
+        mov al, byte ptr [ebx + 0x24]
+        cmp al, byte ptr [esi + 0x24]
+        jne bi_newm
+        jmp bi_setf
+    bi_move:
         call {S['h_find_unit']:#x}
+        test eax, eax
+        je bi_home
+        mov dl, byte ptr [eax + 0x24]
+        cmp dl, byte ptr [ebx + 0x24]
+        jne bi_home
         mov edx, -1
         call {S['h_burden_adj']:#x}
+    bi_home:
+        mov al, byte ptr [edi + 0x18]
+        test al, al
+        je bi_newm
+        cmp al, byte ptr [esi + 0x24]
+        jne bi_newm
+        mov eax, ebx
+        call {S['h_strip']:#x}
+        jmp bi_out
     bi_newm:
         mov eax, esi
         mov edx, 1
@@ -580,14 +650,17 @@ def s_ctv(va, S):
 
 
 def s_pick(va, S):
-    """EAX = the dead master's combat object, EDX = the thrall's -> EAX = a combat-player index on
-    the side AWAY from the master (-1 if none, or the thrall already stands there), EDX = its
-    strategic player.  Independents preferred."""
+    """EAX = the dead master's combat object, EDX = the thrall's, ECX = the thrall's original
+    strategic owner (bond [+0x18]) -> EAX = a combat-player index on the side AWAY from the master
+    (-1 if none, or the thrall already stands there), EDX = its strategic player.  The original
+    owner first, then independents, then the highest-indexed player there.  ECX = 0 (independent,
+    or a bond made before 2026-11-04) is the old order: the first independent found."""
     return f"""
         push ebx
         push esi
         push edi
         push ebp
+        push ecx
         mov edi, eax
         mov esi, edx
         call {GETSIDE:#x}
@@ -621,6 +694,8 @@ def s_pick(va, S):
         cmp ecx, ebp
         jne pk_lp
         movsx ecx, byte ptr [eax + 8]
+        cmp ecx, dword ptr [esp + 4]
+        je pk_take
         cmp edi, -1
         jne pk_c0
         mov edi, ebx
@@ -630,11 +705,17 @@ def s_pick(va, S):
         jne pk_lp
         mov edi, ebx
         mov dword ptr [esp], ecx
+        jmp pk_lp
+    pk_take:
+        mov edi, ebx
+        mov dword ptr [esp], ecx
     pk_end:
         pop edx
+        pop ecx
         mov eax, edi
         jmp pk_done
     pk_none:
+        pop ecx
         mov eax, -1
         xor edx, edx
     pk_done:
@@ -833,16 +914,20 @@ def s_reg(va, S):
 
 
 def s_res(va, S):
+    """-RES_PER_LEVEL x level.  GetAbResistanceAll sums every ability's value with `add bl, al`
+    into the signed byte unit+0x46 (no saturation), so the level is clamped to keep this term
+    >= -127."""
+    cap = 127 // RES_PER_LEVEL
     return f"""
         cmp dword ptr [eax + 0xC], {CMDING_ID:#x}
         jne rs_orig
         call {ML_GETLEVEL:#x}
         movzx eax, al
-        cmp eax, 0x7F
+        cmp eax, {cap:#x}
         jbe rs_k
-        mov eax, 0x7F
+        mov eax, {cap:#x}
     rs_k:
-        neg eax
+        imul eax, eax, {-RES_PER_LEVEL}
         ret
     rs_orig:
         jmp {TAB_GETRES:#x}
@@ -999,6 +1084,7 @@ def s_death(va, S):
         je dth_lp
         cmp dword ptr [eax + 0x14], ebp
         jne dth_lp
+        movzx ecx, byte ptr [eax + 0x18]
         mov edx, edi
         mov eax, dword ptr [esp]
         call {S['h_pick']:#x}
@@ -1010,8 +1096,18 @@ def s_death(va, S):
         mov ecx, dword ptr [eax]
         call dword ptr [ecx + 0x68]
         pop edx
+        {f"mov eax, edi{chr(10)}        call {BF_NOTE:#x}" if BF_ON else ""}
         test dl, dl
+        je dth_strip
+        push edx
+        mov eax, dword ptr [edi + 0x4C]
+        call {S['h_bond_data']:#x}
+        pop edx
+        test eax, eax
+        je dth_lp
+        cmp dl, byte ptr [eax + 0x18]
         jne dth_lp
+    dth_strip:
         mov eax, dword ptr [edi + 0x4C]
         call {S['h_strip']:#x}
         jmp dth_lp
@@ -1141,6 +1237,79 @@ def s_dmsg(va, S):
         pop edx
         pop eax
         jmp {DISTRIB:#x}
+    """
+
+
+def s_recount(va, S):
+    """EAX = a commander: its level := h_count_thralls, written (with Changed) only if it differs.
+    A killed commander is left alone."""
+    return f"""
+        push ebx
+        push esi
+        mov ebx, eax
+        test byte ptr [ebx + 0x25], 0x10
+        jne rc_out
+        call {S['h_count_thralls']:#x}
+        mov esi, eax
+        mov eax, ebx
+        call {S['h_burden_get']:#x}
+        cmp eax, esi
+        je rc_out
+        mov edx, esi
+        mov eax, ebx
+        call {S['h_burden_set']:#x}
+    rc_out:
+        pop esi
+        pop ebx
+        ret
+    """
+
+
+def s_setpl(va, S):
+    """TAbstractUnit.SetPlayer, once the owner has changed (ESI = unit, BL = new owner).  Every
+    change of a unit's player passes here: TArmy.AddChild and TArmy.SetPlayer call it per unit,
+    and TAbstractUnit.Killed calls it with -1.  Only a registered unit counts (+0x25 bit 0, set by
+    Activate): units read from a save are registered after their army is placed, so loading
+    never reaches the counts.
+    Thrall moving to or from its master's player: the master is recounted.  A commander with a
+    level that changes player (not by dying): recounted for the new one."""
+    return f"""
+        pushal
+        movzx edi, byte ptr [esi + 0x24]
+        mov byte ptr [esi + 0x24], bl
+        test byte ptr [esi + 0x25], 1
+        je sp_out
+        mov eax, esi
+        call {S['h_bond_data']:#x}
+        test eax, eax
+        je sp_cmd
+        mov eax, dword ptr [eax + 0x14]
+        call {S['h_find_unit']:#x}
+        test eax, eax
+        je sp_cmd
+        cmp eax, esi
+        je sp_cmd
+        mov dl, byte ptr [eax + 0x24]
+        cmp dl, bl
+        je sp_rc
+        mov ecx, edi
+        cmp dl, cl
+        jne sp_cmd
+    sp_rc:
+        call {S['h_recount']:#x}
+    sp_cmd:
+        cmp bl, 0xFF
+        je sp_out
+        mov eax, esi
+        call {S['h_burden_get']:#x}
+        test eax, eax
+        je sp_out
+        mov eax, esi
+        call {S['h_recount']:#x}
+    sp_out:
+        popal
+        mov eax, esi
+        ret
     """
 
 
@@ -1367,7 +1536,8 @@ CODE = [("h_delta", s_delta), ("h_get_ability", s_get_ability), ("h_find_unit", 
         ("c_reg", s_reg), ("c_res", s_res), ("c_lname", s_lname), ("c_cdone", s_cdone),
         ("c_cod", s_cod), ("c_death", s_death), ("c_turn", s_turn), ("c_dmsg", s_dmsg),
         ("c_cande", s_cande), ("c_gen", s_gen), ("c_exec", s_exec), ("c_mspell", s_mspell),
-        ("c_tegate", s_tegate), ("c_teflip", s_teflip)]
+        ("c_tegate", s_tegate), ("c_teflip", s_teflip), ("h_recount", s_recount),
+        ("c_setpl", s_setpl)]
 LITS = [("lit_bound", TXT_BOUND), ("lit_cmding", TXT_CMDING), ("lit_prefix", TXT_PREFIX),
         ("lit_one", TXT_ONE), ("lit_many", TXT_MANY)]
 
@@ -1439,13 +1609,81 @@ hooks = [
     (0x557E8AE3, call_to(0x557E8AE3, LISTENCH), call_to(0x557E8AE3, S["c_mspell"])),
     (0x5576D824, bytes.fromhex("85c00f9fc3"), call_to(0x5576D824, S["c_tegate"])),
     (0x5576D84E, call_to(0x5576D84E, GETDMANA_AB), call_to(0x5576D84E, S["c_teflip"])),
+    (SETPL_SITE, bytes.fromhex("885e248bc6"), call_to(SETPL_SITE, S["c_setpl"])),
 ]
 interior = [(0x5576FB4C, 0x5576FB51, 0x5576FB4C, 0x5576FB6C),
             (0x5576FB6C, 0x5576FB72, 0x5576FB6C, 0x5576FBAA),
             (0x5577F454, 0x5577F459, 0x5577F40C, 0x5577F459),
             (0x5576CC18, 0x5576CC1D, 0x5576CC18, 0x5576CCE0),
-            (0x5576D824, 0x5576D829, 0x5576D744, 0x5576DA38)]
+            (0x5576D824, 0x5576D829, 0x5576D744, 0x5576DA38),
+            (SETPL_SITE, SETPL_SITE + 5, 0x5577F4A8, 0x5577F4F4)]
+
+RELOC_OK = (0x5571E034, 0x5571E0DC)
+
+
+def prior_layout(d):
+    """Hook sites written by an earlier layout of this script: the same instruction (or VMT cell)
+    aimed into SLOT, where this layout's bytes differ.  None if any site is foreign."""
+    old = []
+    for va, van, new in hooks:
+        o = P.va2off(d, va)
+        cur = bytes(d[o:o + len(van)])
+        if cur in (van, new):
+            continue
+        if len(new) == 4:
+            t = struct.unpack("<I", cur)[0]
+        elif cur[:1] == new[:1] and cur[5:] == new[5:]:
+            t = va + 5 + struct.unpack_from("<i", cur, 1)[0]
+        else:
+            return None
+        if not SLOT[0] <= t < SLOT[1]:
+            return None
+        old.append(va)
+    return old
+
+
+def retune(old, argv):
+    """Rewrite an earlier layout in place: --apply writes this layout, --undo restores vanilla.
+    Same checks as run(): .reloc under the hook windows and the slot, jumps into hook interiors."""
+    d = bytearray(open(P.TARGET, "rb").read())
+    print("build_command_bond -- %s" % P.TARGET)
+    print("  earlier layout of this script at %s" % ", ".join("%08X" % v for v in old))
+    rl = [v for va, van, _ in hooks for v in P.relocs_in(d, va, va + len(van))] + \
+        P.relocs_in(d, *SLOT)
+    if [v for v in RELOC_OK if v not in rl]:
+        sys.exit("ABORT: expected .reloc entry missing")
+    rl = [v for v in rl if v not in RELOC_OK]
+    inner = [x for ilo, ihi, flo, fhi in interior
+             for x in P.rel32_into(d, ilo, ihi) + P.short_into(d, ilo, ihi, flo, fhi)]
+    if rl or inner:
+        sys.exit("ABORT: .reloc %s / interior jumps %s" % (rl, inner))
+    if "--dis" in argv:
+        P.show(caves)
+    if "--apply" not in argv and "--undo" not in argv:
+        print("\n(dry run -- nothing written; --apply rewrites it in place, --undo restores vanilla)")
+        return
+    P.kill_aow()
+    zo, zh = P.va2off(d, SLOT[0]), P.va2off(d, SLOT[1])
+    with open(P.TARGET, "r+b") as f:
+        f.seek(zo)
+        f.write(b"\0" * (zh - zo))
+        for _n, va, blob in (caves if "--apply" in argv else []):
+            f.seek(P.va2off(d, va))
+            f.write(blob)
+        for va, van, new in hooks:
+            f.seek(P.va2off(d, va))
+            f.write(new if "--apply" in argv else van)
+    back = open(P.TARGET, "rb").read()
+    for va, van, new in hooks:
+        o = P.va2off(back, va)
+        assert back[o:o + len(van)] == (new if "--apply" in argv else van), "%08X did not stick" % va
+    print("\n%s" % ("RE-TUNED IN PLACE" if "--apply" in argv else "UNDONE -- hooks vanilla, slot zeroed"))
+
 
 if __name__ == "__main__":
     check_ids()
-    run("build_command_bond", hooks, caves, SLOT, interior, reloc_ok=(0x5571E034, 0x5571E0DC))
+    old = prior_layout(open(P.TARGET, "rb").read())
+    if old:
+        retune(old, sys.argv[1:])
+    else:
+        run("build_command_bond", hooks, caves, SLOT, interior, reloc_ok=RELOC_OK)

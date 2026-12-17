@@ -171,6 +171,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "re_tools"))
 import ilb as ilbmod
+from aowepack_patch import write_atomic
 
 DLL = os.path.join(GAME, "HSEPack.dpl")
 VCL = os.path.join(GAME, "VCL30.dpl")
@@ -1677,7 +1678,10 @@ def main():
 
     for p, blob in writes:
         try:
-            open(p, "wb").write(blob)
+            if p == DLL:
+                write_atomic(p, blob)
+            else:
+                open(p, "wb").write(blob)
         except PermissionError:
             sys.exit(f"LOCKED: {p} -- close every AoW binary and retry")
         print(f"    wrote {os.path.relpath(p, GAME)} ({len(blob)} bytes)")

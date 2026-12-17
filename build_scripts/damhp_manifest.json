@@ -480,7 +480,7 @@
   "immFile": "0x66c75",
   "width": 1,
   "live": 3,
-  "newValue": 5,
+  "newValue": 8,
   "what": "Charge 3->6"
  },
  {
@@ -491,7 +491,7 @@
   "immFile": "0x66fcd",
   "width": 1,
   "live": 3,
-  "newValue": 5,
+  "newValue": 8,
   "what": "Charge 3->6"
  },
  {

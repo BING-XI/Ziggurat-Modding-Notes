@@ -56,8 +56,9 @@ def load_syms(modname):
 
 
 AOW = tuple(m.lower() for m in
-            ("aowdeved.exe", "aow.exe", "hsepack.dpl", "dcpack.dpl", "gfxepack.dpl", "ilpack.dpl",
-             "aowepack.dpl", "enginep.dpl", "adcpack.dpl", "soundp.dpl", "network.dpl"))
+            ("aowdeved.exe", "aow.exe", "aowz.exe", "aowzed.exe", "hsepack.dpl", "dcpack.dpl",
+             "gfxepack.dpl", "ilpack.dpl", "aowepack.dpl", "aowtcpck.dpl", "aowint.dpl",
+             "enginep.dpl", "adcpack.dpl", "soundp.dpl", "network.dpl"))
 
 
 def locate(addr):

@@ -5,8 +5,9 @@ AoW1 POWER LEECH (ex Power Leak) -- AoWEPACK.dpl, 5 host bytes + one cave.
 DESIGN (user ruling 2026-09-07)
 ------------------------------
 Vanilla Power Leak halves EVERY player's net power, including its caster's. That is dropped.
-Power Leech instead makes the caster STEAL 25% of the power income of every magic node owned by
-another player: the owner loses it, the caster gains it. Only one may be active map-wide --
+Power Leech instead makes the caster STEAL 25% of the power income of every Power node owned by
+another player: the owner loses it, the caster gains it. The six sphere nodes are not leeched (the
+owner's ruling of 2026-12-11; see "WHAT THE NODE TEST MATCHES"). Only one may be active map-wide --
 requirement C, which is ALREADY VANILLA and needed no code (see "Requirement C" below).
 
 Cost and upkeep stay 100 / 10. Not touched here or anywhere.
@@ -30,10 +31,14 @@ THE THREE WRITES
                               0x5577CED9 always taken, `inc eax / sar eax,1 / jns / adc` skipped.
      Same instruction lengths, no displacement, one-byte undo.
 
-  3. cave_powerleech @ 0x55848000, span 0x400, EXCLUSIVE. 0x55847016..0x5584A000 verified all
-     zero; starting at exactly 0x55848000 clears the zero-asserts of both neighbours
-     (build_spellward_rescope.py owns 0x55847000+0x100 and asserts zero to 0x55848000;
+  3. cave_powerleech @ 0x55848000, span 0x400, EXCLUSIVE. 0x55847016..0x5584A000 was all zero
+     when this was built; starting at exactly 0x55848000 clears the zero-asserts of both
+     neighbours (build_spellward_rescope.py owns 0x55847000+0x100 and asserts zero to 0x55848000;
      build_spellcast_herotier.py owns 0x55846000+0x80 and asserts zero to 0x55848000).
+     This script asserts zero from the cave's end to ZONE_END = 0x55849000. Until 2026-12-17 the
+     bound was 0x5584A000, which took in combatunitguard.py's cave at 0x55849000 (claimed
+     2026-09-11): from that day every run of this script, the dry run included, aborted with
+     "reservation 55848400..5584A000 is not zero" although the patch was live.
 
 THE CAVE
 --------
@@ -56,13 +61,14 @@ registers a power source too) and hero mana generation, neither of which this de
 ⚠ NO CACHE, deliberately. Ownership changes mid-turn and GetNetPower runs on UI repaint, so a
 day-keyed cache would be wrong. Worst case ~600 iterations, for one player.
 
-WHY THE VMT SLOT IS THE NODE DISCRIMINATOR
-------------------------------------------
-All seven node classes (Power, Life, Death, Earth, Air, Fire, Water) descend from TPowerNode and
-override only ClassID and GetMagicSphere, so all seven SHARE `TPowerNode.GetPower` in slot
-+0x1F8. `[[struct]+0x1F8] == TPowerNode.GetPower` is therefore true for exactly those seven,
-false for cities and false for TRandomNode (a TProductionPlace descendant). No IsClass, no
-seven-way ClassID compare, and it survives a node type added later.
+WHAT THE NODE TEST MATCHES -- Power nodes only
+----------------------------------------------
+`[[struct]+0x1F8] == TPowerNode.GetPower` is true for TPowerNode alone (ClassID 0x2019A, VMT
+0x557CFFE4, a TPlayerStructure child): it is the only VMT in the live file whose +0x1F8 holds
+0x557D03C8 (read 2026-12-13). The six sphere nodes (Life, Death, Earth, Air, Fire, Water) are
+TProductionPlace children whose +0x1F8 is TProductionPlace.GetPower @0x557BE468, the slot cities
+use, so the test is false for them, for cities and for TRandomNode. Their VMTs and ClassIDs:
+build_essence_shift.py (NODE_VMT, NODE_CID), which measured the split in game on 2026-11-21.
 
 The +0x50 source-class test comes first and is not optional: a TPowerSourceList also holds
 THeroPowerSource and TExternalPowerSource, whose `[src+8]` is not a TStructure at all.
@@ -171,6 +177,7 @@ import sys
 
 from capstone import CS_ARCH_X86, CS_MODE_32, Cs
 from keystone import KS_ARCH_X86, KS_MODE_32, Ks
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -219,7 +226,9 @@ ENCH_TYPE_POWERLEAK = 3
 
 CAVE = 0x55848000             # exclusive reservation for this feature
 CAVE_SPAN = 0x400             # bytes this script owns and zeroes on --undo
-ZONE_END = 0x5584A000         # verified all-zero to here; asserted beyond the cave
+ZONE_END = 0x55849000         # asserted zero from the cave's end to here.  Lowered from 0x5584A000
+                              # on 2026-12-17: combatunitguard.py owns 0x55849000..0x558490FF
+                              # (2026-09-11), and the old bound made every run abort on its bytes
 
 ks = Ks(KS_ARCH_X86, KS_MODE_32)
 cs = Cs(CS_ARCH_X86, CS_MODE_32)
@@ -691,7 +700,7 @@ def main():
         blob = old if undo else new
         d[o:o + len(blob)] = blob
         print("  wrote %08X  %d byte(s)" % (va, len(blob)))
-    open(DLL, "wb").write(bytes(d))
+    write_atomic(DLL, bytes(d))
     print("sha-256 %s" % hashlib.sha256(bytes(d)).hexdigest())
     print("undone." if undo else "applied, UNTESTED.")
     return 0

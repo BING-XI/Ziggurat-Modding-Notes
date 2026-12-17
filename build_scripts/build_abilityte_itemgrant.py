@@ -90,6 +90,7 @@ import os
 import shutil
 import struct
 import sys
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -224,7 +225,7 @@ def main(argv):
         for va, _desc in SITES:
             wr(va, SITE_ORIG)
         wr(CAVE_VA, b"\0" * CAVE_MAX)
-        open(DPL, "wb").write(bytes(d))
+        write_atomic(DPL, d)
         print("\nreverted: both sites restored, cave zeroed, no backup touched")
         return 0
 
@@ -261,7 +262,7 @@ def main(argv):
         assert rd(va, 5) == SITE_ORIG, "site %08X changed under us" % va
         wr(va, hook_for(va))
         print("patched %08X  %s" % (va, desc))
-    open(DPL, "wb").write(bytes(d))
+    write_atomic(DPL, d)
 
     d2 = bytearray(open(DPL, "rb").read())
     for va, _desc in SITES:

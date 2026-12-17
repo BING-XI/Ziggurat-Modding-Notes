@@ -7,6 +7,14 @@ in; which of his findings we have adopted into our own build scripts; what he ca
 not built; the standing constraints his RE has placed on our own future work; a merged, de-duplicated
 trap list; and the share4/share5 catalogue gap.
 
+**What AoWx has that Ziggurat lacks** is listed in `Inioch/AoWx_Feature_Gap.md` (from 1.37.420;
+updated through 1.37.438), kept current with each AoWx release.
+
+**His public notes repo** `IniochReborn/Age-of-Wonders-X-Modding-Notes` (from 2026-11-26, AoWx
+1.37.437 and up) holds his patch scripts, memory notes (index `memory files/MEMORY.md`), tool
+sources and full `changelogs.txt`. It is cloned to `Inioch/AoWx-Modding-Notes/` (`git pull` to
+update) and supersedes the share drops below. Never run his scripts.
+
 It does **not** re-derive his RE in full. The 21 files in `Inioch/share1/` (our own distillation of
 his first two drops) and `Inioch_Share6_Catalogue.md` (our distillation of his sixth) remain the
 detailed reference and are pointed at throughout rather than duplicated — §3 is a one-line-each map of
@@ -20,6 +28,12 @@ this file records what came out of them rather than re-deriving them.
 |---|---|---|---|
 | AI paths to and searches exploration sites | 🔨 APPLIED, UNTESTED (2026-09-03); re-tuned 2026-10-21 (all-kinds strength, leader rule, site recruit) | `build_scripts/build_ai_sitesearch.py` | `AoWEPACK.dpl` |
 | AI heroes pick up / equip / upgrade-swap items; items become group-aware AI targets | 🔨 APPLIED, UNTESTED (2026-09-03) | `build_scripts/build_ai_itemloot.py` | `AoWEPACK.dpl` |
+| AI ignores items a human hero/leader army could reach (his `patch_ai_itemloot_antilure_v1`, AoWx 1.37.420) + all carry items at once (from his `use_v1`) | applied 2026-11-21 (`10-ai-and-structures.md` §1.5a) | `build_scripts/build_ai_itemloot.py` | `AoWEPACK.dpl` |
+| Essence Shift, his spell 231 (AoWx 1.37.420): nodes only, to the caster's most-picked sphere; ours re-built on TLevelTerrain, elemental nodes shifted in place, the hex turned to water or dirt (owner's rulings) | applied 2026-11-21 (`05-spells-added.md`, "Cosmos: Essence Shift") | `build_scripts/build_essence_shift.py` (+ `_pfs`) | `AoWEPACK.dpl`, `Spells.pfs`, `SpellIcn.ILB` |
+| Magic Missile, his spell 228 (AoWx 1.37.420): ours Cosmos tier 2, 9 mana, one missile per 3 Resistance (at least 1) of 15/3 Magic, each flying a semicircle left then right in turn, the first unit, wall or obstacle on its curve stopping it (his: tier 1, 3 bolts of 7/1 blocked like arrows); new art, the owner's sounds (owner's rulings) | applied 2026-11-21 (`05-spells-added.md`, "Cosmos: Magic Missile") | `build_scripts/build_magic_missile.py` (+ `_tc`, `_pfs`, `_fx`, `_sound`) | `AoWEPACK.dpl`, `AoWTCPCK.dpl`, `Spells.pfs`, `SpellIcn.ILB` |
+| Fountain of Life city sparkle (his `patch_city_enchant_ui_v1.py` v3, AoWx 1.37.420): ours on Pyre of Vitality (the same spell renamed), his 12 frames recoloured red to Pyre's cast twinkle (owner's ruling), every hex of the city, every player who can see it | applied 2026-11-22 (`04-spells-modded.md`, "Pyre of Vitality: the city sparkle") | `build_scripts/build_pyre_sparkle.py` | `AoWEPACK.dpl`, `Spells.pfs`, `PYRESPRK.ILB` |
+| Spellbook paging (AoWx 1.37.420: Left/Right arrows and wheel tilt turn the book's pages): ours Left = previous, Right = next (his: Left = next), the vertical wheel also pages while the book is open (his: no), the tilt is the Left/Right arrow key in the whole game as in his (owner's rulings) | applied 2026-11-22 (`07-ui.md` §27) | `build_scripts/build_spellbook_paging.py` + `build_scripts/build_wheel_vclpump.py` v2 | `AoWz.exe`, `vcl30.dpl` |
+| Map clouds Sandstorm, Snowstorm, Holy Cloud, Death Cloud (AoWx 1.37.426, underground 1.37.433): ours Dust Storm and Snowstorm 12 / 2, Holy and Death Cloud 10 / 4 (his ×2), Snowstorm sparing Frostlings (his: Cold Protection), his art, records and guids; the placement hazard and the event log's damage type follow the cloud (his stay Poison) (owner's rulings) | applied 2026-11-22 (`10-ai-and-structures.md` §23) | `build_scripts/build_map_clouds.py` (+ `_hss`, `_art`) | `AoWEPACK.dpl`, `Release.hss`, `Images/Effects` |
 | Crash capture via VEH injection (diagnostic tool, not a patch) | n/a — tool, not on the ladder | `re_tools/veh_capture.py` | n/a |
 | Registry isolation — own settings tree (`…\Age of Wonders Z`) | 🔨 APPLIED, UNTESTED (2026-09-09) | `build_scripts/build_regiso.py` | `AoWEPACK.dpl`, `AoWSetup.exe` |
 | AoWSetup install-check `'.'` fallback (his 2026-08-13 fix) | ✅ CONFIRMED WORKING (2026-09-09) | `build_scripts/build_aowsetup_installcheck.py` | `AoWSetup.exe` |
@@ -211,6 +225,50 @@ Three more directories sit alongside the shares and are not notes at all — see
 - `Inioch_Cave_And_Hook_Traps.md` — folded into the merged trap list, §7.
 
 ## 4. Findings we adopted
+
+### Shock Wave pushes (2026-11-21, from AoWx 1.37.420)
+
+His share9 `patch_tc_shockwave_push_v1.py`: the same two places in `TCAbRangedTE.Execute`'s Shock Wave
+case, farthest-first, the destination test and Void Step's one-step warp. Rebuilt in
+`build_shockwave_push.py` without his Gust prerequisite (no hop animation), with the move check asked
+through the move control's ProcessMove (so Weight of the World's grounding applies) instead of his
+Activate / ValidLocation pair, and with the unit's moves restored after the warp. Owner: only units
+that took damage are pushed, so hit points are snapshotted before ring 1.
+`04-spells-modded.md`, "Shock Wave pushes the units it damages".
+
+### Friendly spells on allied units in battle (2026-11-21, from AoWx 1.37.420)
+
+His share9 `patch_tc_ally_enchant_v1.py`: the manual-combat click compared players, so an ally's
+units refused every own-side action. His gate logic, re-assembled for our slot (`0x45D000`, his
+`0x450000` is our Thousand Threads zone) in `build_ally_spells_tc.py`. Checked beyond his note: the
+caster pays a lasting enchantment's upkeep (`SetSource`), Healing is the only ability the gate lets
+through (owner: keep it), and the battle AI never casts a friendly spell, so it needed nothing.
+His player reported a red cursor over an ally; our hover test (`0x0041F9A8`) compares sides and
+accepts one.
+`04-spells-modded.md`, "Friendly spells and Healing on an allied player's units in battle".
+
+### AoWx's Sky, Clear Sky and Chasm look (2026-11-19, from AoWx 1.37.433)
+
+Owner's request, taken from the installed AoWx rather than a share: the per-pixel renderer (his "SKY2"
+cave and its boundary handlers, relocated as machine code), its data (key pictures, curves, cloud and
+crack textures), his 8 Sky pictures and 4 Clear Sky hexagons (same guids, so maps carry over), his
+Clear Sky brush design (pseudo-terrain 0x8E, rewritten for our addresses) and his two palette buttons.
+His renderer grew out of our `build_sky_parallax.py` (same BSS layout, same rebuild with three patch
+points), so the level-below machinery is ours with his changes. Source copies, sha256-pinned, in
+`Inioch/aowx_sky/` (`re_tools/aowx_sky_extract.py`); record in `09-terrain-movement.md`, Chasm & Sky §9.
+Same day, his edges: the void-twin transitions (HEXTRANS 112–129, 236–253), the water-shore wedges
+(his Waterhex 256–543, moved to 320–607 because ours hold 160–307), his Clear Sky ice shelf pieces and his
+second render pass, transcribed from his caves (`build_aowx_sky_edges.py`, §10 there). Not taken: his
+cross-level water/ice pairs ("ztwin"), his combat maps for Sky and Chasm.
+
+### `build_spelltypes_relocate.py` — his `SpellTypes` move (2026-11-03)
+
+From the uncatalogued `AoWx_to_Zig--But_wait_there_s_more/patch scripts/` drop:
+`patch_spelltypes_relocate_v1.py` (the table to 512 entries) and `build_spellbook_id_fix.py` (the
+book's id ≥ 100 filter, `jl` → `jmp`). Method adopted, bytes re-derived on our binaries: his table
+address `0x43C000` is our Mirror Image slot, and his site list misses the vanilla read at
+`0x004159EC` (12 reads, not 11). His `build_spelltypes_bounds_fix.py` — bounds raised before the
+move — wrote ids 200/202 into `BreathDir`; not adopted. `04-spells-modded.md`, "The real constraint".
 
 ### `build_ai_sitesearch.py` and `build_ai_itemloot.py` — his Tier-1 "door we left open"
 
@@ -497,9 +555,10 @@ was deleted on 2026-09-02 once its findings had been dispositioned — that is t
 | exploration-site / AI site handling | `build_scripts/build_ai_sitesearch.py`, `build_scripts/build_ai_itemloot.py` (see `10-ai-and-structures.md`) |
 | VEH crash-capture technique | `re_tools/veh_capture.py` |
 
-Everything else — defender retaliation, hero tactical courage / AoO, the keeper2
+Everything else — defender retaliation, attack-of-opportunity awareness, the keeper2
 `ArmyCombatMoveTE` crash family, borderless fullscreen, the mapgen and AoWSetup work — was reviewed
-and **not adopted**. Those are AoWx features, tied to his cave allocations and his binaries; nothing
+and **not adopted**. Hero tactical courage was ported on 2026-11-05 from the share9 copy of the note
+(`build_hero_courage.py`, `10-ai-and-structures.md` §10.4). Those are AoWx features, tied to his cave allocations and his binaries; nothing
 in our tree references them, which is the expected outcome, not a missing record.
 
 ⚠ **Per-finding records were deliberately not kept.** If a specific share4/5 finding is ever wanted
@@ -601,7 +660,7 @@ mentioned in passing in a bitmap-fonts memory note. Silence is not permission �
   `Dict/ResStr.mld` is the trigger to build one from his format description.
 - **Nothing outstanding from share4/share5** (§8). They were reviewed, the site-search work was
   adopted, and the rest was dispositioned as AoWx-specific. ⚠ Per-finding records were not kept — if
-  one is wanted again (courage, defender-retaliation, the keeper2 crash family), re-read the raw
+  one is wanted again (AoO awareness, defender-retaliation, the keeper2 crash family), re-read the raw
   files rather than assuming a summary exists.
 
 ## Failed approaches — do not retry

@@ -22,11 +22,14 @@ HOW IT RUNS
                bit 2 (word 0x55781E24); live tuning (build_effectroll.py) included -- and on bit 2
                ExecuteDamageEffects (+0x128): ExecuteCombatDamageEffects' bit-2 arm gives Frozen
                (0x5F) and takes Burning away.
-RNG   the roll is HitRole (one raw draw, gated only on replicated immunity).
-        auto-resolve  P2 COMBAT RAW (after TCombat.Execute's re-anchor).
-        manual        the end-turn event is synchronised but raw draws there are not; before each
-                      roll System.RandSeed := TAoWHSMap.Random(map, $FFFFFF) -- §4.4's bridge for a
-                      cave that calls an engine routine that draws raw.
+RNG   the roll is HitRole (one raw draw, gated only on replicated immunity) -- P2 COMBAT RAW.
+        auto-resolve  after TCombat.Execute's re-anchor.
+        manual        after the turn-start anchor build_replay_turnseed.py draws once per
+                      TNewCombatTurnCA.Execute and records in the action, so the battle replay
+                      rolls the same; replicated only while that script is applied.  The 24 B of
+                      nop before a_roll held this cave's own per-roll TAoWHSMap.Random anchor until
+                      2026-11-05 (it popped "Invalid AoWHSMap.Random use" in the replay); they keep
+                      a_roll, thaum_chain's site and cave_reg where they were.
 
 REGISTRATION (package init -- prove by launching the exe)
     0x557BCCE0  `call RegisterAbility` -> cave_reg: replay, CreateEnhancementAbility (mask 0x03FF),
@@ -47,6 +50,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 import aowepack_patch as P
 from aowepack_patch import asm, run
 from piccave import pic, ansistr
+import thaum_chain as TC                         # build_thaumaturgy.py calls in from cave_aura
 
 AURA, NAME = 0xC8, "Rime Aura"
 MASK = 0x03FF
@@ -57,12 +61,13 @@ REACH_HN = 1 + 3 * RADIUS * (RADIUS + 1)         # dHXtoHN < 19 <=> ring 0..2
 SLOT = (0x558B4400, 0x558B4800)
 R_SITE = 0x557BCCE0
 REGISTER, CEA, GETMEM = 0x55750238, 0x5576601C, 0x55701008
-ISCLASS, DHXTOHN, HSRANDOM = 0x557010C0, 0x557026A4, 0x5577827C
+ISCLASS, DHXTOHN = 0x557010C0, 0x557026A4
 GETOPPSIDE, GETOBJECTS, FCVALID = 0x55726688, 0x55726DBC, 0x5574E784
-VAR_AOWHSMAP, CELL_RANDSEED, CELL_TENH = 0x558FA040, 0x558FB720, 0x5571DA7C
+CELL_TENH = 0x5571DA7C
 VMT_TCOMBATUNIT, VMT_TFASTCOMBATUNIT = 0x55715A94, 0x5571D4BC
 VMT_NEG, VMT_SLOTS, SLOT_NEWCOMBATTURN = 0x40, 0x10C, 0xF8
 V_ROLE, V_APPLY = 0x118, 0x128
+BRIDGE_PAD = "; ".join(["nop"] * 24)    # where the per-roll anchor was (RNG above)
 
 
 def build_aura(va):
@@ -164,11 +169,7 @@ def build_aura(va):
         je   a_next
         cmp  eax, {REACH_HN}
         jge  a_next
-        mov  eax, dword ptr [edi + {{MAPVAR}}]
-        mov  edx, 0xffffff
-        call {HSRANDOM:#x}
-        mov  ecx, dword ptr [edi + {{SEED}}]
-        mov  dword ptr [ecx], eax
+        {BRIDGE_PAD}
     a_roll:
         mov  edx, {COLD_EFFECT}
         mov  eax, ebx
@@ -189,8 +190,7 @@ def build_aura(va):
         pop  ebp
         ret
     """
-    return pic(src, va, "edi", {"FAST": VMT_TFASTCOMBATUNIT, "TCU": VMT_TCOMBATUNIT,
-                                "MAPVAR": VAR_AOWHSMAP, "SEED": CELL_RANDSEED})
+    return pic(src, va, "edi", {"FAST": VMT_TFASTCOMBATUNIT, "TCU": VMT_TCOMBATUNIT})
 
 
 def build_reg(va, aura_va):
@@ -272,12 +272,12 @@ def checks():
 AT, CAVES = layout()
 ENTRY = {"cave_aura": 0x558B4400, "cave_reg": 0x558B4560}
 assert AT == ENTRY, "the cave layout moved"
-RNG_SITE = 0x558B4521               # the re-anchor's TAoWHSMap.Random (manual combat), asserted
-assert CAVES[0][2][RNG_SITE - AT["cave_aura"]] == 0xE8, "the RNG site moved"
+THAUM_SITE = 0x558B4537             # thaum_chain.SITES; BRIDGE_PAD keeps it here
+assert CAVES[0][2][THAUM_SITE - AT["cave_aura"]:][:6] == TC.SITES[THAUM_SITE][1], "the thaum site moved"
 call_to = lambda src, dst: b"\xE8" + struct.pack("<i", dst - (src + 5))
 HOOKS = [(R_SITE, call_to(R_SITE, REGISTER), call_to(R_SITE, AT["cave_reg"]))]
 
 if __name__ == "__main__":
     checks()
     print("  layout: cave_aura %08X, cave_reg %08X" % (AT["cave_aura"], AT["cave_reg"]))
-    run("build_rimeaura", HOOKS, CAVES, SLOT, [])
+    run("build_rimeaura", HOOKS, TC.accept(CAVES, "build_rimeaura.py"), SLOT, [])

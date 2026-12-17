@@ -58,6 +58,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from build_statdouble import kill_aow  # noqa: E402
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(os.path.join(HERE, "..", ".."))
 BACKUP_DIR = os.path.join(GAME, "backups")   # rule 2026-09-03: snapshots live here, never the game root
@@ -165,7 +166,7 @@ def main():
         print("  backup -> %s" % os.path.basename(BACKUP))
     for (o, _l), v in zip(rows, want):
         d[o] = v
-    open(TARGET, "wb").write(bytes(d))
+    write_atomic(TARGET, bytes(d))
     print("  %s -- %d site(s) written."
           % ("UNDONE (ladder[0])" if a.undo else "APPLIED", len(rows)))
     if a.undo:

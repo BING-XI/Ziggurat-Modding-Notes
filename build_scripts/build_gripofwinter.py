@@ -14,6 +14,10 @@ WHAT THIS DOES
   3. THE COOLING REVERTS, on the same timer that melts the ice back.
   4. The water arm is untouched: Water(0)->Ice(6), CaveWater(A)->CaveIce(D).
 
+COUPLING (2026-11-05): build_firestorm_lava.py's temporary lava is a TFrozenWaterHS marker
+stamped +0x0E Desert / +0x0F Lava; C_MELT reverts it, C_HSTC frees it, C_RW saves it.
+Undo build_firestorm_lava.py before this script.
+
 The rename itself is NOT here -- it is a data row in `Dict/ResStr.*`
 (build_resstr_names.py) plus the `Release/Spells.pfs` rec 20 tag 10 description
 (build_pfs_typos.py). This script is the binary half only.
@@ -134,6 +138,7 @@ import os
 import struct
 import subprocess
 import sys
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -609,8 +614,7 @@ def do_apply(d, caves, hooks, gates):
     for site, (_, patch) in list(hooks.items()) + list(gates.items()):
         d[off(site):off(site) + len(patch)] = patch
 
-    with open(DLL, "wb") as f:
-        f.write(d)
+    write_atomic(DLL, d)
     print("APPLIED: %d caves, %d hooks, %d gates." % (len(caves), len(hooks), len(gates)))
 
 
@@ -628,8 +632,7 @@ def do_undo(d, caves, hooks, gates):
         d[off(site):off(site) + len(orig)] = orig
     for va, blob in caves.items():
         d[off(va):off(va) + len(blob)] = bytes(len(blob))
-    with open(DLL, "wb") as f:
-        f.write(d)
+    write_atomic(DLL, d)
     print("UNDONE: hooks and gates restored, caves zeroed. No backup touched.")
 
 

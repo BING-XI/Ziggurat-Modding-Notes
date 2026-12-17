@@ -98,6 +98,8 @@ image (their Show reads a fog-hidden flag); the cache refreshes only on entering
 Surface changes made while there (a city taken) show on the next visit.  A map whose interior has
 holes along its middle could mis-measure the period (the quarter threshold tolerates scattered
 empty hexes).
+REPLACED 2026-11-19 by build_aowx_sky_render.py (AoWx's renderer), which takes over this slot, hook
+and BSS.  To get this parallax back: build_aowx_sky_render.py --undo, then this script's --apply.
 """
 import argparse
 import os

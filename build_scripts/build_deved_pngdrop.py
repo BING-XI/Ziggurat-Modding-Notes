@@ -7,6 +7,10 @@ mountains/hills where the picture shows rocky or snowy relief.  Owner rulings: e
 on that level is replaced; the picture keeps its proportions (centred, cropped); the editor
 asks before doing it.
 
+Levels (2026-11-01, the shared numbering): any slot 0..29.  The question names it ("Surface" ..
+"Abyss", "Faery", "Dungeon I" .. "Dungeon XXIV": "Dungeon " + a numeral from a suffix-sharing
+pool), and the level reaches the .bat as one or two digits (`aam`).  Re-tuned in place, same hook.
+
 Target: `Ziggurat\AoWDevEd.exe` only, then `build_zigeditor.py --apply` derives the live
 `AoWzEd.exe` (see build_deved_listarrows.py, "THE EDITOR EXE TRAP").  The converter is
 `Zig Modding Tools\zig_pngmap.py`, run through `devedpng.bat` -> `deved_pngbridge.py`.
@@ -60,6 +64,7 @@ import os
 import struct
 import sys
 import zlib
+from aowepack_patch import write_atomic
 
 sys.dont_write_bytecode = True
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
@@ -142,7 +147,27 @@ VCL_APPLICATION_RVA = 0x000E36E4
 VCL_LOADLIBRARY_RVA = 0x000E4360
 VCL_GETPROCADDRESS_RVA = 0x000E43B4
 
-LEVELS = ("Surface", "Caverns", "Depths", "Firmament", "Abyss")
+LEVELS = ("Surface", "Caverns", "Depths", "Firmament", "Abyss", "Faery")
+# 2026-11-01, the shared numbering (Inioch/Shared_Level_Numbering.md): slots 6..29 are Dungeon
+# I..XXIV.  Their names are composed: "Dungeon " + a numeral from a pool in which suffixes share
+# bytes ("XXIII" also gives XIII, III, II and I), so 24 numerals cost 45 bytes.
+DUNGEON_FIRST, MAX_SLOT = 6, 29
+ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV",
+         "XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI", "XXII", "XXIII", "XXIV"]
+ROMAN_POOL = ["XXIII", "XXIV", "XXII", "XVIII", "XVII", "XVI", "XXI", "XX", "XIX", "XV"]
+
+
+def roman_pool():
+    """-> (pool bytes, [offset of each numeral])."""
+    pool, at = b"", {}
+    for w in ROMAN_POOL:
+        base = len(pool)
+        pool += w.encode() + b"\0"
+        for k in range(len(w)):
+            at.setdefault(w[k:], base + k)
+    offs = [at[r] for r in ROMAN]
+    assert len(offs) == MAX_SLOT - DUNGEON_FIRST + 1
+    return pool, offs
 CAPTION = "Rebuild level from picture"
 
 
@@ -166,7 +191,9 @@ def build():
         ("s_nomap", b"Open a map first, then drop the picture on it.\0"),
         ("s_failed", b"The picture could not be turned into a map level.\r\n\r\n"
                      b"The reason is in Zig Modding Tools\\deved_png.log.\0"),
-    ] + [("s_lv%d" % i, n.encode() + b"\0") for i, n in enumerate(LEVELS)]
+        ("s_dgn", b"Dungeon \0"),
+    ] + [("s_lv%d" % i, n.encode() + b"\0") for i, n in enumerate(LEVELS)] \
+      + [("s_rom", roman_pool()[0])]
 
     def src(L):
         return f"""
@@ -254,7 +281,7 @@ def build():
         jmp  dd_ret
     have_map:
         movzx eax, byte ptr [ebp + {HSMEDIT_LEVEL:#x}]
-        cmp  eax, 4
+        cmp  eax, {MAX_SLOT}
         ja   dd_ret
         mov  [{G_LVL:#x}], eax
 
@@ -262,8 +289,19 @@ def build():
         mov  ebx, {L['s_ask1']:#x}
         call copyz
         mov  eax, [{G_LVL:#x}]
+        cmp  eax, {DUNGEON_FIRST}
+        jae  ask_dgn
         mov  ebx, [eax*4 + {L['t_lv']:#x}]
         call copyz
+        jmp  ask_named
+    ask_dgn:
+        mov  ebx, {L['s_dgn']:#x}
+        call copyz
+        mov  eax, [{G_LVL:#x}]
+        movzx ebx, byte ptr [eax + {L['t_rom'] - DUNGEON_FIRST:#x}]
+        add  ebx, {L['s_rom']:#x}
+        call copyz
+    ask_named:
         mov  ebx, {L['s_ask2']:#x}
         call copyz
         mov  ebx, {B_PNG:#x}
@@ -345,6 +383,13 @@ def build():
         mov  ebx, {L['s_cmd3']:#x}
         call copyz
         mov  eax, [{G_LVL:#x}]
+        aam                                 /* ah = tens, al = units */
+        test ah, ah
+        jz   cmd_units
+        add  ah, 0x30
+        mov  [edi], ah
+        inc  edi
+    cmd_units:
         add  al, 0x30
         mov  [edi], al
         inc  edi
@@ -481,6 +526,7 @@ def build():
     # pass 1 with placeholder literal addresses to size the code
     L = {k: CAVE for k, _ in lit_order}
     L['t_lv'] = CAVE
+    L['t_rom'] = CAVE + 0x1000
     code, _ = ks.asm(src(L), CAVE)
     lit_at = (CAVE + len(code) + 0x40 + 0xF) & ~0xF
     blob_lits = bytearray()
@@ -491,6 +537,8 @@ def build():
         blob_lits += b"\0"
     L['t_lv'] = lit_at + len(blob_lits)
     blob_lits += b"".join(struct.pack("<I", L["s_lv%d" % i]) for i in range(len(LEVELS)))
+    L['t_rom'] = lit_at + len(blob_lits)
+    blob_lits += bytes(roman_pool()[1])
     code2, _ = ks.asm(src(L), CAVE)
     code2 = bytes(code2)
     assert len(code2) <= lit_at - CAVE, "code grew between passes"
@@ -599,7 +647,7 @@ def main():
         d[co:co + wlen] = WIN_ORIG
         d[ho:ho + 7] = HOOK_ORIG
     try:
-        open(EXE, "wb").write(d)
+        write_atomic(EXE, d)
     except PermissionError:
         sys.exit("LOCKED -- close AoWDevEd.exe / AoWzEd.exe and retry")
     print("\n%s -- now run build_zigeditor.py --apply to rebuild AoWzEd.exe"

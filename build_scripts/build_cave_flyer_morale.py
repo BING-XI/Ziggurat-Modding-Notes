@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 r"""
-build_cave_flyer_morale.py -- flying units lose morale underground: -5 on Caverns, -10 on Depths,
--15 on the Abyss.  Units only; heroes and leaders are exempt, and so is any unit with Cave
+build_cave_flyer_morale.py -- flying units lose morale underground: -5 on Caverns, -10 on Depths
+and every Dungeon, -15 on the Abyss.  Units only; heroes and leaders are exempt, and so is any unit with Cave
 Crawling or Night Vision.  AoWEPACK.dpl.
 Owner request 2026-09-27 (heroes and Cave Crawling excluded the same day; re-tuned in place).
 Night Vision excluded 2026-10-21 (owner request; re-tuned in place, same hook and slot).
@@ -42,8 +42,9 @@ WHEN IT IS SEEN
     pair, which reads the same GetLocation result.
 
 LEVELS
-    Stored index, not display order: Caverns 1, Depths 2, Abyss 4 (Firmament 3, Surface 0).  A
-    sixth level would need a PENALTY entry.
+    Stored index, not display order: Caverns 1, Depths 2, Abyss 4 (Firmament 3, Surface 0).
+    Dungeon I..XXIV (slots 6..29, the shared numbering) lose 10, as Depths (owner ruling
+    2026-11-01; re-tuned in place, same hook and slot).  The Faery (5) has no penalty.
 
 Rolls: none (deterministic, MP-safe).  PIC: stack/register operands, one call/pop anchor, rel32
 calls into IsClass's in-image thunk and back to the host.  Slot 0x55851800-0x5585187F, exclusive.
@@ -69,15 +70,23 @@ NIGHT_VISION = 0x27
 VMT_ABIL_ENABLED = 0x148
 
 PENALTY = {1: 5, 2: 10, 4: 15}  # map level index -> raw morale lost by a flyer
+DUNGEONS = (6, 29, 10)          # Dungeon I..XXIV: as Depths (owner ruling 2026-11-01)
 
 
 def build(va):
-    ladder = ""
+    ladder = """
+        xor ecx, ecx"""
     for lvl, pen in PENALTY.items():
         ladder += f"""
-        mov ecx, {pen}
+        mov cl, {pen}
         cmp al, {lvl}
         je _lvl"""
+    lo, hi, pen = DUNGEONS
+    ladder += f"""
+        mov cl, {pen}
+        sub al, {lo}
+        cmp al, {hi - lo}
+        jbe _lvl"""
     head = asm(f"""
         jae _t
         add esi, 0xa

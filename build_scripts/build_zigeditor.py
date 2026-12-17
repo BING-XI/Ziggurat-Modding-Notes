@@ -123,6 +123,7 @@ Needs Pillow only for `--png`; the recolour itself uses colorsys from the stdlib
 import argparse
 import colorsys
 import os
+import shutil
 import struct
 import sys
 
@@ -302,18 +303,23 @@ def main():
     hits = recolour_titlebar(d)
     print("  title bar  : %d embedded .ico copies repaletted + mirrored %s"
           % (len(hits), " ".join("0x%06X" % h for h in hits)))
-    if len(hits) != 8:
-        print("  !! expected 8 red-dragon icons, found %d -- the DFM layout has changed;"
-              % len(hits))
+    # build_deved_clearsky_btn.py's block (a page starting "CSKY") and build_deved_aowx_tab.py's
+    # ("AOWX") each hold one more TMainForm DFM copy
+    pages = {bytes(d[o:o + 4]) for o in range(0, len(d), 0x1000)}
+    expected = 8 + (b"CSKY" in pages) + (b"AOWX" in pages)
+    if len(hits) != expected:
+        print("  !! expected %d red-dragon icons, found %d -- the DFM layout has changed;"
+              % (expected, len(hits)))
         print("     re-derive them before trusting this build")
         if args.apply:
             sys.exit(2)
     if args.png:
         preview(d, args.png)
 
+    on_disk = {f.lower() for f in os.listdir(GAME)}
     missing = [m for m in ("AoWEPACK.dpl", "vcl30.dpl", "Localize.dpl", "EngineP.dpl",
                            "ILToolsP.dpl", "VCLADDON.dpl", "AOWTools.dpl")
-               if not os.path.isfile(os.path.join(GAME, m))]
+               if m.lower() not in on_disk]   # Windows ignores case; Linux does not
     if missing:
         print("  !! %s is missing these packages: %s" % (GAME, ", ".join(missing)))
         print("     from the GAME ROOT run:  cp -n *.dpl *.dll Ziggurat/ ;"
@@ -326,7 +332,13 @@ def main():
     if not args.apply:
         print("\ndry run.  Would write %s" % out)
         return
-    open(out, "wb").write(d)
+    # a new file renamed over the old one: a running AoWzEd.exe keeps the file it started from
+    tmp = out + ".zigeditor.tmp"
+    with open(tmp, "wb") as fh:
+        fh.write(d)
+    if os.path.isfile(out):
+        shutil.copymode(out, tmp)
+    os.replace(tmp, out)
     print("  wrote %s (%d bytes)" % (out, len(d)))
 
 

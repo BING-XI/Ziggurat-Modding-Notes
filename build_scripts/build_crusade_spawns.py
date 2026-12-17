@@ -58,6 +58,8 @@ import shutil
 import struct
 import argparse
 
+from aowepack_patch import write_atomic
+
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 BACKUP_DIR = os.path.join(GAME, "backups")   # rule 2026-09-03: snapshots live here, never the game root
@@ -357,7 +359,7 @@ def main():
             return
         data[off(HOOK_VA):off(HOOK_VA) + len(HOOK_ORIG)] = HOOK_ORIG
         data[off(CAVE_VA):off(CAVE_VA) + CAVE_LIMIT] = b"\x00" * CAVE_LIMIT
-        open(DLL, "wb").write(data)
+        write_atomic(DLL, data)
         print("UNDO: restored 0x%08X, zeroed cave 0x%08X..0x%08X. No backup touched."
               % (HOOK_VA, CAVE_VA, CAVE_VA + CAVE_LIMIT - 1))
         return
@@ -414,7 +416,7 @@ def main():
     data[off(HOOK_VA):off(HOOK_VA) + len(hook)] = hook
     data[off(CAVE_VA):off(CAVE_VA) + CAVE_LIMIT] = payload
     try:
-        open(DLL, "wb").write(data)
+        write_atomic(DLL, data)
     except PermissionError:
         sys.exit("ERROR: %s is locked. Close the AoW binaries and retry." % os.path.basename(DLL))
 

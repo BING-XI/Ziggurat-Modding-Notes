@@ -12,7 +12,8 @@ Owner's design 2026-10-20.
     Options        up to three per unit type: an ability bundle + six signed stat deltas
                    (build_heroicchoice_data.py; authored on the editor's Heroic 1-3 tabs,
                    build_deved_heroicchoice.py).  Layout: heroicchoice.py.
-    The unit       TUnit +0x3F (vanilla dead byte): bits 0-1 the option taken, bit 7 "announced".
+    The unit       TUnit +0x3F (vanilla dead byte): bits 0-1 the option taken, bit 7 "announced"
+                   (bit 6 marked the Always grant until 2026-12-15; nothing reads it now).
                    Saved as tag 0x24.  A taken option is permanent.
 
 WHO CHOOSES, AND WHEN -- at the start of the owner's turn (TUnit.NewTurn), as heroes level up
@@ -31,13 +32,31 @@ WHO CHOOSES, AND WHEN -- at the start of the owner's turn (TUnit.NewTurn), as he
     day 1                TUnit.NewDay's day-1 rebuild (SetAbCount 0 + medal regrant) re-grants the
                          taken option's abilities, so a campaign carry-over keeps them.
 
-THE ALWAYS SET (owner, 2026-10-20) -- every heroic unit also gains its type's Always owner
-    (TUnitResource +0x74), independent of the options: at the start of the owner's turn a heroic
-    unit whose state lacks bit 0x40 and whose type has an Always set gets UpdateDefaultAbilities
-    + apply_choice's refresh, and bit 0x40 is set; no prompt, no choice, AI and human alike.  The
-    day-1 rebuild re-grants it to units with bit 0x40.  Deterministic from unit state, no draw.
-    cave_always_turn / cave_always_day wrap cave_newturn / cave_newday, appended after cave_rw so
-    every pinned entry below (and RNG_SITE) is where it was.
+THE ALWAYS SET IS GONE (owner, 2026-12-15: "the 'Always' levelup ... was a mistake; it's okay to
+    get rid of it, so that guaranteed progression stops at gold").  From 2026-10-20 to that day
+    every heroic unit also gained its type's Always owner (TUnitResource +0x74): at the start of
+    the owner's turn a heroic unit whose state lacked bit 0x40 got UpdateDefaultAbilities with
+    that owner, bit 0x40 was set, and the day-1 rebuild granted it again; cave_always_turn and
+    cave_always_day wrapped cave_newturn / cave_newday for it.  None of that is in this script any
+    more: the two hooks go to cave_newday / cave_newturn, as before 2026-10-20, and nothing reads
+    +0x74 or bit 0x40.  The sets came off Unitres.pfs with build_heroic_always_off.py, which also
+    took 41 Marksmanship options down one level so that no option changed worth.  A unit that is
+    already heroic keeps what it was granted: the abilities are merged into the unit and saved
+    (the owner accepts an old save being "a bit scuffed").  The field, the tag and the bit stay
+    defined in heroicchoice.py, and the data layer (build_heroicchoice_data.py) still loads and
+    saves tag 0x36, so a stream that carries one reads as before.
+
+    A multi-level ability rising further than gold is now one of the type's options (the owner:
+    "making it easier to fill out three good options per unit").
+    Applied 2026-12-15.  The cave layout changed (four parts gone, 0x558B16D0..0x558B17FF), so this
+    script could not be re-applied over itself, and two of its hook cells are held: the chain was
+    build_thaumaturgy.py --undo, build_eldritch.py --undo, build_voidsickness.py --undo, this script
+    --undo with the old source, this script --apply, then the three --apply in reverse (each refuses
+    its own --undo while the one above it is applied).  Rehearsed on a copy first.  AoWz.exe came out
+    byte-identical (the exe half did not change).  AoWEPACK.dpl went from md5
+    95c0de8a6c4833d268a3f63a31c123e1 to 3f02cbdc90675239a0667158c2a6553b: 268 bytes different, the
+    Always block zeroed and the two hook cells.  build_relocfix.py --audit 0 findings;
+    rng_audit.py the same output as before.  Tested by launch only.
 
 APPLYING OPTION k    unit+0x3F |= k; UpdateDefaultAbilities(unit, option owner) and the Leadership
     aura refresh build_leadership_aura.py uses (TArmy.UpdateFormation on [unit+4]); Changed; current
@@ -54,9 +73,8 @@ DLL HOOKS (dwords are VMT slots; their .reloc entries are kept)
     TUnit +0x090 Changed    0x55710D3C  0x55782B34 -> cave_changed
     TUnit +0x0D0 GetHits    0x55710D7C  0x55782B68 -> cave_hits
     TUnit +0x0D4 GetMoves   0x55710D80  0x558A0000 (build_haste_moves.py) -> cave_moves
-    TUnit +0x138 NewDay     0x55710DE4  0x55782C98 -> cave_always_day (-> cave_newday)
-    TUnit +0x13C NewTurn    0x55710DE8  0x5580D940 (build_spellcast_multiturn.py)
-                                                   -> cave_always_turn (-> cave_newturn)
+    TUnit +0x138 NewDay     0x55710DE4  0x55782C98 -> cave_newday
+    TUnit +0x13C NewTurn    0x55710DE8  0x5580D940 (build_spellcast_multiturn.py) -> cave_newturn
     THeroUpgradeEventLog +0x4C GetText  0x55711BD4  0x55785558 -> cave_evtext
     THeroUpgradeEventLog +0x70 Execute  0x55711BF8  0x5578566C -> cave_evexec
     THeroUpgradeTE       +0x4C Execute  0x5571196C  0x55785450 -> cave_teexec
@@ -77,8 +95,18 @@ EXE HOOK
     Close = later; Create, Destroy, DlgHide (the donor's close routine 0x437A18: fires the event
     callback, releases the event) and DlgKeyDown (Esc) stay the donor's.  FaceFramePreDraw re-runs
     the donor's prologue and joins its body after the event check (0x4380DB), which would call a
-    party-event method the level-up event does not have; U1PreDraw / U1MouseDown are no-ops (the
-    unit strip is hidden).  Slot 0x0062C400-0x0062CFFF, exclusive (`.hcol` RWX).
+    party-event method the level-up event does not have; U1MouseDown is a no-op.  Slot
+    0x0062C400-0x0062CFFF, exclusive (`.hcol` RWX).
+
+THE WINDOW (owner, 2026-11-01: icons and numbers for stats, words only for abilities, in the level-up
+    dialog's rows)  One column per option, 120 wide over its button: the donor's unit strip
+    (UnitPnl, inset 32) holds U1..U3 at 0/128/256, alignment none, ROWS rows of 17; U4..U8 and
+    JoinMemo are hidden; the dialog is DLG_H high (vanilla 270).  `layout` rewrites this on every
+    open.  U1PreDraw paints the column of the frame's Tag: GenericT 19 (TextLb17, the level-up
+    lists' striped texture) through TInterfaceIL.DrawILT, the ability names in Age8 / TEXT_COLOR one
+    per row, then each non-zero delta as an icon (UnitIcons 0-4, MoveIcons 16) and a signed number,
+    three cells to a row, ATK DEF RES DAM HP MV; the frame's own FrThin border is drawn after.
+    `fill` stores the names (G_NAMES) and deltas (G_DELTA) per column, so painting reads no unit.
 
 ENTRY POINTS (asserted against the layout on every run; RNG_SITE is the one draw)
     DLL  get_delta 0x558B1000  opt_present 0x558B1070  pending_count 0x558B10C0
@@ -86,11 +114,12 @@ ENTRY POINTS (asserted against the layout on every run; RNG_SITE is the one draw
          cave_hits 0x558B12B0  cave_moves 0x558B1320  cave_changed 0x558B1390  cave_newday 0x558B1410
          cave_newturn 0x558B1460 (RNG_SITE 0x558B14C4: P1 SYNCED DRAW, host TUnit.NewTurn)
          cave_evexec 0x558B14F0  cave_evtext 0x558B15B0  cave_teexec 0x558B1620  cave_rw 0x558B16B0
-         always_any 0x558B16D0  grant_always 0x558B1700  cave_always_turn 0x558B17A0
-         cave_always_day 0x558B17C0
-    EXE  G_DLG 0x0062C400  G_KS 0x0062C404  G_BTN 0x0062C408  append_option 0x0062C580
-         fill 0x0062C850  clone VMT block 0x0062CA20 (VMT 0x0062CA60)  cave_dispatch 0x0062CA88
-         click 0x0062CB40  method table 0x0062CC54
+         (the Always block, always_any .. cave_always_day, 0x558B16D0..0x558B17FF, left with it
+         on 2026-12-15)
+    EXE  G_DLG 0x0062C400  G_KS 0x0062C404  G_BTN 0x0062C408  G_NAB 0x0062C40C  G_DELTA 0x0062C410
+         G_NAMES 0x0062C428  column_fill 0x0062C540  layout 0x0062C600  fill 0x0062C790
+         U1PreDraw 0x0062C910  clone VMT block 0x0062CBB0 (VMT 0x0062CBF0)  cave_dispatch 0x0062CC18
+         click 0x0062CCD0  method table 0x0062CDE0
 
 ⚠ The DLL half must never ship without the exe half: a marked event reaching the unpatched exe
 opens the HERO level-up dialog on a plain unit.  This script applies and undoes both together.
@@ -100,6 +129,9 @@ written, so re-tuning them is safe), build_heroicchoice_data.py, build_haste_mov
 build_spellcast_multiturn.py, build_medal_hpmv.py (HP cap, the two per-rank multipliers read live),
 build_levelup_eventloc.py (owns the event's ReadWrite and ViewLocation slots, untouched here;
 a unit event keeps flag 0, so right-click follows the unit).
+Held from outside (undo that script first): build_voidsickness.py (2026-11-02) points the
+TUnit +0xD0 / +0xD4 cells at its HP/MV wrappers, which call cave_hits / cave_moves; this
+script's dry run then reads those two cells FOREIGN and refuses --apply and --undo.
 
     python build_scripts/build_heroicchoice.py            dry run + state (both binaries)
     python build_scripts/build_heroicchoice.py --apply
@@ -775,140 +807,7 @@ def dll_caves(hpcap):
         call dword ptr [edi + 0x30]
         ret
     """, L.va))
-
-    # ---- the Always set (added 2026-10-20; appended so every pinned entry above stays put) ------
-    # always_any: EAX = TUnitResource -> EAX = 1 when its Always owner has any ability bit
-    ANY = L.add("always_any", asm(f"""
-        mov  eax, dword ptr [eax + {G.ALWAYS_OFF:#x}]
-        test eax, eax
-        je   no
-        mov  ecx, dword ptr [eax + 0xc]
-        mov  eax, dword ptr [eax + 8]
-        test eax, eax
-        je   no
-        add  ecx, 7
-        shr  ecx, 3
-    bits:
-        test ecx, ecx
-        je   no
-        cmp  byte ptr [eax], 0
-        jne  yes
-        inc  eax
-        dec  ecx
-        jmp  bits
-    no:
-        xor  eax, eax
-        ret
-    yes:
-        mov  eax, 1
-        ret
-    """, L.va))
-    # grant_always: EAX = unit.  Heroic, not yet granted, and the type has an Always set -> mark
-    # it, UpdateDefaultAbilities, then apply_choice's own refresh (aura, Changed, HP, moves).
-    GRANT = L.add("grant_always", asm(f"""
-        push ebx
-        push esi
-        mov  esi, eax
-        test byte ptr [esi + {G.UNIT_STATE_OFF:#x}], {G.STATE_ALWAYS:#x}
-        jne  out
-        mov  ebx, dword ptr [esi + 0x40]
-        test ebx, ebx
-        je   out
-        mov  eax, esi
-        mov  ecx, dword ptr [eax]
-        call dword ptr [ecx + {GETNEXT:#x}]
-        test eax, eax
-        jne  out
-        mov  eax, ebx
-        call {ANY:#x}
-        test eax, eax
-        je   out
-        or   byte ptr [esi + {G.UNIT_STATE_OFF:#x}], {G.STATE_ALWAYS:#x}
-        mov  edx, dword ptr [ebx + {G.ALWAYS_OFF:#x}]
-        mov  eax, esi
-        call {UDA:#x}
-        mov  ebx, dword ptr [esi + 4]
-        test ebx, ebx
-        je   nof
-        call {GD:#x}
-        mov  edx, dword ptr [eax + {TARMY_CELL:#x}]
-        mov  eax, ebx
-        call {ISCLASS:#x}
-        test al, al
-        je   nof
-        mov  eax, ebx
-        call {UPDFORM:#x}
-    nof:
-        mov  eax, esi
-        mov  ecx, dword ptr [eax]
-        call dword ptr [ecx + 0x90]
-        mov  eax, esi
-        mov  ecx, dword ptr [eax]
-        call dword ptr [ecx + 0xe0]
-        mov  edx, eax
-        mov  eax, esi
-        mov  ecx, dword ptr [eax]
-        call dword ptr [ecx + 0xe4]
-        mov  eax, esi
-        mov  ecx, dword ptr [eax]
-        call dword ptr [ecx + 0xd8]
-        mov  edx, eax
-        mov  eax, esi
-        mov  ecx, dword ptr [eax]
-        call dword ptr [ecx + 0xdc]
-    out:
-        pop  esi
-        pop  ebx
-        ret
-    """, L.va))
-    # cave_always_turn: the NewTurn hook.  cave_newturn (options) unchanged, then on the owner's
-    # turn the Always grant -- whether or not the type has options or the player has chosen.
-    L.add("cave_always_turn", asm(f"""
-        push ebx
-        push esi
-        mov  esi, eax
-        mov  ebx, edx
-        call {L.sym['cave_newturn']:#x}
-        cmp  bl, byte ptr [esi + 0x24]
-        jne  o
-        cmp  byte ptr [esi + 0x24], 0
-        jle  o
-        mov  eax, esi
-        call {GRANT:#x}
-    o:
-        pop  esi
-        pop  ebx
-        ret
-    """, L.va))
-    # cave_always_day: the NewDay hook.  cave_newday (day-1 option re-grant) unchanged, then on day
-    # 1 a unit that had its Always set gets it back after the day-1 ability rebuild.
-    L.add("cave_always_day", asm(f"""
-        push ebx
-        mov  ebx, eax
-        call {L.sym['cave_newday']:#x}
-        call {GD:#x}
-        mov  eax, dword ptr [eax + {MAP_VAR:#x}]
-        cmp  dword ptr [eax + 0x174], 1
-        jne  o
-        test byte ptr [ebx + {G.UNIT_STATE_OFF:#x}], {G.STATE_ALWAYS:#x}
-        je   o
-        mov  eax, dword ptr [ebx + 0x40]
-        test eax, eax
-        je   o
-        mov  edx, dword ptr [eax + {G.ALWAYS_OFF:#x}]
-        mov  eax, ebx
-        call {UDA:#x}
-        mov  eax, ebx
-        mov  ecx, dword ptr [eax]
-        call dword ptr [ecx + 0x90]
-    o:
-        pop  ebx
-        ret
-    """, L.va))
     return L
-
-
-HOOK_CAVE = {"newturn": "cave_always_turn", "newday": "cave_always_day"}   # the rest: "cave_" + name
 
 
 # ================================================================================ EXE ==========
@@ -931,7 +830,38 @@ DONOR_METHODS = {"LeftBtnClick": 0x437DE0, "MiddleBtnClick": 0x437E68, "RightBtn
 F_UNITPNL, F_MIDBTN, F_TITLEICON, F_TITLE, F_RIGHTBTN, F_LEFTBTN, F_DLG = 0x44, 0x68, 0x6C, 0x70, 0x78, 0x7C, 0x80
 F_MEMO, F_HEADER, F_DETAILS = 0x8C, 0x90, 0x98
 F_CBCODE, F_CBDATA, F_EVENT, F_UNIT = 0xA4, 0xA8, 0xAC, 0xB8
-DISPLAY = [(0, " Attack"), (1, " Defense"), (5, " Resistance"), (2, " Damage"), (3, " Hits"), (4, " Moves")]
+F_COLS = (0x48, 0x4C, 0x58)                 # U1, U2, U3 (Tag 0, 1, 2): the option columns
+F_SPARE = (0x50, 0x54, 0x5C, 0x60, 0x64)    # U4..U8, hidden
+# aowInt control fields: W/H/Left/Top, alignment object (TAOWAlignment: +0x18/+0x1C Left/RightOffset,
+# +0x28/+0x29 AlignWidth/AlignHeight), the aligned/sized bytes zeroed as the re-layout signal, parent
+C_W, C_H, C_L, C_T, C_ALIGN, C_RELAYOUT, C_PARENT = 0x7C, 0x80, 0x84, 0x88, 0xD4, 0x2D, 0x10C
+# The columns.  Vanilla: Dlg 270 high, UnitPnl inset 35 at Top 171 / Bottom 38, frames 54 high.  Each
+# column is 120 wide over its 120-wide button (buttons at 32/160/288), ROWS rows of 17 (3 abilities +
+# 2 rows of stat cells), so the dialog grows by COL_H - 54.  Constant, so a re-open while the window
+# is up never resizes it: the back surface is sized at the first show and never re-checked
+# (TAOWWindowControl.VerifyBackSurface tests format, not size).
+ROW_H, ROWS, COL_W, COL_PITCH, PNL_INSET = 17, 5, 120, 128, 32
+COL_H = 2 + ROW_H * ROWS
+DLG_H = 270 + COL_H - 54
+CELLS, CELL_PITCH = 3, 36
+TEXT_COLOR = 9402970                         # THeroUpgradeDlg list TextColor
+FONTMOD_VAR, F_AGE8 = 0x45A210, 0x44         # [[FONTMOD_VAR] + F_AGE8] = FontModule.Age8
+GFXMOD_VAR = 0x45A4A0                        # [[GFXMOD_VAR] + n] = IntGfxMod library n
+GFX_GENERICT, GFX_UNITICONS, GFX_MOVEICONS = 0x44, 0x80, 0xC4
+ROW_TEXTURE = 19                             # GenericT TextLb17: the level-up lists' 17-px stripes
+X_SETCOLOR, X_SETTEXT, X_SHOWCLIPPED, X_ILGET = 0x00401A84, 0x00401A8C, 0x00401A74, 0x00401ACC
+# TInterfaceIL.DrawILT is not imported: the import of the TInterfaceIL class symbol from the same
+# package plus the fixed distance between the two exports (asserted in assumptions()).
+IL_IAT = 0x0045E9B4
+AOWINT_IL_SYM, AOWINT_DRAWILT = 0x59803848, 0x59803E24
+# one stat cell per entry, in display order: delta field (heroicchoice.STAT_FIELDS), IntGfxMod
+# library, image, icon dx/dy from the cell / row top, number dx (MoveIcons' MV art sits 6 px in)
+DISPLAY = [(0, GFX_UNITICONS, 0, -1, -1, 15),     # Attack
+           (1, GFX_UNITICONS, 1, -1, -1, 15),     # Defense
+           (5, GFX_UNITICONS, 3, -1, -1, 15),     # Resistance
+           (2, GFX_UNITICONS, 2, -1, -1, 15),     # Damage
+           (3, GFX_UNITICONS, 4, -1, -1, 15),     # Hits
+           (4, GFX_MOVEICONS, 16, -6, 1, 22)]     # Moves
 
 
 def exe_caves(donor_vmt_block):
@@ -939,13 +869,15 @@ def exe_caves(donor_vmt_block):
     G_DLG = L.add("G_DLG", b"\0" * 4, 4)
     G_KS = L.add("G_KS", b"\0" * 4, 4)        # present option numbers, in order
     G_BTN = L.add("G_BTN", b"\0" * 4, 4)      # option per button: Left, Middle, Right, (Close = 0)
+    G_NAB = L.add("G_NAB", b"\0" * 4, 4)      # per column: ability rows
+    G_DELTA = L.add("G_DELTA", b"\0" * 24, 4)  # per column: 8 bytes, the option's six deltas
+    G_NAMES = L.add("G_NAMES", b"\0" * 36, 4)  # per column: 3 LStr ability names (kept until refilled)
     L.va = (L.va + 15) & ~15
     lit = {}
-    for s in ("Heroic Medal", ", ", "+", "Heroic 1: ", "Heroic 2: ", "Heroic 3: ",
-              "Heroic 1", "Heroic 2", "Heroic 3") + tuple(n for _f, n in DISPLAY):
+    for s in ("Heroic Medal", "+", "Heroic 1", "Heroic 2", "Heroic 3"):
         lit[s] = L.add("lit:" + s, lstr(s), 4) + 8
-    t_line = L.add("tbl_line", struct.pack("<3I", *(lit["Heroic %d: " % k] for k in (1, 2, 3))), 4)
     t_btn = L.add("tbl_btn", struct.pack("<3I", *(lit["Heroic %d" % k] for k in (1, 2, 3))), 4)
+    t_cell = L.add("tbl_cell", b"".join(struct.pack("<BBBbbbxx", *e) for e in DISPLAY), 4)
 
     OPTX = L.add("opt_present", asm("""
         push ebx
@@ -986,41 +918,12 @@ def exe_caves(donor_vmt_block):
         ret
     """, L.va))
 
-    stats = ""
-    for j, (field, name) in enumerate(DISPLAY):
-        stats += f"""
-        imul ecx, esi, {G.NSTATS}
-        movsx eax, byte ptr [ebx + ecx + {G.STATS_OFF + field:#x}]
-        test eax, eax
-        je   st_skip{j}
-        mov  dword ptr [ebp - 0xc], eax
-        cmp  dword ptr [ebp - 8], 0
-        jne  st_first{j}
-        mov  eax, edi
-        mov  edx, {lit[', ']:#x}
-        call {X_LSTRCAT:#x}
-    st_first{j}:
-        mov  dword ptr [ebp - 8], 0
-        cmp  dword ptr [ebp - 0xc], 0
-        jle  st_neg{j}
-        mov  eax, edi
-        mov  edx, {lit['+']:#x}
-        call {X_LSTRCAT:#x}
-    st_neg{j}:
-        mov  eax, dword ptr [ebp - 0xc]
-        lea  edx, [ebp - 4]
-        call {X_INTTOSTR:#x}
-        mov  eax, edi
-        mov  edx, dword ptr [ebp - 4]
-        call {X_LSTRCAT:#x}
-        mov  eax, edi
-        mov  edx, {lit[name]:#x}
-        call {X_LSTRCAT:#x}
-    st_skip{j}:"""
-    APPEND = L.add("append_option", asm(f"""
+    # EAX = TUnitResource, EDX = option index 0..2, ECX = column 0..2: the option's deltas into
+    # G_DELTA and up to three ability names into G_NAMES.
+    COLFILL = L.add("column_fill", asm(f"""
         push ebp
         mov  ebp, esp
-        sub  esp, 0x14
+        sub  esp, 0x10
         push ebx
         push esi
         push edi
@@ -1028,48 +931,54 @@ def exe_caves(donor_vmt_block):
         mov  esi, edx
         mov  edi, ecx
         mov  dword ptr [ebp - 4], 0
-        mov  dword ptr [ebp - 8], 1
+        imul eax, esi, {G.NSTATS}
+        lea  eax, [ebx + eax + {G.STATS_OFF:#x}]
+        lea  edx, [edi*8 + {G_DELTA:#x}]
+        mov  ecx, dword ptr [eax]
+        mov  dword ptr [edx], ecx
+        mov  cx, word ptr [eax + 4]
+        mov  word ptr [edx + 4], cx
+        mov  byte ptr [edi + {G_NAB:#x}], 0
         mov  eax, dword ptr [{X_TSL_IAT:#x}]
         mov  dl, 1
         call {X_TOBJ_CREATE:#x}
-        mov  dword ptr [ebp - 0x14], eax
+        mov  dword ptr [ebp - 8], eax
         mov  eax, dword ptr [ebx + esi*4 + 0x54]
         test eax, eax
-        je   ab_end
-        mov  edx, dword ptr [ebp - 0x14]
+        je   cf_free
+        mov  edx, dword ptr [ebp - 8]
         call {X_LISTABIL:#x}
-        mov  eax, dword ptr [ebp - 0x14]
+        mov  eax, dword ptr [ebp - 8]
         mov  ecx, dword ptr [eax]
         call dword ptr [ecx + 0x14]
-        mov  dword ptr [ebp - 0x10], eax
-        mov  dword ptr [ebp - 0xc], 0
-    ab_lp:
-        mov  eax, dword ptr [ebp - 0xc]
-        cmp  eax, dword ptr [ebp - 0x10]
-        jge  ab_end
-        cmp  dword ptr [ebp - 8], 0
-        jne  ab_first
-        mov  eax, edi
-        mov  edx, {lit[', ']:#x}
-        call {X_LSTRCAT:#x}
-    ab_first:
-        mov  dword ptr [ebp - 8], 0
+        cmp  eax, 3
+        jle  cf_n
+        mov  eax, 3
+    cf_n:
+        mov  dword ptr [ebp - 0xc], eax
+        xor  esi, esi
+    cf_lp:
+        cmp  esi, dword ptr [ebp - 0xc]
+        jge  cf_free
         lea  ecx, [ebp - 4]
-        mov  edx, dword ptr [ebp - 0xc]
-        mov  eax, dword ptr [ebp - 0x14]
+        mov  edx, esi
+        mov  eax, dword ptr [ebp - 8]
         push ebx
         mov  ebx, dword ptr [eax]
         call dword ptr [ebx + 0xc]
         pop  ebx
-        mov  eax, edi
+        lea  eax, [edi + edi*2]
+        add  eax, esi
+        lea  eax, [eax*4 + {G_NAMES:#x}]
         mov  edx, dword ptr [ebp - 4]
-        call {X_LSTRCAT:#x}
-        inc  dword ptr [ebp - 0xc]
-        jmp  ab_lp
-    ab_end:
-        mov  eax, dword ptr [ebp - 0x14]
+        call {X_LSTRASG:#x}
+        inc  esi
+        mov  eax, esi
+        mov  byte ptr [edi + {G_NAB:#x}], al
+        jmp  cf_lp
+    cf_free:
+        mov  eax, dword ptr [ebp - 8]
         call {X_TOBJ_FREE:#x}
-        {stats}
         lea  eax, [ebp - 4]
         call {X_LSTRCLR:#x}
         pop  edi
@@ -1080,11 +989,43 @@ def exe_caves(donor_vmt_block):
         ret
     """, L.va))
 
-    hide = "".join(f"""
+    # EBX = the form.  The columns' geometry, rewritten on every open (the donor's own init touches
+    # none of it).  Dlg first: UnitPnl's ReAlign (run by its SetVisible) reads Dlg's height.
+    vis = lambda f, on: f"""
         mov  eax, dword ptr [ebx + {f:#x}]
-        xor  edx, edx
+        mov  dl, {on}
         mov  ecx, dword ptr [eax]
-        call dword ptr [ecx + 0x6c]""" for f in (F_UNITPNL, F_TITLEICON, F_LEFTBTN, F_MIDBTN, F_RIGHTBTN))
+        call dword ptr [ecx + 0x6c]"""
+    cols = "".join(f"""
+        mov  eax, dword ptr [ebx + {f:#x}]
+        mov  ecx, dword ptr [eax + {C_ALIGN:#x}]
+        mov  word ptr [ecx + 0x28], 0
+        mov  dword ptr [eax + {C_L:#x}], {slot * COL_PITCH}
+        mov  dword ptr [eax + {C_T:#x}], 0
+        mov  dword ptr [eax + {C_W:#x}], {COL_W}
+        mov  dword ptr [eax + {C_H:#x}], {COL_H}
+        mov  word ptr [eax + {C_RELAYOUT:#x}], 0
+        {vis(f, 0)}
+        cmp  byte ptr [{G_BTN + slot:#x}], 0
+        je   col_off{slot}
+        {vis(f, 1)}
+    col_off{slot}:""" for slot, f in enumerate(F_COLS))
+    LAYOUT = L.add("layout", asm(f"""
+        {"".join(vis(f, 0) for f in (F_TITLEICON, F_MEMO) + F_SPARE)}
+        mov  eax, dword ptr [ebx + {F_DLG:#x}]
+        mov  dword ptr [eax + {C_H:#x}], {DLG_H}
+        mov  word ptr [eax + {C_RELAYOUT:#x}], 0
+        mov  eax, dword ptr [ebx + {F_UNITPNL:#x}]
+        mov  ecx, dword ptr [eax + {C_ALIGN:#x}]
+        mov  dword ptr [ecx + 0x18], {PNL_INSET}
+        mov  dword ptr [ecx + 0x1c], {PNL_INSET}
+        mov  word ptr [eax + {C_RELAYOUT:#x}], 0
+        {vis(F_UNITPNL, 1)}
+        {cols}
+        ret
+    """, L.va))
+
+    hide = "".join(vis(f, 0) for f in (F_LEFTBTN, F_MIDBTN, F_RIGHTBTN))
     buttons = "".join(f"""
         movzx eax, byte ptr [{G_BTN + slot:#x}]
         test eax, eax
@@ -1092,36 +1033,26 @@ def exe_caves(donor_vmt_block):
         mov  edx, dword ptr [eax*4 + {t_btn - 4:#x}]
         mov  eax, dword ptr [ebx + {f:#x}]
         call {X_BTN_SETG:#x}
-        mov  eax, dword ptr [ebx + {f:#x}]
-        mov  dl, 1
-        mov  ecx, dword ptr [eax]
-        call dword ptr [ecx + 0x6c]
+        {vis(f, 1)}
     b_skip{slot}:""" for slot, f in enumerate((F_LEFTBTN, F_MIDBTN, F_RIGHTBTN)))
     FILL = L.add("fill", asm(f"""
         push esi
         push ebp
-        sub  esp, 8
-        xor  eax, eax
-        mov  dword ptr [esp], eax
-        mov  dword ptr [esp + 4], eax
+        push 0
         mov  eax, dword ptr [ebx + {F_TITLE:#x}]
         mov  edx, {lit['Heroic Medal']:#x}
         call {X_LABEL_SETG:#x}
-        lea  edx, [esp + 4]
+        mov  edx, esp
         mov  eax, edi
         mov  ecx, dword ptr [eax]
         call dword ptr [ecx + 0xf8]
         mov  eax, dword ptr [ebx + {F_HEADER:#x}]
-        mov  edx, dword ptr [esp + 4]
+        mov  edx, dword ptr [esp]
         call {X_LABEL_SETG:#x}
         mov  eax, dword ptr [ebx + {F_DETAILS:#x}]
         xor  edx, edx
         call {X_LABEL_SETG:#x}
         {hide}
-        mov  eax, dword ptr [ebx + {F_MEMO:#x}]
-        mov  eax, dword ptr [eax + 0x118]
-        mov  ecx, dword ptr [eax]
-        call dword ptr [ecx + 0x40]
         mov  dword ptr [{G_KS:#x}], 0
         mov  dword ptr [{G_BTN:#x}], 0
         xor  ebp, ebp
@@ -1132,18 +1063,6 @@ def exe_caves(donor_vmt_block):
         call {OPTX:#x}
         test eax, eax
         je   nx
-        mov  eax, esp
-        mov  edx, dword ptr [esi*4 + {t_line:#x}]
-        call {X_LSTRASG:#x}
-        mov  eax, dword ptr [edi + 0x40]
-        mov  edx, esi
-        mov  ecx, esp
-        call {APPEND:#x}
-        mov  eax, dword ptr [ebx + {F_MEMO:#x}]
-        mov  eax, dword ptr [eax + 0x118]
-        mov  edx, dword ptr [esp]
-        mov  ecx, dword ptr [eax]
-        call dword ptr [ecx + 0x34]
         lea  eax, [esi + 1]
         mov  byte ptr [ebp + {G_KS:#x}], al
         inc  ebp
@@ -1174,16 +1093,230 @@ def exe_caves(donor_vmt_block):
         mov  al, byte ptr [{G_KS + 1:#x}]
         mov  byte ptr [{G_BTN + 2:#x}], al
     btn_set:
+        xor  esi, esi
+    fc_lp:
+        movzx edx, byte ptr [esi + {G_BTN:#x}]
+        test edx, edx
+        je   fc_nx
+        dec  edx
+        mov  ecx, esi
+        mov  eax, dword ptr [edi + 0x40]
+        call {COLFILL:#x}
+    fc_nx:
+        inc  esi
+        cmp  esi, 3
+        jb   fc_lp
+        call {LAYOUT:#x}
         {buttons}
     btn_done:
         mov  eax, esp
         call {X_LSTRCLR:#x}
-        lea  eax, [esp + 4]
-        call {X_LSTRCLR:#x}
-        add  esp, 8
+        pop  eax
         mov  eax, ebp
         pop  ebp
         pop  esi
+        ret
+    """, L.va))
+
+    # OnPreDraw of U1..U3 (EAX = form, EDX = the frame, ECX = the draw context; TAoWFrame.Draw
+    # draws the FrThin border after this returns).  The column of the frame's Tag: the level-up
+    # lists' striped texture, the ability names one per 17-px row, then the non-zero deltas as icon
+    # + number cells, three to a row.  Drawn through a local copy of the context whose clip is cut
+    # to the column's interior.
+    font = f"""
+        mov  eax, dword ptr [{FONTMOD_VAR:#x}]
+        mov  eax, dword ptr [eax]
+        mov  eax, dword ptr [eax + {F_AGE8:#x}]"""
+    PAINT = L.add("h:U1PreDraw", asm(f"""
+        push ebp
+        mov  ebp, esp
+        sub  esp, 0x90
+        push ebx
+        push esi
+        push edi
+        mov  dword ptr [ebp - 0x84], 0
+        mov  dword ptr [ebp - 0x88], 0
+        mov  ebx, edx
+        mov  esi, ecx
+        lea  edi, [ebp - 0x40]
+        mov  ecx, 0xf
+        rep movsd dword ptr es:[edi], dword ptr [esi]
+        mov  eax, dword ptr [ebx + 0xc]
+        cmp  eax, 3
+        jae  pd_out
+        mov  dword ptr [ebp - 0x44], eax
+        cmp  byte ptr [eax + {G_BTN:#x}], 0
+        je   pd_out
+        mov  ecx, dword ptr [ebx + {C_PARENT:#x}]
+        mov  eax, dword ptr [ebx + {C_L:#x}]
+        add  eax, dword ptr [ecx + {C_L:#x}]
+        mov  dword ptr [ebp - 0x48], eax
+        mov  eax, dword ptr [ebx + {C_T:#x}]
+        add  eax, dword ptr [ecx + {C_T:#x}]
+        mov  dword ptr [ebp - 0x4c], eax
+        mov  eax, dword ptr [ebp - 0x48]
+        inc  eax
+        mov  dword ptr [ebp - 0x5c], eax
+        mov  eax, dword ptr [ebp - 0x4c]
+        inc  eax
+        mov  dword ptr [ebp - 0x58], eax
+        mov  eax, dword ptr [ebx + {C_W:#x}]
+        sub  eax, 2
+        mov  dword ptr [ebp - 0x54], eax
+        mov  eax, dword ptr [ebx + {C_H:#x}]
+        sub  eax, 2
+        mov  dword ptr [ebp - 0x50], eax
+        mov  eax, dword ptr [ebp - 0x5c]
+        cmp  dword ptr [ebp - 0x30], eax
+        jge  c1
+        mov  dword ptr [ebp - 0x30], eax
+    c1:
+        mov  eax, dword ptr [ebp - 0x58]
+        cmp  dword ptr [ebp - 0x2c], eax
+        jge  c2
+        mov  dword ptr [ebp - 0x2c], eax
+    c2:
+        mov  eax, dword ptr [ebp - 0x5c]
+        add  eax, dword ptr [ebp - 0x54]
+        cmp  dword ptr [ebp - 0x28], eax
+        jle  c3
+        mov  dword ptr [ebp - 0x28], eax
+    c3:
+        mov  eax, dword ptr [ebp - 0x58]
+        add  eax, dword ptr [ebp - 0x50]
+        cmp  dword ptr [ebp - 0x24], eax
+        jle  c4
+        mov  dword ptr [ebp - 0x24], eax
+    c4:
+        mov  eax, dword ptr [ebp - 0x30]
+        cmp  eax, dword ptr [ebp - 0x28]
+        jge  pd_out
+        mov  eax, dword ptr [ebp - 0x2c]
+        cmp  eax, dword ptr [ebp - 0x24]
+        jge  pd_out
+        lea  eax, [ebp - 0x40]
+        push eax
+        lea  ecx, [ebp - 0x5c]
+        mov  edx, {ROW_TEXTURE}
+        mov  eax, dword ptr [{GFXMOD_VAR:#x}]
+        mov  eax, dword ptr [eax]
+        mov  eax, dword ptr [eax + {GFX_GENERICT:#x}]
+        mov  edi, dword ptr [{IL_IAT:#x}]
+        add  edi, {AOWINT_DRAWILT - AOWINT_IL_SYM:#x}
+        call edi
+        {font}
+        mov  edx, {TEXT_COLOR}
+        call {X_SETCOLOR:#x}
+        xor  esi, esi
+    ab_lp:
+        mov  eax, dword ptr [ebp - 0x44]
+        movzx eax, byte ptr [eax + {G_NAB:#x}]
+        cmp  esi, eax
+        jge  ab_done
+        mov  eax, dword ptr [ebp - 0x44]
+        lea  eax, [eax + eax*2]
+        add  eax, esi
+        push dword ptr [eax*4 + {G_NAMES:#x}]
+        lea  eax, [ebp - 0x40]
+        push eax
+        imul ecx, esi, {ROW_H}
+        add  ecx, dword ptr [ebp - 0x4c]
+        add  ecx, 5
+        mov  edx, dword ptr [ebp - 0x48]
+        add  edx, 5
+        {font}
+        call {X_SETTEXT:#x}
+        inc  esi
+        jmp  ab_lp
+    ab_done:
+        mov  dword ptr [ebp - 0x60], esi
+        mov  dword ptr [ebp - 0x64], 0
+        xor  esi, esi
+    st_lp:
+        movzx eax, byte ptr [esi*8 + {t_cell:#x}]
+        mov  ecx, dword ptr [ebp - 0x44]
+        lea  eax, [eax + ecx*8]
+        movsx eax, byte ptr [eax + {G_DELTA:#x}]
+        test eax, eax
+        je   st_nx
+        mov  dword ptr [ebp - 0x68], eax
+        cmp  dword ptr [ebp - 0x64], {CELLS}
+        jl   st_cell
+        mov  dword ptr [ebp - 0x64], 0
+        inc  dword ptr [ebp - 0x60]
+    st_cell:
+        imul eax, dword ptr [ebp - 0x64], {CELL_PITCH}
+        add  eax, dword ptr [ebp - 0x48]
+        add  eax, 5
+        mov  dword ptr [ebp - 0x6c], eax
+        imul eax, dword ptr [ebp - 0x60], {ROW_H}
+        add  eax, dword ptr [ebp - 0x4c]
+        inc  eax
+        mov  dword ptr [ebp - 0x70], eax
+        movsx eax, byte ptr [esi*8 + {t_cell + 3:#x}]
+        add  eax, dword ptr [ebp - 0x6c]
+        mov  dword ptr [ebp - 0x74], eax
+        movsx eax, byte ptr [esi*8 + {t_cell + 4:#x}]
+        add  eax, dword ptr [ebp - 0x70]
+        mov  dword ptr [ebp - 0x78], eax
+        movsx eax, byte ptr [esi*8 + {t_cell + 5:#x}]
+        add  eax, dword ptr [ebp - 0x6c]
+        mov  dword ptr [ebp - 0x7c], eax
+        movzx ecx, byte ptr [esi*8 + {t_cell + 1:#x}]
+        movzx edx, byte ptr [esi*8 + {t_cell + 2:#x}]
+        mov  eax, dword ptr [{GFXMOD_VAR:#x}]
+        mov  eax, dword ptr [eax]
+        mov  eax, dword ptr [eax + ecx]
+        test eax, eax
+        je   st_num
+        cmp  edx, dword ptr [eax + 0x44]
+        jge  st_num
+        call {X_ILGET:#x}
+        test eax, eax
+        je   st_num
+        lea  edx, [ebp - 0x40]
+        push edx
+        mov  edx, dword ptr [ebp - 0x74]
+        mov  ecx, dword ptr [ebp - 0x78]
+        call {X_SHOWCLIPPED:#x}
+    st_num:
+        lea  eax, [ebp - 0x84]
+        call {X_LSTRCLR:#x}
+        cmp  dword ptr [ebp - 0x68], 0
+        jle  st_neg
+        lea  eax, [ebp - 0x84]
+        mov  edx, {lit['+']:#x}
+        call {X_LSTRASG:#x}
+    st_neg:
+        mov  eax, dword ptr [ebp - 0x68]
+        lea  edx, [ebp - 0x88]
+        call {X_INTTOSTR:#x}
+        lea  eax, [ebp - 0x84]
+        mov  edx, dword ptr [ebp - 0x88]
+        call {X_LSTRCAT:#x}
+        push dword ptr [ebp - 0x84]
+        lea  eax, [ebp - 0x40]
+        push eax
+        mov  edx, dword ptr [ebp - 0x7c]
+        mov  ecx, dword ptr [ebp - 0x70]
+        add  ecx, 4
+        {font}
+        call {X_SETTEXT:#x}
+        inc  dword ptr [ebp - 0x64]
+    st_nx:
+        inc  esi
+        cmp  esi, {len(DISPLAY)}
+        jb   st_lp
+    pd_out:
+        lea  eax, [ebp - 0x84]
+        call {X_LSTRCLR:#x}
+        lea  eax, [ebp - 0x88]
+        call {X_LSTRCLR:#x}
+        pop  edi
+        pop  esi
+        pop  ebx
+        mov  esp, ebp
+        pop  ebp
         ret
     """, L.va))
 
@@ -1327,7 +1460,7 @@ def exe_caves(donor_vmt_block):
         mov  ebx, eax
         jmp  {DONOR_FACE_BODY:#x}
     """, L.va), 4)
-    handlers["U1PreDraw"] = L.add("h:U1PreDraw", b"\xc3", 4)
+    handlers["U1PreDraw"] = PAINT
     handlers["U1MouseDown"] = L.add("h:U1MouseDown", asm("ret 0xc", L.va), 4)
     for name in ("PartyJoinDlgCreate", "PartyJoinDlgDestroy", "DlgHide", "DlgKeyDown"):
         handlers[name] = DONOR_METHODS[name]
@@ -1378,19 +1511,46 @@ def assumptions():
         sys.exit("ABORT: TPartyJoinDlg's method table is not the expected donor (%r)" % names)
     if struct.unpack_from("<I", block, 0)[0] != DONOR_VMT:
         sys.exit("ABORT: TPartyJoinDlg VMT self-pointer mismatch")
+    want = {0x0040380C: {"Age8": F_AGE8},
+            0x004039E8: {"GenericT": GFX_GENERICT, "UnitIcons": GFX_UNITICONS, "MoveIcons": GFX_MOVEICONS},
+            DONOR_VMT: dict(zip(["U%d" % n for n in range(1, 9)], F_COLS + F_SPARE),
+                            UnitPnl=F_UNITPNL, Dlg=F_DLG, JoinMemo=F_MEMO, TitleIcon=F_TITLEICON)}
+    for vmt, w in want.items():
+        got = field_table(x, vmt)
+        if any(got.get(k) != v for k, v in w.items()):
+            sys.exit("ABORT: published fields moved at VMT %08X (%r)" % (vmt, got))
+    sys.path.insert(0, os.path.join(HERE, "..", "re_tools"))
+    from aowsyms import get_symbols
+    _pe, _b, exp, _i = get_symbols("aowInt.dpl")
+    if exp.get(AOWINT_IL_SYM) != "AOWInterfaceImgLib..TInterfaceIL" or \
+            exp.get(AOWINT_DRAWILT) != "AOWInterfaceImgLib.TInterfaceIL.DrawILT":
+        sys.exit("ABORT: aowInt.dpl's TInterfaceIL exports moved")
+    _pe, _b, _e, iat = get_symbols(XP.zigexe.GAME_EXE)
+    if iat.get(IL_IAT) != "aowInt.dpl!AOWInterfaceImgLib..TInterfaceIL":
+        sys.exit("ABORT: %08X is not the TInterfaceIL import" % IL_IAT)
     return hpcap, block
+
+
+def field_table(x, vmt):
+    """A class's published field table in the exe image `x`: {name: offset}."""
+    p = XP.va2off(x, struct.unpack_from("<I", x, XP.va2off(x, vmt - 0x2C))[0])
+    n, out = struct.unpack_from("<H", x, p)[0], {}
+    p += 6
+    for _ in range(n):
+        out[x[p + 7:p + 7 + x[p + 6]].decode()] = struct.unpack_from("<I", x, p)[0]
+        p += 7 + x[p + 6]
+    return out
 
 
 ENTRY = {"get_delta": 0x558B1000, "opt_present": 0x558B1070, "pending_count": 0x558B10C0,
          "nth_option": 0x558B1120, "apply_choice": 0x558B1150, "raise_event": 0x558B11D0,
          "cave_hits": 0x558B12B0, "cave_moves": 0x558B1320, "cave_changed": 0x558B1390,
          "cave_newday": 0x558B1410, "cave_newturn": 0x558B1460, "cave_evexec": 0x558B14F0,
-         "cave_evtext": 0x558B15B0, "cave_teexec": 0x558B1620, "cave_rw": 0x558B16B0,
-         "always_any": 0x558B16D0, "grant_always": 0x558B1700, "cave_always_turn": 0x558B17A0,
-         "cave_always_day": 0x558B17C0}
-X_ENTRY = {"G_DLG": 0x0062C400, "G_KS": 0x0062C404, "G_BTN": 0x0062C408, "append_option": 0x0062C580,
-           "fill": 0x0062C850, "clone_vmt": 0x0062CA20, "cave_dispatch": 0x0062CA88, "click": 0x0062CB40,
-           "method_table": 0x0062CC54}
+         "cave_evtext": 0x558B15B0, "cave_teexec": 0x558B1620, "cave_rw": 0x558B16B0}
+X_ENTRY = {"G_DLG": 0x0062C400, "G_KS": 0x0062C404, "G_BTN": 0x0062C408, "G_NAB": 0x0062C40C,
+           "G_DELTA": 0x0062C410, "G_NAMES": 0x0062C428, "column_fill": 0x0062C540, "layout": 0x0062C600,
+           "fill": 0x0062C790, "h:U1PreDraw": 0x0062C910, "clone_vmt": 0x0062CBB0,
+           "cave_dispatch": 0x0062CC18, "click": 0x0062CCD0, "method_table": 0x0062CDE0}
 RNG_SITE = 0x558B14C4
 
 
@@ -1405,7 +1565,7 @@ def main():
     nt = next(b for n, _v, b in DL.parts if n == "cave_newturn")
     assert nt[RNG_SITE - ENTRY["cave_newturn"]] == 0xE8 and struct.unpack_from(
         "<i", nt, RNG_SITE - ENTRY["cave_newturn"] + 1)[0] == RANDOM - (RNG_SITE + 5), "RNG_SITE moved"
-    dhooks = [(va, struct.pack("<I", cur), struct.pack("<I", DL.sym[HOOK_CAVE.get(k, "cave_" + k)]))
+    dhooks = [(va, struct.pack("<I", cur), struct.pack("<I", DL.sym["cave_" + k]))
               for k, (va, cur) in SLOTS.items()]
     dhooks.append((RW_SITE, RW_ORIG, b"\xe8" + struct.pack("<i", DL.sym["cave_rw"] - (RW_SITE + 5))
                    + b"\x90" * 10))

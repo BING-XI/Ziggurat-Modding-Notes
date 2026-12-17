@@ -23,8 +23,9 @@ non-zero and the level cache [hero+0x4C] otherwise; this script maintains [hero+
 
     [hero+0x4D]  OFFER LEVEL   the level whose roll the hero is offered.  0 = none stored.
                                Streamed as THero property 0x400.  Synchronised state.
-    [hero+0x4E]  word, scratch THero.UsedSkillPoints before an upgrade is applied (C_PRE -> C_POST
-                               within one THeroUpgradeTE.Execute).  Not streamed.
+    [hero+0x4E]  word, scratch AbilityCost (UsedSkillPoints before 2026-12-16) before an
+                               upgrade is applied (C_PRE -> C_POST within one
+                               THeroUpgradeTE.Execute).  Not streamed.
 
 +0x4D..+0x4F are alignment padding between the level-cache byte +0x4C (property 0x16) and the
 dword +0x50 (property 0x27).  Proved unused 2026-10-29: fieldrefs over AoWEPACK, AoWz.exe,
@@ -40,19 +41,25 @@ THE STATE MACHINE -- every write happens in synchronised engine code
               offer level set -> unchanged                              (the kept roll)
               owner is an AI ([player+0xA7] != 0) -> offer level := 0  (see AI below)
     upgrade   (C_PRE + C_POST, THeroUpgradeTE.Execute, every peer: the token event Done sends)
-              UsedSkillPoints changed across the upgrade -> offer level := 0
+              AbilityCost changed across the upgrade -> offer level := 0
     dialog    (build_heroskill_race.py's gate, AoWz.exe, the owner's machine only, read-only)
               seed := offer level, or the level cache when it is 0
 
 Traces.  Level 5, buys nothing (Done or never opens): offer level stays 5.  Level 6 offers level
 5's roll again; buys something: offer level := 0.  Level 7: 0 -> 7, a fresh roll.
 
-"Points spent" = THero.UsedSkillPoints @0x55786CC8 differs before and after the upgrade.  It sums
+"Points spent" (before 2026-12-16) = THero.UsedSkillPoints @0x55786CC8 differs before and after the upgrade.  It sums
 the six stats at their prices and every own ability's ExpandCost minus the chassis's, so any stat
 or ability bought counts, and Done with nothing bought does not.  An ability whose cost is 0
 (no Ability.pfs tag 6) is not spending: the offer is kept and CanExpand drops the bought ability.
 The check is in the engine, not the dialog, so it is identical on every peer and also covers the
 PBEM turn-1 leader window (build_pbem_leadersetup.py), which sends the same token event.
+
+Two pools (2026-12-16).  Since build_hero_attrpool.py, C_PRE and C_POST measure its pinned
+E_ABCOST (0x558AF000, the ability half of UsedSkillPoints), so only an ability bought discards the
+kept offer; stats are bought from the attribute pool and keep it.  COUPLED: apply
+build_hero_attrpool.py first (--apply refuses without it); undo this script before undoing that
+one.  This re-tune was applied as --undo with the old caves, then --apply.
 
 ================================================================================
 EDGE CASES (settled 2026-10-29)
@@ -114,8 +121,8 @@ CAVES  0x558CE000..0x558CE0FF, exclusive.  PIC: rel32 and register-relative only
     C_RW   0x558CE000  TAbstractUnit.ReadWrite, then rwByte(&hero[+0x4D], 0x400).  EBX and ESI are
                        kept: THero.ReadWrite holds the owner byte in BL across this call.
     C_LVL  0x558CE040  0 -> new level; GetPlayers; AI -> 0.  EAX returned unchanged.
-    C_PRE  0x558CE080  [hero+0x4E] := UsedSkillPoints; [event+0x1B] := 1; jmp SetUnitAttack.
-    C_POST 0x558CE0C0  if [event+0x1B]: clear it; UsedSkillPoints != [hero+0x4E] -> [hero+0x4D]
+    C_PRE  0x558CE080  [hero+0x4E] := AbilityCost; [event+0x1B] := 1; jmp SetUnitAttack.
+    C_POST 0x558CE0C0  if [event+0x1B]: clear it; AbilityCost != [hero+0x4E] -> [hero+0x4D]
                        := 0.  Then vanilla's epilogue.
 
 [event+0x1B] is THeroUpgradeTE's padding byte (+0x1A is the last stat delta, +0x1C the ability
@@ -146,19 +153,18 @@ BINARY -- AoWEPACK.dpl here; the AoWz.exe half is build_heroskill_race.py (input
 USAGE
     python build_scripts/build_heroskill_keep.py            # verify only (never writes)
     python build_scripts/build_heroskill_keep.py --dis      # + cave disassembly
-    python build_scripts/build_heroskill_keep.py --apply    # write (kills running AoW binaries)
+    python build_scripts/build_heroskill_keep.py --apply    # write
     python build_scripts/build_heroskill_keep.py --undo     # surgical: 4 sites back, caves zeroed
 """
 import os
 import shutil
 import struct
-import subprocess
 import sys
 import time
 
 sys.dont_write_bytecode = True          # a .pyc embeds the absolute source path -- never mint one
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import zigexe                           # noqa: E402  -- names of the processes that lock binaries
+from aowepack_patch import write_atomic, kill_aow  # noqa: E402
 
 # game dir = two levels up from this script (<game>/Ziggurat/Modding Resources/build_scripts/ ->
 # <game>/Ziggurat); override with AOW_GAME_DIR (leave it unset for the real install).
@@ -183,10 +189,11 @@ F_ABSU_RW    = 0x557820E4       # AoWE.TAbstractUnit.ReadWrite   EAX=self EDX=st
 F_GETPLAYERS = 0x557544D0       # AoWE.TPlayerList.GetPlayers    EAX=list EDX=index -> EAX
 F_SETATTACK  = 0x557877BC       # AoWE.THero.SetUnitAttack       EAX=hero DL=value
 F_USEDSP     = 0x55786CC8       # AoWE.THero.UsedSkillPoints     EAX=hero -> EAX
+F_ABCOST     = 0x558AF000       # build_hero_attrpool.py E_ABCOST EAX=hero -> ability cost
 
 HERO_LEVEL   = 0x4C             # level cache (byte, property 0x16)
 HERO_OFFER   = 0x4D             # kept offer level (byte, property PROP_ID)
-HERO_BEFORE  = 0x4E             # word scratch: UsedSkillPoints before an upgrade
+HERO_BEFORE  = 0x4E             # word scratch: AbilityCost before an upgrade (2026-12-16)
 TE_MARK      = 0x1B             # THeroUpgradeTE padding byte: C_PRE ran
 PLAYER_AI    = 0xA7             # TPlayer: AI level, 0 = human
 PROP_ID      = 0x400
@@ -201,6 +208,10 @@ C_POST       = 0x558CE0C0
 
 POST_ORIG    = bytes.fromhex("8bc35f5e5b")      # mov eax,ebx ; pop edi ; pop esi ; pop ebx
 
+# ValidateHeroUpgrade's AI call: vanilla's ExecuteUpgradeHeroAI, or build_ai_levelup_split.py's C_AI
+# since 2026-12-16.  Either way an AI owner never reaches the dialog the kept offer is for.
+AI_CALL = (0x55787FBE, (0x55787A24, 0x558AF000 + 0x200))   # vanilla's routine, C_AI
+
 # Context the caves depend on (live bytes 2026-10-29).  Asserted every run.
 CONTEXT = [
     (0x55788880, "53565755518bf28bf88a5f248d5744b9080000008bc68b28ff552c8bc68b10ff1222053"
@@ -213,8 +224,8 @@ CONTEXT = [
      "ValidateHeroUpgrade level-up branch: pending := 1, [ebp+0x4C] := new level"),
     (0x55787F98, "8bc68b10ff522c0fbe5524a140a08f558b8040010000",
      "ValidateHeroUpgrade: event vcall, then GetPlayers(owner) -- EBP is still the hero"),
-    (0x55787FB3, "80b8a70000000074078bc5e861faffff",
-     "ValidateHeroUpgrade: [player+0xA7] != 0 -> ExecuteUpgradeHeroAI"),
+    (0x55787FB3, "80b8a70000000074078bc5e8",
+     "ValidateHeroUpgrade: [player+0xA7] != 0 -> call the AI routine (target: AI_CALL below)"),
     (0x55785450, "5356578bf08bc6e8f8e1f7ff8bd8a140a08f558b80fc0000008b5610e8d794ffff8bf885ff"
                  "74728bc78b10ff92e000000084c074648a47243a4614755c8a576a0256158bc7",
      "THeroUpgradeTE.Execute: ESI = event, EDI = hero, EBX = result; validation jumps to 0x557854E9"),
@@ -288,12 +299,11 @@ class PE:
 
 
 def kill_game():
-    """Standing authorisation: the game/editor lock the binaries."""
+    """aowepack_patch.kill_aow: stops a running game on Windows (a loaded binary is locked
+    there); on Linux it only reports one, and write_atomic's rename leaves it running."""
     if os.environ.get("AOW_GAME_DIR"):      # scratch tree: not the real install
         return
-    for p in zigexe.LOCKING_PROCESSES:
-        subprocess.run(["taskkill", "/F", "/IM", p + ".exe"],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    kill_aow()
 
 
 # ================================================================ assembler ====
@@ -364,7 +374,7 @@ def build_caves():
         # EAX = EDI = hero, DL = new ATK, ESI = the THeroUpgradeTE; validation has passed
         "push eax",
         "push edx",
-        "call %s" % hex(F_USEDSP),                           # points used before the upgrade
+        "call %s" % hex(F_ABCOST),                           # skill points used before the upgrade
         "mov edx, dword ptr [esp + 4]",
         "mov word ptr [edx + %s], ax" % hex(HERO_BEFORE),
         "mov byte ptr [esi + %s], 1" % hex(TE_MARK),         # this Execute applies
@@ -378,7 +388,7 @@ def build_caves():
         "je {OUT}",
         "mov byte ptr [esi + %s], 0" % hex(TE_MARK),
         "mov eax, edi",
-        "call %s" % hex(F_USEDSP),                           # points used after the upgrade
+        "call %s" % hex(F_ABCOST),                           # skill points used after the upgrade
         "cmp ax, word ptr [edi + %s]" % hex(HERO_BEFORE),
         "je {OUT}",
         "mov byte ptr [edi + %s], 0" % hex(HERO_OFFER),      # spent: the next level-up rolls fresh
@@ -464,6 +474,11 @@ def check_identity(pe):
         want = bytes.fromhex(hx)
         if pe.rd(va, len(want)) != want:
             sys.exit("ABORT: context moved at 0x%08X (%s)" % (va, desc))
+    va, targets = AI_CALL
+    tgt = va + 5 + struct.unpack("<i", pe.rd(va + 1, 4))[0]
+    if tgt not in targets:
+        sys.exit("ABORT: the AI call at 0x%08X goes to 0x%08X, not %s" % (
+            va, tgt, " or ".join("0x%08X" % t for t in targets)))
 
 
 def check_reloc(pe):
@@ -551,7 +566,7 @@ def disassemble(caves):
     from capstone import Cs, CS_ARCH_X86, CS_MODE_32
     md = Cs(CS_ARCH_X86, CS_MODE_32)
     names = {F_ABSU_RW: "TAbstractUnit.ReadWrite", F_GETPLAYERS: "TPlayerList.GetPlayers",
-             F_SETATTACK: "THero.SetUnitAttack", F_USEDSP: "THero.UsedSkillPoints"}
+             F_SETATTACK: "THero.SetUnitAttack", F_ABCOST: "AbilityCost (attrpool E_ABCOST)"}
     for va, (name, blob) in sorted(caves.items()):
         print("\n---- 0x%08X  %s  (%d B)" % (va, name, len(blob)))
         for i in md.disasm(blob, va):
@@ -570,15 +585,16 @@ def disassemble(caves):
 
 # ================================================================== writing ====
 def write_runs(runs):
-    """In-place r+b writes of exactly the bytes this script owns."""
+    """Whole-file write (temp + rename) of the file's bytes plus exactly the spans this script owns."""
     pe = PE(DLL)
     offs = [(pe.off(va), blob) for va, blob in runs]
     for attempt in (1, 2):
         try:
-            with open(DLL, "r+b") as f:
-                for o, blob in offs:
-                    f.seek(o)
-                    f.write(blob)
+            fresh = open(DLL, "rb").read()
+            data = bytearray(fresh)
+            for o, blob in offs:
+                data[o:o + len(blob)] = blob
+            write_atomic(DLL, data, expect=fresh)
             return
         except PermissionError:
             if attempt == 2:
@@ -595,6 +611,11 @@ def do_apply(pe, caves):
         return
     if st == "mixed":
         sys.exit("ABORT: partially applied / foreign bytes present.  Nothing written.")
+    import build_hero_attrpool as A
+    for name, va, blob in A.build()[1]:
+        if pe.rd(va, len(blob)) != blob:
+            sys.exit("ABORT: build_hero_attrpool.py is not installed (%s @0x%08X); apply it first"
+                     % (name, va))
     hits = check_no_branch_into(pe)
     if hits:
         sys.exit("ABORT: a branch lands inside the epilogue window: %s"

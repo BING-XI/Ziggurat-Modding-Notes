@@ -104,6 +104,7 @@ import os, struct, subprocess, sys
 
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -573,7 +574,7 @@ def main():
 
     for attempt in (1, 2):
         try:
-            open(DLL, "wb").write(data)
+            write_atomic(DLL, data)
             break
         except PermissionError:
             if attempt == 2:

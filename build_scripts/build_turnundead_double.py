@@ -34,6 +34,10 @@ be half-applied.
     0x5580E300  display   reads TAbstractUnit.GetResistance via [vmt+0xCC]
                           add imm @0x5580E33C, shr imm @0x5580E33F
 
+⚠ SUPERSEDED IN PLACE (2026-11-05). build_turnundead_resdiff.py rewrites the damage cave to
+level x (caster RES - target RES) and drops the display cave's rounding, so this script reads both
+caves as drifted and refuses to write.  Undo build_turnundead_resdiff.py first.
+
 Attack is NOT touched: `TTurnUndeadAbility.GetTouchAttack @0x5576B1F4` already returns the
 doubled 18/20/22/24 and is correct.
 
@@ -54,6 +58,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from build_statdouble import kill_aow  # noqa: E402
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(os.path.join(HERE, "..", ".."))
 BACKUP_DIR = os.path.join(GAME, "backups")   # rule 2026-09-03: snapshots live here, never the game root
@@ -141,7 +146,7 @@ def main():
         print("  backup -> %s" % os.path.basename(BACKUP))
     for o, lad in rows:
         d[o] = lad[0] if a.undo else lad[-1]
-    open(TARGET, "wb").write(bytes(d))
+    write_atomic(TARGET, bytes(d))
     print("  %s -- 4 site(s) written, both caves in step."
           % ("UNDONE" if a.undo else "APPLIED"))
     if a.apply:

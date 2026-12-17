@@ -325,6 +325,7 @@ import os
 import shutil
 import struct
 import sys
+from aowepack_patch import write_atomic
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # <game>/Ziggurat/Modding Resources/build_scripts/ -> two levels up is <game>/Ziggurat
@@ -1083,7 +1084,7 @@ def read_dfm(d, dfm_off):
 
 def write(path, d):
     try:
-        open(path, "wb").write(bytes(d))
+        write_atomic(path, d)
     except PermissionError:
         raise SystemExit(
             "[%s] LOCKED - an AoW binary is running. Kill it and retry:\n"

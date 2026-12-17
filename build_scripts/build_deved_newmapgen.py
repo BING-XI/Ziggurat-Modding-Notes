@@ -54,12 +54,15 @@ AoWCompat.exe are untouched. Close AoWDevEd.exe first.
 ⚠⚠ A form whose DFM, field table or InstanceSize is wrong fails at LOAD, and every static
 check in this script would still pass. This must be proved by LAUNCHING THE EDITOR and
 opening File > New.
+⚠ 2026-11-19: build_deved_clearsky_btn.py grows .nmg by a block past goto_sites' slack.  This script's
+re-apply truncates the file at .nmg: undo build_deved_clearsky_btn.py first, re-apply it after.
 """
 import argparse
 import os
 import shutil
 import struct
 import sys
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -1500,7 +1503,7 @@ def main():
                              struct.unpack_from('<I', b, va2off(Fb['secs'], va))[0])
         eo, drva, dsz = find_dfm_entry(b, Fb)
         struct.pack_into('<II', d, entry_off, drva, dsz)
-        open(path, 'wb').write(d)
+        write_atomic(path, d)
         print('      reverted: rel32, VMT-0x2C, VMT-0x28, VMT-0x1C,'
               ' TNEWMAPDLG resource entry.')
         print('      (the .nmg section stays behind as dead data, as the other'
@@ -1720,7 +1723,7 @@ def main():
     struct.pack_into('<i', d, thunk_off + 1, cave_va - (OK_THUNK + 5))
 
     try:
-        open(path, 'wb').write(d)
+        write_atomic(path, d)
     except PermissionError:
         print('      LOCKED -- close the editor and retry')
         return 1

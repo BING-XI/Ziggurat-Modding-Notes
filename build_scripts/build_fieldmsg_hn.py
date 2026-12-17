@@ -53,8 +53,8 @@ Usage:
 import argparse
 import os
 import struct
-import subprocess
 import sys
+from aowepack_patch import write_atomic
 
 sys.dont_write_bytecode = True
 
@@ -63,7 +63,6 @@ GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
 TARGET = os.path.join(GAME, "HSEPack.dpl")
 REFERENCE = os.path.join(os.path.dirname(GAME), "HSEPack.dpl")     # the vanilla root copy
 IMAGE_BASE = 0x55600000
-AOW_PROCS = ("AoW", "AoWz", "AoWCompat", "AoWzCompat", "AoWDevEd", "AoWzEd", "AoWEd", "AoWSetup")
 
 FN = 0x55607944                       # HSEngine.TMapField.SendMapFieldMsg
 VANILLA = bytes.fromhex(
@@ -177,10 +176,10 @@ def show(title, blob):
 
 
 def kill_aow():
-    for n in AOW_PROCS:
-        if subprocess.run(["taskkill", "/F", "/IM", n + ".exe"],
-                          capture_output=True, text=True).returncode == 0:
-            print("  killed running %s.exe" % n)
+    # the shared helper: taskkill on Windows, by pid on Linux (leaves /tmp test copies running)
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "re_tools"))
+    import aowepack_patch
+    aowepack_patch.kill_aow()
 
 
 def main():
@@ -222,9 +221,9 @@ def main():
         print("\nalready %s -- nothing to do" % ("installed" if a.apply else "vanilla"))
         return
     kill_aow()
-    with open(TARGET, "r+b") as f:
-        f.seek(o)
-        f.write(want)
+    data = bytearray(d)
+    data[o:o + len(want)] = want
+    write_atomic(TARGET, data, expect=d)
     back = open(TARGET, "rb").read()
     assert back[o:o + len(want)] == want, "%08X did not stick" % FN
     print("\n%s" % ("APPLIED" if a.apply else "UNDONE -- vanilla bytes restored"))

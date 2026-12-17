@@ -38,7 +38,7 @@ hero level-up system charges.
 
 PICKUP / UPGRADE-SWAP  (AI heroes, strategic map, on their owner's turn and on every move)
 ------------------------------------------------------------------------------------------
-Pass 1, ONE carry item into a free inventory slot.  Pass 2, equip slots 0..5: the slot's required
+Pass 1, carry items into free inventory slots, up to CARRY_PLACES.  Pass 2, equip slots 0..5: the slot's required
 type comes from the engine's own pos->type table (`THeroItems.GetPositionItemType @0x55786734`,
 table 0x558E8DB0 = `02 00 03 04 01 04`, so slots 3 AND 5 are both rings).
 
@@ -84,6 +84,40 @@ Against the vanilla priority scale -- re-verified in `TArmy.UpdateAITarget @0x55
 the best ~2% of items above the enemy-army line.  Divisor 1 would have put a third of the library
 above 50 and had loot outbid combat.
 
+ANTI-LURE (2026-11-21, ported from AoWx 1.37.420, Inioch's `patch_ai_itemloot_antilure_v1.py`)
+-----------------------------------------------------------------------------------------
+A player could drop an item beside his own hero and ambush the AI hero it attracts.  Owner's rule
+(2026-11-21), AoWx 1.37.434's behaviour verbatim plus allies: an item gets NO answer to the AI-target
+query while any army of a HUMAN player ([player+0xA7] == 0), not allied to the asker (relation
+!= drAlliance) and holding a THero/TLeader, is within reach of it:
+    R = min(slowest unit's max moves (VMT +0xD4) // LURE_HEX_MP + 1, LURE_RMAX) = //6 + 1, at most 8
+    reach <=> max(|dx|, |dy|) <= R on the item's level
+No strength check.  AoWx's 420 release note promises "unless the AI believes itself overwhelmingly
+more powerful"; its 434 binary has no such clause (ALR1 at 0x5581C480 is byte-identical to v1).
+`cave_lure` @0x55838600 does the scan (17x17 box; field access as build_bridge_construct.py; owner
+byte [army+0x12], independents < 0 or type 4 skipped).  `cave_target` calls it only at the moment
+it would raise [rec+0], so most queries never pay for the scan.  Pickup is NOT guarded: an AI hero
+that walks onto a lure still takes it.  ANTILURE = False + --apply re-tunes the guard out in place.
+
+CARRY ITEMS ALL AT ONCE (2026-11-21, owner's pick from AoWx's patch_ai_itemloot_use_v1): pass 1
+refetches the ground list after each stash and repeats, at most CARRY_PLACES = 8 times (the
+backpack size; also stops a refused place from spinning).
+
+⚠ WHICH ITEMS THE AI EVER SEES.  TAIGroupTargetFinder (state 2, 0x5574330E) queries a field only
+when [field+0x18] has 0x08000000.  Hot-spot classes set that bit in UpdateMapField (VMT +0xEC):
+TArmyHS 0x5579102C, TStructure 0x55760444, TCity.  TItemHS inherits the empty base, here, in vanilla
+and in AoWx 434 alike, and TAoWMapField.UpdateMapField clears only 0xE000, so the bit stays once an
+army has stood on the hex.  A bag on a hex no army ever entered is never queried (mode 0): the AI
+only walks to items on hexes armies have visited -- including every hero-drop and every lure.
+
+TEST (2026-11-21, hidden copy of Test 2.hsm, test-only driver in the copy): with the bag on a
+flagged hex, cave_target answered the AI's leader-and-hero stack with priority 32 when the nearest
+human hero was 11 hexes away and with nothing when it was 3 away; cave_lure gave lured at dx 5 and
+not at dx 6 for a 28-move hero (R 5), ignored hero-less human armies 3-4 hexes away and the human's
+own query.  An AI hero moved onto the bag equipped Flail of the Enemy and Enervating Mail and stashed all
+three potions in one firing.  Unproven: an AI group actually walking to a bag -- on that map the only AI
+hero always joined its leader's stack, and no mode-0 query came from a group with a hero.
+
 MP SAFETY
 ---------
 Both pickup hooks run on EVERY peer -- `THero.NewTurn` is reached by broadcast with no locality
@@ -114,6 +148,7 @@ import shutil
 import struct
 import subprocess
 import sys
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -140,7 +175,19 @@ GETABILITY = 0x557501C0   # AoWE.TAbilityControl.GetAbility(EAX=ctl, EDX=id) -> 
 ISCLASS    = 0x557010C0   # System.@IsClass(EAX=obj, EDX=classref) -> AL   (thunk into VCL30)
 ABSNEWTURN = 0x55780D4C   # AoWE.TAbstractUnit.NewTurn  [the call displaced by hook A]
 INHERITED  = 0x55701D4C   # THexagonSprite.MapFieldMsgProc thunk (jmp [0x558FC078] -> HSEPack)
+# anti-lure (2026-11-21) -- re-verified on this install: the two HSEPack import thunks resolve
+# through the IAT to the named exports, the rest are AoWEPACK exports at their first byte.
+GETMAPLEVEL = 0x557020EC  # thunk -> HSEngine.TMapContainer.GetMapLevel(EAX=[map+0x10], EDX=level)
+LVL_GETFIELD = 0x557020DC # thunk -> HSEngine.TMapLevel.GetField(EAX=level, EDX=x, ECX=y); NO bounds
+                          # check -- the caller bounds x by [level+0xC] and y by [level+0x10]
+GETARMYHS  = 0x55771EB0   # AoWE.TAoWMapField.GetArmyHS(EAX=field) -> TArmyHS | 0; [hs+0x1C] = TArmy
+GETRELATION = 0x55750A10  # AoWE.TPlayerDiplomaticRelations.GetDiplomaticRelation(EAX=[player+0x40],
+                          #   DL=other) -> AL; past the end -> 3.  RTTI: drPeace 0, drWar 1,
+                          #   drAlliance 2, drUnknown 3
 
+MOVES_SLOT      = 0xD4    # unit VMT slot: GetMoves = the MAXIMUM (Haste/item/medal wrappers chain
+                          # here); only AL is meaningful (01-combat-maths.md, the movement tail)
+HS_GETX, HS_GETY, HS_GETL = 0x74, 0x78, 0x7C   # THexagonSprite VMT: GetXhx/GetYhx/GetLhx -> AL (bytes)
 EXPANDCOST_SLOT = 0xC8    # ability VMT slot: ExpandCost.  Only FOUR implementations exist in the
                           # whole DLL (TAbility / TMultiLevelAbility / TTurnUndeadAbility /
                           # TDispelMagicAbility) and all four are pure reads -- see the EDX note
@@ -181,13 +228,15 @@ CAVE_PICKUP    = 0x55838200   # pickup / swap worker    (EAX=THero*)            
 CAVE_TARGET    = 0x55838400   # TItemHS.MapFieldMsgProc (EAX=self,EDX=msg)         budget 0x180
 CAVE_NT        = 0x55838580   # hook A wrapper                                     budget 0x40
 CAVE_MOVED     = 0x558385C0   # hook B wrapper                                     budget 0x40
+CAVE_LURE      = 0x55838600   # anti-lure guard (EAX=TItemHS, EDX=asking player)  budget 0x300
 
 CAVES = (("cave_value",     CAVE_VALUE,     0x100),
          ("cave_wouldtake", CAVE_WOULDTAKE, 0x100),
          ("cave_pickup",    CAVE_PICKUP,    0x200),
          ("cave_target",    CAVE_TARGET,    0x180),
          ("cave_nt",        CAVE_NT,        0x040),
-         ("cave_moved",     CAVE_MOVED,     0x040))
+         ("cave_moved",     CAVE_MOVED,     0x040),
+         ("cave_lure",      CAVE_LURE,      0x300))
 
 # ---- tunables -------------------------------------------------------------
 COST_ATT, COST_DEF, COST_DAM, COST_RES = 5, 10, 10, 5
@@ -200,6 +249,13 @@ FIRST_CARRY_TYPE = 5          # >= this = unequippable, carried in the backpack.
 EQUIP_SLOTS = 6
 INV_LO, INV_HI = 6, 14        # ExecutePlaceItem dispatch: <6 equip, 6..13 inventory, 0xE ground
 GROUND_POS = 0x0E
+CARRY_PLACES = 8              # carry items stashed per firing (owner 2026-11-21: "all at once");
+                              # the backpack has 8 slots, and the bound stops a refused place spinning
+# anti-lure (owner 2026-11-21, AoWx 1.37.434's numbers verbatim)
+ANTILURE = True               # False + --apply re-tunes the guard out, leaving the rest in place
+LURE_HEX_MP = 6               # reach R = slowest unit's max moves // LURE_HEX_MP + 1 ...
+LURE_RMAX = 8                 # ... capped at LURE_RMAX hexes; also the half-width of the scan box
+DR_ALLIANCE = 2               # an ally's army never counts
 
 
 # ---------------------------------------------------------------- PE helpers
@@ -273,7 +329,7 @@ def reloc_hits(data, lo_va, hi_va):
 
 _CC = {"jz": b"\x0F\x84", "jnz": b"\x0F\x85", "jl": b"\x0F\x8C", "jle": b"\x0F\x8E",
        "jg": b"\x0F\x8F", "jge": b"\x0F\x8D", "jae": b"\x0F\x83", "jnc": b"\x0F\x83",
-       "jb": b"\x0F\x82", "jmp": b"\xE9"}
+       "jb": b"\x0F\x82", "js": b"\x0F\x88", "jmp": b"\xE9"}
 
 
 def _ks():
@@ -510,17 +566,19 @@ def build_pickup(va, anchor):
     """Pickup / upgrade-swap worker.  IN: EAX = THero*.  Preserves EBX/ESI/EDI/EBP.
 
     Frame: [esp]=slot type  [+4]=worn id  [+8]=worn value  [+0xC]=best id  [+0x10]=best value
-           [+0x14]=scratch TItem*.   -1 is the "no item" sentinel for both id slots, so an item
-           whose id happens to be 0 is not mistaken for "none".
+           [+0x14]=scratch TItem*  [+0x18]=carry places left.   -1 is the "no item" sentinel for
+           both id slots, so an item whose id happens to be 0 is not mistaken for "none".
 
     The ground list is REFETCHED for every slot and the loop breaks to the next slot the instant a
     placement succeeds: TItemHS.ItemsChanged @0x55795D10 calls [VMT-4] Destroy when the list
     empties, freeing the TItemHS *and its TItemList*, so the list pointer is dead the moment a
     pickup lands.  Only item IDs (integers) ever cross a mutation boundary, never pointers.
+    Pass 1 does the same: after each stash it refetches the list and starts again, at most
+    CARRY_PLACES times.
     """
     return assemble([
         ("i", "push ebx"), ("i", "push esi"), ("i", "push edi"), ("i", "push ebp"),
-        ("i", "sub esp, 0x18"),
+        ("i", "sub esp, 0x1C"),
         ("i", "mov ebp, eax"),                          # EBP = hero, survives every call
         ("b", b"\xE8\x00\x00\x00\x00"),                 # call $+5
         ("i", "pop edi"),
@@ -539,8 +597,10 @@ def build_pickup(va, anchor):
         ("i", "cmp dword ptr [ebp + 0x70], 0"),         # THeroItems present?
         ("j", "jz", "done"),
 
-        # ================= pass 1: ONE carry item into a free inventory slot =================
+        # ======= pass 1: carry items into free inventory slots, up to CARRY_PLACES =======
         ("i", "cmp dword ptr [ebp + 0x74], 0"), ("j", "jz", "equip"),
+        ("i", "mov dword ptr [esp + 0x18], %d" % CARRY_PLACES),
+        ("L", "carry"),
         ("i", "mov eax, ebp"),
         ("c", GETITEMS),
         ("i", "test eax, eax"), ("j", "jz", "done"),    # nil on every hex with no item hot-spot
@@ -567,7 +627,9 @@ def build_pickup(va, anchor):
         ("i", "mov ecx, edi"),                          # inventory position 6..13
         ("i", "mov eax, ebp"),
         ("c", EXECPLACE),
-        ("j", "jmp", "equip"),                          # list may be FREED - never touch EBX again
+        ("i", "dec dword ptr [esp + 0x18]"),            # list may be FREED - never touch EBX again;
+        ("j", "jnz", "carry"),                          #   refetch it and look for the next one
+        ("j", "jmp", "equip"),
         ("L", "unext"),
         ("i", "inc esi"), ("j", "jmp", "uloop"),
 
@@ -634,7 +696,7 @@ def build_pickup(va, anchor):
         ("i", "cmp edi, %d" % EQUIP_SLOTS), ("j", "jl", "slot"),
 
         ("L", "done"),
-        ("i", "add esp, 0x18"),
+        ("i", "add esp, 0x1C"),
         ("i", "pop ebp"), ("i", "pop edi"), ("i", "pop esi"), ("i", "pop ebx"), ("i", "ret"),
     ], va)
 
@@ -663,13 +725,19 @@ def build_target(va, anchor):
     TAIGroupControl.Create), so a target that qualified stays valid until someone takes the item.
 
     Frame: [esp]=item idx [+4]=best [+8]=TAIGroup [+0xC]=item [+0x10]=item value
-           [+0x14]=THero classref
+           [+0x14]=THero classref [+0x18]=self (TItemHS) [+0x1C]=asking player index
+
+    Anti-lure: when the answer would raise [rec+0], cave_lure(self, asking player) is asked first,
+    and a lured item gets no answer.  It runs last because it is the expensive test (a 17x17 field
+    scan) and most queries already fail the would-take test.  ctx[0] is the asking group's player:
+    TAIGroupTargetFinder.Setup @0x5573A298 copies [TAIGroup+0x28] there.
     """
     return assemble([
         ("i", "push ebx"), ("i", "push esi"), ("i", "push edi"), ("i", "push ebp"),
-        ("i", "sub esp, 0x18"),
+        ("i", "sub esp, 0x20"),
         ("i", "mov esi, eax"),                          # ESI = self (freed after the chain)
         ("i", "mov edi, edx"),                          # EDI = msg  (freed after the guards)
+        ("i", "mov dword ptr [esp + 0x18], esi"),       # self survives for the anti-lure guard
         ("i", "mov eax, esi"), ("i", "mov edx, edi"),
         ("c", INHERITED),                               # chain to the inherited handler first
         ("i", "cmp dword ptr [edi], 0x1200"), ("j", "jnz", "done"),
@@ -677,6 +745,8 @@ def build_target(va, anchor):
         ("i", "mov eax, dword ptr [edi + 8]"),          # query ctx
         ("i", "test eax, eax"), ("j", "jz", "done"),
         ("i", "cmp byte ptr [eax + 2], 0"), ("j", "jnz", "done"),   # mode 0 only
+        ("i", "movsx eax, byte ptr [eax]"),             # ctx[0] = asking player index
+        ("i", "mov dword ptr [esp + 0x1C], eax"),
         ("i", "mov ebx, dword ptr [edi + 0x0C]"),       # EBX = result record
         ("i", "test ebx, ebx"), ("j", "jz", "done"),
         ("i", "mov ebp, dword ptr [esi + 0x0C]"),       # EBP = TItemList on this hot-spot
@@ -740,10 +810,173 @@ def build_target(va, anchor):
         ("L", "clamped"),
         ("i", "add eax, %d" % PRIO_BASE),
         ("i", "cmp dword ptr [ebx], eax"), ("j", "jge", "done"),   # max-combine, never lower
+    ] + ([
+        ("i", "mov edi, eax"),                          # EDI = the priority we would write
+        ("i", "mov eax, dword ptr [esp + 0x18]"),
+        ("i", "mov edx, dword ptr [esp + 0x1C]"),
+        ("c", CAVE_LURE),                               # preserves EBX/ESI/EDI/EBP
+        ("i", "test eax, eax"), ("j", "jnz", "done"),   # lured: no answer at all
+        ("i", "mov eax, edi"),
+    ] if ANTILURE else []) + [
         ("i", "mov dword ptr [ebx], eax"),
 
         ("L", "done"),
-        ("i", "add esp, 0x18"),
+        ("i", "add esp, 0x20"),
+        ("i", "pop ebp"), ("i", "pop edi"), ("i", "pop esi"), ("i", "pop ebx"), ("i", "ret"),
+    ], va)
+
+
+def build_lure(va, anchor):
+    """Anti-lure guard.  IN: EAX = TItemHS*, EDX = asking player index.  OUT: EAX = 1 when a
+    human player's army holding a hero or leader could reach the item, else 0.
+    Preserves EBX/ESI/EDI/EBP.  Pure reads of game state, no RNG, no writes.
+
+    Owner's rule 2026-11-21 = AoWx 1.37.434's anti-lure (Inioch, `patch_ai_itemloot_antilure_v1.py`,
+    read only), plus allies never count:
+      for every army in the square |dx|,|dy| <= LURE_RMAX around the item, on the item's level:
+        owner = [army+0x12] (signed; < 0 = independents, skipped), not the asking player;
+        human  <=> [GetPlayers(owner)+0xA7] == 0;
+        not allied <=> asking player's relation to owner != drAlliance;
+        hero   <=> some unit IsClass THero (TLeader derives from it);
+        R = min(slowest unit's max moves // LURE_HEX_MP + 1, LURE_RMAX);
+        lured  <=> all of the above and max(|dx|,|dy|) <= R.
+    max(|dx|,|dy|) never exceeds the true hex distance on AoW's offset-column grid, so the box can
+    only over-include, which is the safe side for an anti-exploit rule.
+
+    Field access as build_bridge_construct.py: map = [AoWHSMap], level =
+    GetMapLevel([map+0x10], lvl), field = GetField(level, x, y) after bounding x < [level+0xC] and
+    y < [level+0x10] (GetField has no bounds check).  Coordinates are unsigned bytes
+    (THexagonSprite.GetXhx/GetYhx read [field+0x10]/[field+0x11]), hence movzx.
+
+    Frame: [esp]=ix [+4]=iy [+8]=TMapLevel [+0xC]=dy [+0x10]=dx [+0x14]=THero classref
+           [+0x18]=TPlayerList [+0x1C]=asker's TPlayerDiplomaticRelations [+0x20]=owner
+           [+0x24]=min moves [+0x28]=hero flag [+0x2C]=asking player index
+    """
+    return assemble([
+        ("i", "push ebx"), ("i", "push esi"), ("i", "push edi"), ("i", "push ebp"),
+        ("i", "sub esp, 0x30"),
+        ("i", "mov ebx, eax"),                          # EBX = TItemHS until the scan starts
+        ("i", "mov dword ptr [esp + 0x2C], edx"),
+        ("b", b"\xE8\x00\x00\x00\x00"),                 # call $+5
+        ("i", "pop ebp"),
+        ("i", "mov eax, dword ptr [%s]" % _disp("ebp", HEROREF_CELL, anchor)),
+        ("i", "mov esi, dword ptr [%s]" % _disp("ebp", MAP_GLOBAL, anchor)),
+        ("i", "mov dword ptr [esp + 0x14], eax"),
+        ("i", "test esi, esi"), ("j", "jz", "no"),      # ESI = map
+        ("i", "mov eax, dword ptr [esi + 0x140]"),      # TPlayerList
+        ("i", "test eax, eax"), ("j", "jz", "no"),
+        ("i", "mov dword ptr [esp + 0x18], eax"),
+        ("i", "mov edx, dword ptr [esp + 0x2C]"),
+        ("c", GETPLAYERS),                              # bounds-checked both ways -> may be 0
+        ("i", "test eax, eax"), ("j", "jz", "no"),
+        ("i", "mov eax, dword ptr [eax + 0x40]"),       # asker's TPlayerDiplomaticRelations
+        ("i", "test eax, eax"), ("j", "jz", "no"),
+        ("i", "mov dword ptr [esp + 0x1C], eax"),
+
+        ("i", "mov eax, ebx"), ("i", "mov edx, dword ptr [eax]"),
+        ("i", "call dword ptr [edx + 0x%X]" % HS_GETX),
+        ("i", "movzx eax, al"), ("i", "mov dword ptr [esp], eax"),
+        ("i", "mov eax, ebx"), ("i", "mov edx, dword ptr [eax]"),
+        ("i", "call dword ptr [edx + 0x%X]" % HS_GETY),
+        ("i", "movzx eax, al"), ("i", "mov dword ptr [esp + 4], eax"),
+        ("i", "mov eax, ebx"), ("i", "mov edx, dword ptr [eax]"),
+        ("i", "call dword ptr [edx + 0x%X]" % HS_GETL),
+        ("i", "movzx edx, al"),
+        ("i", "mov eax, dword ptr [esi + 0x10]"),       # TMapContainer
+        ("i", "test eax, eax"), ("j", "jz", "no"),
+        ("c", GETMAPLEVEL),
+        ("i", "test eax, eax"), ("j", "jz", "no"),
+        ("i", "mov dword ptr [esp + 8], eax"),
+
+        ("i", "mov dword ptr [esp + 0x0C], %d" % -LURE_RMAX),
+        ("L", "ly"),
+        ("i", "mov dword ptr [esp + 0x10], %d" % -LURE_RMAX),
+        ("L", "lx"),
+        ("i", "mov edx, dword ptr [esp]"),
+        ("i", "add edx, dword ptr [esp + 0x10]"), ("j", "js", "nx"),
+        ("i", "mov ecx, dword ptr [esp + 8]"),
+        ("i", "cmp edx, dword ptr [ecx + 0x0C]"), ("j", "jge", "nx"),
+        ("i", "mov ecx, dword ptr [esp + 4]"),
+        ("i", "add ecx, dword ptr [esp + 0x0C]"), ("j", "js", "nx"),
+        ("i", "mov eax, dword ptr [esp + 8]"),
+        ("i", "cmp ecx, dword ptr [eax + 0x10]"), ("j", "jge", "nx"),
+        ("c", LVL_GETFIELD),                            # EAX = level, EDX = x, ECX = y
+        ("i", "test eax, eax"), ("j", "jz", "nx"),
+        ("c", GETARMYHS),
+        ("i", "test eax, eax"), ("j", "jz", "nx"),
+        ("i", "mov edi, dword ptr [eax + 0x1C]"),       # EDI = TArmy (a TUnitList)
+        ("i", "test edi, edi"), ("j", "jz", "nx"),
+        ("i", "movsx edx, byte ptr [edi + 0x12]"),      # owner
+        ("i", "test edx, edx"), ("j", "jl", "nx"),      # independents
+        ("i", "cmp edx, dword ptr [esp + 0x2C]"), ("j", "jz", "nx"),   # the asker's own army
+        ("i", "mov dword ptr [esp + 0x20], edx"),
+        ("i", "mov eax, dword ptr [esp + 0x18]"),
+        ("c", GETPLAYERS),
+        ("i", "test eax, eax"), ("j", "jz", "nx"),
+        ("i", "cmp byte ptr [eax + 0xA7], 0"), ("j", "jnz", "nx"),     # AI-owned: no lure
+        ("i", "mov edx, dword ptr [esp + 0x20]"),
+        ("i", "mov eax, dword ptr [esp + 0x1C]"),
+        ("c", GETRELATION),
+        ("i", "cmp al, %d" % DR_ALLIANCE), ("j", "jz", "nx"),           # allies never count
+
+        ("i", "xor esi, esi"),                          # ESI = unit index
+        ("i", "mov dword ptr [esp + 0x24], 255"),       # slowest max moves so far
+        ("i", "mov dword ptr [esp + 0x28], 0"),         # hero seen?
+        ("L", "ul"),
+        ("i", "mov eax, edi"), ("i", "mov edx, dword ptr [eax]"),
+        ("i", "call dword ptr [edx + 0x%X]" % COUNT_SLOT),
+        ("i", "cmp esi, eax"), ("j", "jge", "ud"),
+        ("i", "mov eax, edi"), ("i", "mov edx, esi"),
+        ("c", GETUNIT),
+        ("i", "inc esi"),
+        ("i", "test eax, eax"), ("j", "jz", "ul"),
+        ("i", "mov ebx, eax"),                          # EBX = unit
+        ("i", "mov edx, dword ptr [eax]"),
+        ("i", "call dword ptr [edx + 0x%X]" % MOVES_SLOT),
+        ("i", "movzx eax, al"),
+        ("i", "cmp eax, dword ptr [esp + 0x24]"), ("j", "jge", "mp"),
+        ("i", "mov dword ptr [esp + 0x24], eax"),
+        ("L", "mp"),
+        ("i", "cmp dword ptr [esp + 0x28], 0"), ("j", "jnz", "ul"),
+        ("i", "mov eax, ebx"),
+        ("i", "mov edx, dword ptr [esp + 0x14]"),
+        ("c", ISCLASS),                                 # THero, so TLeader too
+        ("i", "test al, al"), ("j", "jz", "ul"),
+        ("i", "mov dword ptr [esp + 0x28], 1"),
+        ("j", "jmp", "ul"),
+
+        ("L", "ud"),
+        ("i", "cmp dword ptr [esp + 0x28], 0"), ("j", "jz", "nx"),
+        ("i", "mov eax, dword ptr [esp + 0x24]"),
+        ("i", "xor edx, edx"),
+        ("i", "mov ecx, %d" % LURE_HEX_MP),
+        ("i", "div ecx"),
+        ("i", "inc eax"),
+        ("i", "cmp eax, %d" % LURE_RMAX), ("j", "jle", "rok"),
+        ("i", "mov eax, %d" % LURE_RMAX),
+        ("L", "rok"),
+        ("i", "mov ecx, dword ptr [esp + 0x10]"),
+        ("i", "test ecx, ecx"), ("j", "jge", "ax"),
+        ("i", "neg ecx"),
+        ("L", "ax"),
+        ("i", "cmp ecx, eax"), ("j", "jg", "nx"),
+        ("i", "mov ecx, dword ptr [esp + 0x0C]"),
+        ("i", "test ecx, ecx"), ("j", "jge", "ay"),
+        ("i", "neg ecx"),
+        ("L", "ay"),
+        ("i", "cmp ecx, eax"), ("j", "jg", "nx"),
+        ("i", "mov eax, 1"),
+        ("j", "jmp", "out"),
+
+        ("L", "nx"),
+        ("i", "inc dword ptr [esp + 0x10]"),
+        ("i", "cmp dword ptr [esp + 0x10], %d" % LURE_RMAX), ("j", "jle", "lx"),
+        ("i", "inc dword ptr [esp + 0x0C]"),
+        ("i", "cmp dword ptr [esp + 0x0C], %d" % LURE_RMAX), ("j", "jle", "ly"),
+        ("L", "no"),
+        ("i", "xor eax, eax"),
+        ("L", "out"),
+        ("i", "add esp, 0x30"),
         ("i", "pop ebp"), ("i", "pop edi"), ("i", "pop esi"), ("i", "pop ebx"), ("i", "ret"),
     ], va)
 
@@ -852,7 +1085,7 @@ def selfcheck(blobs):
             for op in ins.operands:
                 if op.type == x86.X86_OP_IMM and lo <= op.imm < hi and ins.mnemonic not in (
                         "call", "jmp", "je", "jne", "jz", "jnz", "jl", "jle", "jg", "jge",
-                        "jae", "jb", "jbe", "ja"):
+                        "jae", "jb", "jbe", "ja", "js"):
                     problems.append("%s @%08x: absolute immediate %#x in `%s %s`"
                                     % (name, ins.address, op.imm, ins.mnemonic, ins.op_str))
                 if op.type == x86.X86_OP_MEM and op.mem.base == 0 and op.mem.index == 0 \
@@ -939,10 +1172,12 @@ def main():
     blobs = [("cave_value", CAVE_VALUE, value), ("cave_wouldtake", CAVE_WOULDTAKE, would),
              ("cave_pickup", CAVE_PICKUP, pick), ("cave_target", CAVE_TARGET, targ),
              ("cave_nt", CAVE_NT, cnt), ("cave_moved", CAVE_MOVED, cmv)]
+    if ANTILURE:
+        blobs.append(("cave_lure", CAVE_LURE, with_anchor(build_lure, CAVE_LURE)))
     by_name = dict((n, b) for n, _v, b in blobs)
 
     for (name, start, budget) in CAVES:
-        blob = by_name[name]
+        blob = by_name.get(name, b"")
         if len(blob) > budget:
             sys.exit("ABORT: %s is %d bytes and overruns its %d-byte budget at %#x."
                      % (name, len(blob), budget, start))
@@ -963,7 +1198,7 @@ def main():
 
     want_zone = bytearray(b"\x00" * ZONE_LEN)
     for name, start, _budget in CAVES:
-        blob = by_name[name]
+        blob = by_name.get(name, b"")
         want_zone[start - ZONE_VA:start - ZONE_VA + len(blob)] = blob
     want_zone = bytes(want_zone)
 
@@ -1031,7 +1266,7 @@ def main():
 
     # ---- report -----------------------------------------------------------
     for name, start, budget in CAVES:
-        blob = by_name[name]
+        blob = by_name.get(name, b"")
         print("%-14s @ %#010x  %4d / %4d bytes" % (name, start, len(blob), budget))
     print()
     print("hook A  %#010x  [%s]  retargets `call TAbstractUnit.NewTurn` -> cave_nt"
@@ -1051,7 +1286,7 @@ def main():
     if show:
         for name, start, _b in CAVES:
             print("\n--- %s @ %#010x ---" % (name, start))
-            print(disasm(by_name[name], start))
+            print(disasm(by_name.get(name, b""), start))
 
     if handover and undo_mode:
         # Surgical undo means "restore only what this script owns".  The hook sites currently
@@ -1070,12 +1305,10 @@ def main():
             assert bytes(data[off:off + len(old)]) == old, "verify-before-write failed at %#x" % off
             data[off:off + len(new)] = new
         try:
-            with open(DLL, "wb") as fh:
-                fh.write(data)
+            write_atomic(DLL, data)
         except PermissionError:
             kill_game()
-            with open(DLL, "wb") as fh:
-                fh.write(data)
+            write_atomic(DLL, data)
         print("UNDONE: TItemHS VMT+0xCC restored and the cave zone zeroed.  Hooks left alone.")
         return 0
 
@@ -1151,13 +1384,11 @@ def main():
         data[off:off + len(new)] = new
 
     try:
-        with open(DLL, "wb") as fh:
-            fh.write(data)
+        write_atomic(DLL, data)
     except PermissionError:
         kill_game()
         try:
-            with open(DLL, "wb") as fh:
-                fh.write(data)
+            write_atomic(DLL, data)
         except PermissionError:
             sys.exit("ERROR: %s is still locked after killing the AoW processes."
                      % os.path.basename(DLL))

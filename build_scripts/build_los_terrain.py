@@ -4,10 +4,11 @@ AoW1 mod -- strategic-map terrain LOS blocking + fog-refcount rebuild on terrain
             + Mantle of Gloom (v4, 2026-09-26): enemy Trail of Darkness armies thicken the fog.
             + sight snapshot (v6, 2026-10-04): terrain edits can no longer unbalance fog counts.
             + combat parties in the rebuild (v7, 2026-10-31): a battle no longer corrupts fog.
+            + the straight line (v8, 2026-11-27): sight follows the straight line, as in battle.
 
 Terrain 7 (Earth) and 8 (Rock) block strategic line of sight. Every area fill in
 TAoWMapLevel (fog on, fog off, explore, unfog+explore) is filtered per hex: a hex is only
-fogged/unfogged/explored if the hex line from the walk centre to it crosses no blocking
+fogged/unfogged/explored if the straight line from the walk centre to it crosses no blocking
 terrain. Both endpoints are excluded, so the first blocking hex itself stays visible.
 
 ================================================================================
@@ -31,27 +32,27 @@ SYMMETRY (correctness-critical): FogArea and UnFogArea stubs call the SAME los_c
 entry -- fog is a refcount at [field+0x1A]; any asymmetry corrupts it permanently.
 Asserted at build time, every run.
 
-los_core (v3, permissive): greedy hex line-walk centre->target using the game's own
-per-parity neighbour deltas (copied from HSEPack's walk table @0x5562E250 into this cave
--- never referenced by absolute cross-DPL address; both DPLs rebase). Grid is odd-q
-offset, parity on x (WalkToNextHN: parity = [state+0x10] & 1). Cube conversion
-z = y - ((x - (x&1)) >> 1); distance = (|dx|+|dy|+|dz|)/2.
-
-The walk runs up to TWICE with opposite tie-breaking: walk A takes the FIRST side
-minimising cube distance (strict <), walk B the LAST (<=). When no step ever ties the
-two walks coincide; when they differ (distance-2 "through a vertex" pairs and diagonal
-lines) they trace the two extreme shortest paths. The hex is visible if EITHER walk
-crosses no blocking terrain -- fixes the watch-tower case where the greedy single walk
-arbitrarily committed to the blocked one of two equally-short paths. Ties are detected
-in cube distance, so the odd-q parity of the column never enters the tie-break.
-(Known, accepted approximation: at distance >= 3 off-axis there can be MORE than two
-shortest paths; a middle path that is clear while both extremes are blocked still reads
-as hidden. The reference in --test measures this gap; the two-walk result is never
-falsely visible.) Tie-break order is deterministic and shared by fog-on and fog-off, so
-refcount symmetry is preserved. Intermediate hexes with terrain [field+0x14] in {7,8}
-=> blocked. Off-map intermediates are skipped (non-blocking). Step cap 64 per walk =>
-fail-open (visible). Returns ZF=1 blocked / ZF=0 clear; preserves all registers
+los_core (v8, 2026-11-27, owner's approval after the model's before/after picture): the
+straight line between the two hex centres, as battle sight's `los` in build_tactical_los.py
+(2026-11-26). Grid is odd-q offset, parity on x. In axial coordinates (q = x, r = y -
+(x - (x & 1)) / 2) step i of N (the hex distance) is the point c + (t - c) i / N, nudged by
+s (1, 2, -3) / 8N and rounded to the nearest hex: cube rounding in integers, numerators
+over T = 8N (`lround`, `point`). Step N is the target itself. The hex is visible if the line
+nudged one way (s = 1) or the other (s = -1) is clear. The nudge breaks every rounding tie,
+so each line is an adjacent chain of N - 1 intermediates (a shortest path) and the set of
+the two lines is the same both ways; at distance 2 "through a vertex" the two nudges take
+the two common neighbours (the watch-tower case: either clear is enough). The line is a
+pure function of centre and target, so fog-on and fog-off agree and refcount symmetry
+holds. Intermediate hexes with terrain [field+0x14] in {7,8} (fog: the snapshot bit, v6)
+=> blocked. Off-map intermediates are skipped (non-blocking). A distance over STEP_CAP
+(64) fails open (visible). Returns ZF=1 blocked / ZF=0 clear; preserves all registers
 (pushad).
+Before v8 two greedy walks with opposite tie-breaks (the two extreme shortest paths) were
+tested and either counted. Even the closer one strays from the line by up to distance/4,
+so a lone Earth/Rock hex off the grid's six lines hid nothing, and the view through a gap
+ran in straight columns. Measured on 20 cave levels (150 random armies each): at sight 4,
+5.7 % of the hexes in range went from seen to hidden and 1.5 % from hidden to seen; at
+sight 6, 6.8 % and 1.9 %.
 
 ⚠ ExploreArea hosts a HAND EDIT at 0x557721BE (E8 7D B4 09 00 90 -> hand cave
 0x5580D640, explore = sight+2, no owning script). Our hook at 0x55772170 does not touch
@@ -133,10 +134,11 @@ PART 3 -- Mantle of Gloom (v4, 2026-09-26, APPLIED, UNTESTED)
 Every hex within GLOOM_R (6) of an army that (a) is at war with the LOCAL SEATED player
 (owner's GetDiplomaticRelation(seated) == 1, the vanilla trail's own test) and (b) holds a
 unit answering GetAbilityEnabled(0x1A Trail of Darkness) costs 2 sight instead of 1.
-los_core charges each walk 1 per step plus 1 per gloom hex stepped onto (target included,
-observer's own hex not); a terrain-clear walk whose cost exceeds the fill radius [ebp+8]
+los_core charges each line 1 per step plus 1 per gloom hex stepped onto (target included,
+observer's own hex not); a terrain-clear line whose cost exceeds the fill radius [ebp+8]
 is "gloom-hidden". los_core now answers ZF=1 terrain-blocked / CF=1 gloom-hidden / neither
-visible. Cost is measured along the two sight lines, never a detour around the aura.
+visible. Cost is measured along the two nudged straight lines (v8; before, the two walks),
+never a detour around the aura.
 
   FOG honours gloom: stub_fog and stub_unfog skip on ZF or CF (same flags, same skip);
   stub_ue does the unfog half only when visible, the explore half whenever terrain-clear.
@@ -172,7 +174,7 @@ TRUE SEEING PIERCES THE GLOOM (v5, 2026-09-26, APPLIED, UNTESTED). Owner ruling:
 army holding a True Seeing (0x29) unit ignores the gloom surcharge out to its TRUE range, the
 high nibble of [army+0x29] (= the holder's own sight; every non-holder's TrueVisionRange is 1).
 Beyond that range the army's wider sight is gloomed as before; Earth/Rock still block.
-  los_core: a terrain-clear walk is visible if cost <= radius OR steps <= true range.
+  los_core: a terrain-clear line is visible if cost <= radius OR steps (N) <= true range.
   The fill does not know its observer, so the true range comes from a second BSS list,
   T_ENT 0x558FAC20 = 28 x {TAoWMapLevel ptr, x | y<<8 | radius<<16 | true range<<24}, T_CNT
   0x558FAC10, T_OVF 0x558FAC14, looked up by the fill's own (level, centre, radius) -- `tslook`.
@@ -235,6 +237,12 @@ only the counts are fixed.
   drawn with half-invalidated static scene would show for one frame only.
   Cave 3 0x55852000..0x558521FF (EXCLUSIVE, asserted zero-or-ours): snapreset, scan, dds,
   tc_mark (265 B).
+  ⚠ FORWARD HAZARD (2026-11-19): build_aowx_sky_edges.py retargets the dds call at 0x55778A6A to
+  its `pass2`, which calls dds at 0x558520A0 and then the Sky renderer's water pass.  Undo it
+  before re-running or undoing this script (dds reports FOREIGN), and keep dds at 0x558520A0 or
+  re-apply it after.
+  ⚠ FORWARD HAZARD (2026-11-26): build_sky_waterfalls.py points that call back at dds (AoWx's water
+  pass off); undo it before build_aowx_sky_edges.py, and keep dds at 0x558520A0.
 
 ================================================================================
 PART 5 -- combat parties in the rebuild (v7, 2026-10-31)
@@ -300,7 +308,9 @@ call/pop delta for every global; rel32 for every call/jmp.
 Backup: AoWEPACK.dpl.pre-losterrain -- taken ONLY when every hook site byte-matches the
 original bytes (never minted from a patched state; the undo/re-tune paths take none).
 Dry-run by default; --apply / --undo (surgical) / --verify / --dis / --test / --emulate.
-Cave 1 in v7 runs to 0x558207B8 (1977 of 2048 B).
+Cave 1 runs to 0x558207B8 (1977 of 2048 B). v8 layout: los_fog 0x55820000, los_core
+0x55820010 (711 B, the walk's delta table gone); STUBS_VA pins stub_fog at 0x55820310, where
+v7 had it, so the v8 re-tune rewrote only 0x55820000..0x558203A1 and no hook site.
 """
 
 import os
@@ -308,6 +318,7 @@ import sys
 import shutil
 import struct
 import argparse
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -318,10 +329,11 @@ BAK = os.path.join(BACKUP_DIR, os.path.basename(DLL) + ".pre-losterrain")
 VA_BASE = 0x55700C00            # CODE section: file off = VA - VA_BASE
 CAVE_VA = 0x55820000
 CAVE_LIMIT = 0x800
+STUBS_VA = 0x55820310            # v8: stub_fog onwards stay where v7 put them
 
 # ---- tuning ----------------------------------------------------------------
 BLOCKING = (7, 8)               # Earth, Rock -- the only blocking terrain ids
-STEP_CAP = 64                   # line-walk safety cap; exhausted => visible
+STEP_CAP = 64                   # a target farther than this is visible (fail open)
 GLOOM = True                    # False: no army ever qualifies -> v3 behaviour, same hooks
 GLOOM_R = 6                     # Mantle of Gloom radius around an enemy Trail of Darkness army
 TRAIL_R = 6                     # Trail of Darkness un-explore radius (vanilla 1, hand edit 5)
@@ -408,7 +420,7 @@ HAND_EDIT_VA = 0x557721BE
 HAND_EDIT    = bytes.fromhex("E87DB4090090")    # call 0x5580D640 ; nop (sight+2 cave)
 
 # The game's ring-walk neighbour deltas, HSEPack @0x5562E250 (dumped this session).
-# parity = x & 1. Layout mirrors the engine: parity*0x40 + side*8, 8 slots per parity.
+# parity = x & 1. Used by --test only since v8 (the cave no longer walks).
 DELTAS_EVEN = [(1, 0), (0, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
 DELTAS_ODD  = [(1, 1), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, 0)]
 
@@ -866,59 +878,49 @@ def build():
     out["_end2"] = nxt2
 
     # ======== CAVE 1 ========
-    # --- neighbour delta table: parity*0x40 + side*8 -> (dx dword, dy dword)
-    a_tab = CAVE_VA
-    tab = bytearray(0x80)
-    for p, dl in ((0, DELTAS_EVEN), (1, DELTAS_ODD)):
-        for s, (dx, dy) in enumerate(dl):
-            struct.pack_into("<ii", tab, p * 0x40 + s * 8, dx, dy)
-    out["table"] = (a_tab, bytes(tab))
-
-    # --- los_core: the shared per-hex filter. Preserves every register; answers in flags:
-    #   ZF=1          terrain-blocked: neither tie-break walk is free of Earth/Rock
-    #   ZF=0, CF=1    gloom-hidden: a walk is terrain-clear, but every clear walk costs more
-    #                 than the fill radius (1 per step, +1 more per Mantle of Gloom hex entered)
+    # --- los_core (v8): the shared per-hex filter. Preserves every register; answers in flags:
+    #   ZF=1          terrain-blocked: the straight line is blocked nudged either way
+    #   ZF=0, CF=1    gloom-hidden: a nudged line is terrain-clear, but every clear one costs
+    #                 more than the fill radius (1 per step, +1 more per Mantle of Gloom hex)
     #   ZF=0, CF=0    visible
     # Reads the fill's frame via ebp (identical layout in all four fills):
     #   [ebp-0x0C]/[ebp-0x08] centre x,y   [ebp-0x14]/[ebp-0x10] target x,y   [ebp+8] radius
-    # ebx = TAoWMapLevel (from the pushad frame at [esp+0x50]).
-    # Frame: [esp+0x00] load delta  +0x04/+0x08 cand x,y  +0x0C bestd  +0x10 cap
-    #        +0x14 t_x  +0x18 t_z (cube)  +0x1C side  +0x20/+0x24 best x,y
-    #        +0x28 mode (0 = walk A first-tie-wins, 1 = walk B last-tie-wins)
-    #        +0x2C radius  +0x30 walk cost  +0x34 1 = some walk was terrain-clear
-    #        +0x38 True Seeing range  +0x3C v6 mode (0 = fog: snapshot bit, 1 = live terrain)
+    # ebx = TAoWMapLevel on entry; nothing below changes it (tslook, lround and gloom keep it).
+    # The straight line between the two hex centres (owner, 2026-11-27; battle sight's `los`
+    # in build_tactical_los.py since 2026-11-26): in axial coordinates (q = x, r = y - (x -
+    # (x & 1)) / 2) step i of N (the hex distance) is the point c + (t - c) i / N, nudged by
+    # s (1, 2, -3) / 8N and rounded to the nearest hex (cube rounding, all integer: numerators
+    # over T = 8N, `lround`).  Step N is the target itself.  Seen if the line nudged one way
+    # (s = 1) or the other (s = -1) is clear.  model_line mirrors it.
+    # Frame: [esp+0x00] load delta  +0x04 s  +0x08 i  +0x0C N  +0x10 T  +0x14 8dq  +0x18 8dr
+    #        +0x1C/+0x20 centre q,r  +0x24/+0x28 numerators Xq,Xr  +0x2C radius  +0x30 line cost
+    #        +0x34 1 = some line was terrain-clear  +0x38 True Seeing range
+    #        +0x3C v6 mode (0 = fog: snapshot bit, 1 = live terrain)  +0x40/+0x44 |error| q,r
+#        (written by `point`, which sees every offset 4 higher)
+    #        pushad frame from +0x50 (saved ebx at +0x60).
     # v6: two entries. a_los (FOG) tests each intermediate's snapshot bit, which only the
     # rebuild writes, so a fog-on and its later fog-off always see the same blockers however
     # the terrain changed in between. a_live (EXPLORATION) tests the live terrain byte, as
     # every version before v6 did for everything -- explored bits stay exactly as they were.
-    a_los = align(a_tab + 0x80)
+    a_los = CAVE_VA
     nxt = asm("los_fog", a_los, f"""
         pushad
-        sub  esp, 0x40
+        sub  esp, 0x50
         mov  dword ptr [esp+0x3C], 0
         jmp  0x{a_los + 0x1C:X}
     """)
     assert nxt <= a_los + 0x10, "los_fog entry outgrew its 16-byte slot"
     out["los_fog"] = (a_los, out["los_fog"][1].ljust(0x10, b"\x90"))
     a_live = a_los + 0x10
-    pop_at = a_live + 17        # pushad(1) + sub esp,0x40(3) + mov [esp+0x3C],1(8) + call(5)
+    pop_at = a_live + 17        # pushad(1) + sub esp,0x50(3) + mov [esp+0x3C],1(8) + call(5)
     src_los = f"""
         pushad
-        sub  esp, 0x40
+        sub  esp, 0x50
         mov  dword ptr [esp+0x3C], 1
         call 0x{pop_at:X}
         pop  eax
         sub  eax, 0x{pop_at:X}
         mov  [esp], eax                 ; [esp+0x00] load delta
-        mov  eax, [ebp-0x14]            ; target x
-        mov  [esp+0x14], eax            ; t_x
-        mov  ecx, eax
-        and  ecx, 1
-        sub  eax, ecx
-        sar  eax, 1
-        mov  ecx, [ebp-0x10]            ; target y
-        sub  ecx, eax
-        mov  [esp+0x18], ecx            ; t_z (cube)
         mov  eax, [ebp+8]
         mov  [esp+0x2C], eax            ; fill radius
         movzx eax, byte ptr [ebp+8]     ; v5: key = x | y<<8 | radius<<16 of this fill
@@ -927,61 +929,77 @@ def build():
         shl  eax, 8
         mov  al, byte ptr [ebp-0x0C]
         mov  edx, [esp]
-        call 0x{a_tsl:X}                ; ebx = the fill's level, untouched so far
+        call 0x{a_tsl:X}                ; ebx = the fill's level
         movzx eax, al
         mov  [esp+0x38], eax            ; True Seeing range of this observer, 0 = none
-        mov  dword ptr [esp+0x34], 0    ; no terrain-clear walk yet
-        mov  dword ptr [esp+0x28], 0    ; mode = walk A
-    walkinit:
-        mov  esi, [ebp-0x0C]            ; cur x = centre x
-        mov  edi, [ebp-0x08]            ; cur y = centre y
-        mov  dword ptr [esp+0x10], {STEP_CAP}
+        mov  dword ptr [esp+0x34], 0    ; no terrain-clear line yet
+        mov  eax, [ebp-0x0C]            ; centre x = q
+        mov  [esp+0x1C], eax
+        mov  ecx, eax
+        and  ecx, 1
+        sub  eax, ecx
+        sar  eax, 1
+        mov  edx, [ebp-0x08]
+        sub  edx, eax
+        mov  [esp+0x20], edx            ; centre r
+        mov  eax, [ebp-0x14]            ; target x = q
+        mov  ecx, eax
+        and  ecx, 1
+        mov  esi, eax
+        sub  esi, ecx
+        sar  esi, 1
+        mov  edx, [ebp-0x10]
+        sub  edx, esi                   ; target r
+        sub  eax, [esp+0x1C]            ; dq
+        sub  edx, [esp+0x20]            ; dr
+        lea  ecx, [eax*8]
+        mov  [esp+0x14], ecx            ; 8 dq
+        lea  ecx, [edx*8]
+        mov  [esp+0x18], ecx            ; 8 dr
+        lea  ecx, [eax+edx]
+        mov  esi, eax
+        sar  esi, 31
+        xor  eax, esi
+        sub  eax, esi
+        mov  esi, edx
+        sar  esi, 31
+        xor  edx, esi
+        sub  edx, esi
+        mov  esi, ecx
+        sar  esi, 31
+        xor  ecx, esi
+        sub  ecx, esi
+        add  eax, edx
+        add  eax, ecx
+        shr  eax, 1                     ; N = hex distance
+        cmp  eax, {STEP_CAP}
+        jg   visible                    ; beyond the cap: fail open
+        mov  [esp+0x0C], eax
+        shl  eax, 3
+        mov  [esp+0x10], eax            ; T = 8N
+        mov  dword ptr [esp+4], 1       ; s = 1 first
+    pass:
+        mov  eax, [esp+4]
+        mov  [esp+0x24], eax            ; Xq = s
+        add  eax, eax
+        mov  [esp+0x28], eax            ; Xr = 2s
+        mov  dword ptr [esp+8], 0       ; i
         mov  dword ptr [esp+0x30], 0    ; cost
     step:
-        cmp  esi, [ebp-0x14]
-        jne  notdone
-        cmp  edi, [ebp-0x10]
-        je   walkclear                  ; reached the target with no blocking hex
-    notdone:
-        dec  dword ptr [esp+0x10]
-        js   walkclear                  ; cap exhausted -> fail open
-        mov  dword ptr [esp+0x0C], 0x7FFFFFFF   ; bestd
-        mov  dword ptr [esp+0x1C], 0            ; side
-    sides:
-        mov  ecx, [esp+0x1C]
-        mov  eax, esi
-        and  eax, 1
-        shl  eax, 6
-        lea  eax, [eax + ecx*8]
-        add  eax, [esp]                 ; + load delta
-        mov  edx, [eax + 0x{a_tab + 4:X}]   ; dy
-        mov  eax, [eax + 0x{a_tab:X}]       ; dx
-        add  eax, esi                   ; cand x
-        add  edx, edi                   ; cand y
-        mov  [esp+4], eax
-        mov  [esp+8], edx
-        call dist
-        cmp  eax, [esp+0x0C]
-        jl   take                       ; strictly better: take in both modes
-        jg   nextside
-        cmp  dword ptr [esp+0x28], 0    ; tie (cube distance equal)
-        je   nextside                   ; walk A: first tied candidate stands
-    take:
-        mov  [esp+0x0C], eax            ; walk B: last tied candidate wins
-        mov  eax, [esp+4]
-        mov  [esp+0x20], eax            ; best x
         mov  eax, [esp+8]
-        mov  [esp+0x24], eax            ; best y
-    nextside:
-        inc  dword ptr [esp+0x1C]
-        cmp  dword ptr [esp+0x1C], 6
-        jl   sides
-        mov  esi, [esp+0x20]
-        mov  edi, [esp+0x24]
+        cmp  eax, [esp+0x0C]
+        jge  walkclear                  ; all N steps taken with no blocking hex
+        inc  eax
+        mov  [esp+8], eax
         inc  dword ptr [esp+0x30]       ; one step of sight
-        mov  ebx, [esp+0x50]            ; level (saved ebx in pushad frame)
+        mov  esi, [ebp-0x14]
+        mov  edi, [ebp-0x10]
+        cmp  eax, [esp+0x0C]
+        je   chk                        ; step N is the target itself
+        call point                      ; esi, edi = x, y of the line's hex at step i
+    chk:
         test esi, esi
-        js   step                       ; off-map intermediate: no gloom, no terrain
+        js   step                       ; off-map hex: no gloom, no terrain
         test edi, edi
         js   step
         cmp  esi, [ebx+0x0C]
@@ -991,11 +1009,9 @@ def build():
         mov  eax, [esp]
         call gloom
         add  [esp+0x30], eax            ; a Mantle of Gloom hex costs one more
-        cmp  esi, [ebp-0x14]
-        jne  check
-        cmp  edi, [ebp-0x10]
+        mov  eax, [esp+8]
+        cmp  eax, [esp+0x0C]
         je   step                       ; the target: gloom counts, terrain never blocks
-    check:
         mov  eax, [ebx+0x74]
         mov  eax, [eax + esi*4]
         mov  edx, [ebx+0x78]
@@ -1012,65 +1028,101 @@ def build():
         cmp  dl, {BLOCKING[1]}
         je   walkfail
         jmp  step
-    walkclear:                          ; this walk crossed no blocking terrain
+    walkclear:                          ; this line crossed no blocking terrain
         mov  dword ptr [esp+0x34], 1
         mov  eax, [esp+0x30]
         cmp  eax, [esp+0x2C]
         jle  visible
-        mov  eax, {STEP_CAP}            ; v5: steps taken, gloom not charged
-        sub  eax, [esp+0x10]
+        mov  eax, [esp+0x0C]            ; v5: steps taken (N), gloom not charged
         cmp  eax, [esp+0x38]
         jle  visible                    ; within the True Seeing range: gloom ignored
     walkfail:                           ; blocked, or clear but too costly
-        cmp  dword ptr [esp+0x28], 0
+        cmp  dword ptr [esp+4], 1
         jne  decide
-        mov  dword ptr [esp+0x28], 1    ; retry with opposite tie-break
-        jmp  walkinit
+        mov  dword ptr [esp+4], -1      ; retry nudged the other way
+        jmp  pass
     decide:
         cmp  dword ptr [esp+0x34], 0
         je   blocked
-        add  esp, 0x40                  ; gloom-hidden: ZF=0 CF=1
+        add  esp, 0x50                  ; gloom-hidden: ZF=0 CF=1
         popad
         test esp, esp
         stc
         ret
     blocked:
-        add  esp, 0x40
+        add  esp, 0x50
         popad
         cmp  eax, eax                   ; ZF=1 CF=0
         ret
     visible:
-        add  esp, 0x40
+        add  esp, 0x50
         popad
         test esp, esp                   ; ZF=0 CF=0 (esp never 0)
         ret
-    dist:                               ; eax=x, edx=y -> eax = hexdist to target
-        mov  ecx, eax                   ; (locals shifted +4 by the ret addr)
-        and  ecx, 1
-        mov  ebx, eax
-        sub  ebx, ecx
-        sar  ebx, 1
-        sub  edx, ebx                   ; z
-        sub  eax, [esp+0x18]            ; dx  (= [esp+4+0x14])
-        sub  edx, [esp+0x1C]            ; dz  (= [esp+4+0x18])
-        mov  ecx, eax
-        add  ecx, edx
-        neg  ecx                        ; dy = -(dx+dz)
-        mov  ebx, eax
-        sar  ebx, 31
-        xor  eax, ebx
-        sub  eax, ebx
-        mov  ebx, edx
-        sar  ebx, 31
-        xor  edx, ebx
-        sub  edx, ebx
-        mov  ebx, ecx
-        sar  ebx, 31
-        xor  ecx, ebx
-        sub  ecx, ebx
+    point:                              ; frame offsets +4 below (the return address)
+        mov  eax, [esp+0x18]
+        add  [esp+0x28], eax            ; Xq = 8 dq i + s
+        mov  eax, [esp+0x1C]
+        add  [esp+0x2C], eax            ; Xr = 8 dr i + 2s
+        mov  ecx, [esp+0x14]            ; T
+        mov  eax, [esp+0x28]
+        call lround
+        mov  esi, eax
+        mov  [esp+0x44], edx            ; |error q|
+        mov  eax, [esp+0x2C]
+        call lround
+        mov  edi, eax
+        mov  [esp+0x48], edx            ; |error r|
+        mov  eax, [esp+0x28]
+        add  eax, [esp+0x2C]
+        neg  eax                        ; Xs = -(Xq + Xr)
+        call lround
+        mov  ecx, [esp+0x44]            ; cube rounding: redo the coordinate that erred most
+        cmp  ecx, [esp+0x48]
+        jle  r2
+        cmp  ecx, edx
+        jle  r2
+        mov  esi, edi
+        add  esi, eax
+        neg  esi
+        jmp  hx
+    r2:
+        cmp  [esp+0x48], edx
+        jle  hx
+        mov  edi, esi
+        add  edi, eax
+        neg  edi
+    hx:
+        add  esi, [esp+0x20]            ; x = q = centre q + rounded dq
+        add  edi, [esp+0x24]            ; r = centre r + rounded dr
+        mov  eax, esi
+        and  eax, 1
+        mov  ecx, esi
+        sub  ecx, eax
+        sar  ecx, 1
+        add  edi, ecx                   ; y = r + (x - (x & 1)) / 2
+        ret
+    lround:                             ; eax = X, ecx = T (> 0, |X| < 128 T) -> eax =
+        push esi                        ; round(X / T) (halves up), edx = |eax T - X|;
+        push edi                        ; keeps every other register (build_tactical_los)
+        mov  esi, eax
+        lea  edi, [ecx + ecx]
+        lea  eax, [ecx + esi*2]
+        mov  edx, ecx
+        shl  edx, 8
         add  eax, edx
-        add  eax, ecx
-        sar  eax, 1
+        xor  edx, edx
+        div  edi
+        sub  eax, 128
+        mov  edx, eax
+        imul edx, ecx
+        sub  edx, esi
+        mov  esi, edx
+        sar  esi, 31
+        xor  edx, esi
+        sub  edx, esi
+        pop  edi
+        pop  esi
         ret
     gloom:                              ; eax=delta esi=x edi=y ebx=level -> eax 1|0
         push ebp                        ; clobbers ecx/edx only
@@ -1133,14 +1185,16 @@ def build():
     """
     nxt = asm("los_core", a_live, src_los)
     # the fog entry's jmp lands on the shared body, just past the live entry's mode store
-    assert out["los_core"][1][:12] == bytes.fromhex("6083EC40C744243C01000000"), \
+    assert out["los_core"][1][:12] == bytes.fromhex("6083EC50C744243C01000000"), \
         "live entry is not the expected 12-byte prologue -- the fog jmp would land wrong"
+    # v8: the stubs keep the addresses they had before v8, so no hook site changes
+    assert nxt <= STUBS_VA, "los_core runs into the stubs at 0x%08X" % STUBS_VA
 
     # --- fill stubs (jmp'd into; jmp back). All four call the SAME los_core.
     # Fog counts (FogArea, UnFogArea, UnFogExploreArea's unfog) honour gloom; EXPLORATION
     # never does (ExploreArea, UnFogExploreArea's explore half) -- explored bits are per
     # player on every machine, and the gloom list is relative to the local seated player.
-    a = align(nxt)
+    a = STUBS_VA
     nxt = asm("stub_fog", a, f"""
         call 0x{a_los:X}
         jz   skip
@@ -1597,7 +1651,7 @@ def build():
     return out
 
 
-CAVE_ORDER = ("table", "los_fog", "los_core", "stub_fog", "stub_unfog", "stub_ue", "stub_ex",
+CAVE_ORDER = ("los_fog", "los_core", "stub_fog", "stub_unfog", "stub_ue", "stub_ex",
               "qualify", "stub_army", "stub_ps", "stub_pool", "stub_watch", "stub_gate",
               "nohs", "uv_hook", "trig", "uv_end", "trig_uv")
 CAVE2_ORDER = ("tsqual", "tslook", "tsrec", "tscheck")
@@ -1686,81 +1740,51 @@ def _dist(a, b):
     return (abs(dx) + abs(dy) + abs(dz)) // 2
 
 
-def model_walk(centre, target, cap=STEP_CAP, tie_last=False):
-    """Mirror of the cave's greedy walk. Yields intermediate hexes (both endpoints
-    excluded). tie_last=False is walk A (first tied side wins), True is walk B
-    (last tied side wins) -- ties compared in cube distance."""
-    cur = centre
-    path = []
-    while cur != target:
-        cap -= 1
-        if cap < 0:
-            return path
-        best, bestd = None, 1 << 31
-        deltas = DELTAS_ODD if cur[0] & 1 else DELTAS_EVEN
-        for dx, dy in deltas:
-            cand = (cur[0] + dx, cur[1] + dy)
-            d = _dist(cand, target)
-            if d < bestd or (tie_last and d == bestd):
-                best, bestd = cand, d
-        cur = best
-        if cur != target:
-            path.append(cur)
-    return path
+def model_line(c, t, s):
+    """Mirror of los_core v8: the hexes strictly between c and t on the straight line, nudged
+    by s (1 or -1). Identical to build_tactical_los.py's model_line."""
+    aq, ar = c[0], c[1] - (c[0] - (c[0] & 1)) // 2
+    bq, br = t[0], t[1] - (t[0] - (t[0] & 1)) // 2
+    dq, dr = bq - aq, br - ar
+    n = (abs(dq) + abs(dr) + abs(dq + dr)) // 2
+    T = 8 * n
 
-
-CUBE_DIRS = [(1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)]  # side order, cube space
-
-
-def ref_walk(centre, target, cap=STEP_CAP, tie_last=False):
-    """Independent reference: same greedy in pure cube coordinates."""
-    cur = _to_cube(*centre)
-    tgt = _to_cube(*target)
-
-    def cd(a, b):
-        dx, dz = a[0] - b[0], a[1] - b[1]
-        return (abs(dx) + abs(dz) + abs(-dx - dz)) // 2
-
-    def to_off(c):
-        x, z = c
-        return x, z + ((x - (x & 1)) >> 1)
-
-    path = []
-    while cur != tgt:
-        cap -= 1
-        if cap < 0:
-            return path
-        best, bestd = None, 1 << 31
-        for dx, dz in CUBE_DIRS:
-            cand = (cur[0] + dx, cur[1] + dz)
-            d = cd(cand, tgt)
-            if d < bestd or (tie_last and d == bestd):
-                best, bestd = cand, d
-        cur = best
-        if cur != tgt:
-            path.append(to_off(cur))
-    return path
+    def rnd(x):
+        v = (2 * x + T + 256 * T) // (2 * T) - 128
+        return v, abs(v * T - x)
+    out = []
+    for i in range(1, n):
+        xq, xr = 8 * dq * i + s, 8 * dr * i + 2 * s
+        (rq, eq), (rr, er), (rs, es) = rnd(xq), rnd(xr), rnd(-xq - xr)
+        if eq > er and eq > es:
+            rq = -rr - rs
+        elif er > es:
+            rr = -rq - rs
+        q, r = aq + rq, ar + rr
+        out.append((q, r + (q - (q & 1)) // 2))
+    return out
 
 
 def model_visible(terrain, centre, target):
-    """The cave's rule: visible if EITHER tie-break walk is clear."""
-    for tie_last in (False, True):
-        if all(terrain.get(h) not in BLOCKING
-               for h in model_walk(centre, target, tie_last=tie_last)):
-            return True
-    return False
+    """The cave's rule: visible if the straight line nudged either way is clear."""
+    if _dist(centre, target) > STEP_CAP:
+        return True
+    return any(all(terrain.get(h) not in BLOCKING for h in model_line(centre, target, s))
+               for s in (1, -1))
 
 
 def model_classify(terrain, sources, centre, target, radius, t_range=0):
-    """Mirror of los_core v5: 'blocked' (ZF), 'gloom' (CF) or 'visible'. A walk costs 1 per
+    """Mirror of los_core v8: 'blocked' (ZF), 'gloom' (CF) or 'visible'. A line costs 1 per
     step plus 1 per step onto a hex within GLOOM_R of any source (the target included);
-    visible if some terrain-clear walk costs <= radius, or takes <= t_range steps (the
+    visible if some terrain-clear line costs <= radius, or takes <= t_range steps (the
     observer's True Seeing range, 0 = none)."""
     def gloomy(h):
         return any(_dist(h, s) <= GLOOM_R for s in sources)
+    if _dist(centre, target) > STEP_CAP:
+        return "visible"
     any_clear = False
-    for tie_last in (False, True):
-        inter = model_walk(centre, target, tie_last=tie_last)
+    for s in (1, -1):
+        inter = model_line(centre, target, s)
         if any(terrain.get(h) in BLOCKING for h in inter):
             continue
         any_clear = True
@@ -1819,35 +1843,52 @@ def run_test():
     print("  [1] cube distance == BFS over game deltas (4 parities, r<=13): %s"
           % ("ok" if not fails else "FAIL"))
 
-    # 2. both greedy walks: length == distance, every intermediate on a shortest
-    #    path; each matches the independent cube-space reference for its tie mode
+    # 2. the straight line: N-1 hexes, each adjacent to the last (so every one lies on a
+    #    shortest path), the same set of lines both ways, and equal to the floating-point
+    #    line nudged the same way.
+    def fline(c, t, s):
+        def cube(h):
+            return h[0], h[1] - (h[0] - (h[0] & 1)) // 2
+        (aq, ar), (bq, br), n = cube(c), cube(t), _dist(c, t)
+        out = []
+        for i in range(1, n):
+            q = aq + (bq - aq) * i / n + s * 1e-7
+            r = ar + (br - ar) * i / n + 2 * s * 1e-7
+            z = -q - r
+            rq, rr, rz = round(q), round(r), round(z)
+            if abs(rq - q) > abs(rr - r) and abs(rq - q) > abs(rz - z):
+                rq = -rr - rz
+            elif abs(rr - r) > abs(rz - z):
+                rr = -rq - rz
+            out.append((int(rq), int(rr) + (int(rq) - (int(rq) & 1)) // 2))
+        return out
     n2 = 0
-    for centre in ((20, 20), (21, 21)):
-        for tx in range(centre[0] - 12, centre[0] + 13):
-            for ty in range(centre[1] - 12, centre[1] + 13):
+    for centre in ((20, 20), (21, 21), (20, 21), (21, 20)):
+        for tx in range(centre[0] - 20, centre[0] + 21):
+            for ty in range(centre[1] - 21, centre[1] + 22):
                 t = (tx, ty)
                 D = _dist(centre, t)
-                if D > 12:
+                if D > 20 or t == centre:
                     continue
-                for tie_last in (False, True):
-                    p = model_walk(centre, t, tie_last=tie_last)
-                    r = ref_walk(centre, t, tie_last=tie_last)
-                    if p != r:
-                        print("  FAIL walk mismatch (tie_last=%s) %s->%s\n"
-                              "    model %s\n    ref   %s" % (tie_last, centre, t, p, r))
+                for s in (1, -1):
+                    p = model_line(centre, t, s)
+                    if len(p) != D - 1 or p != fline(centre, t, s):
+                        print("  FAIL line %s->%s (s=%d): %s" % (centre, t, s, p))
                         fails += 1
-                    if t != centre and len(p) != D - 1:
-                        print("  FAIL walk length (tie_last=%s) %s->%s: %d hexes, dist %d"
-                              % (tie_last, centre, t, len(p), D))
-                        fails += 1
-                    for i, h in enumerate(p):
-                        if _dist(centre, h) != i + 1 or _dist(h, t) != D - i - 1:
-                            print("  FAIL off-shortest-path hex %s in (tie_last=%s) %s->%s"
-                                  % (h, tie_last, centre, t))
+                        continue
+                    prev = centre
+                    for h in p + [t]:
+                        if _dist(prev, h) != 1:
+                            print("  FAIL step %s->%s in %s->%s" % (prev, h, centre, t))
                             fails += 1
+                        prev = h
+                if ({tuple(model_line(centre, t, s)) for s in (1, -1)}
+                        != {tuple(reversed(model_line(t, centre, s))) for s in (1, -1)}):
+                    print("  FAIL symmetry %s<->%s" % (centre, t))
+                    fails += 1
                 n2 += 1
-    print("  [2] both tie-break walks == cube-space reference, shortest-path valid "
-          "(%d lines x 2): %s" % (n2, "ok" if not fails else "FAIL"))
+    print("  [2] straight lines: adjacent steps, right length, symmetric, == floating-point "
+          "line (%d pairs x 2): %s" % (n2, "ok" if not fails else "FAIL"))
 
     # 3. blocking semantics on a synthetic grid: wall of Earth at x=25
     terrain = {}
@@ -1896,11 +1937,10 @@ def run_test():
                   % (centre, target, inter))
             fails += 1
             continue
-        wa = model_walk(centre, target, tie_last=False)
-        wb = model_walk(centre, target, tie_last=True)
-        if wa == wb:
-            print("  FAIL fixture %s->%s: the two walks did not diverge (%s)"
-                  % (centre, target, wa))
+        la, lb = model_line(centre, target, 1), model_line(centre, target, -1)
+        if sorted(la + lb) != inter:
+            print("  FAIL fixture %s->%s: the two nudged lines are %s and %s, not one "
+                  "intermediate each" % (centre, target, la, lb))
             fails += 1
         for blocked in inter:
             for tid in BLOCKING:
@@ -1923,11 +1963,11 @@ def run_test():
         print("  [4] watch-tower fixture, centre %s (parity %d), intermediates %s: %s"
               % (centre, centre[0] & 1, inter, "ok" if not fails else "see FAILs"))
 
-    # 5. random grids: two-walk model vs the genuine any-shortest-path reference.
-    #    Soundness is absolute (model never visible where no clear path exists);
-    #    at dist <= 2 the two walks cover EVERY shortest path, so exact equality
-    #    is required there. At dist >= 3 off-axis the reference may find a middle
-    #    path the two extreme walks miss -- measured and reported, not a failure.
+    # 5. random grids: the straight line vs the any-shortest-path reference. Soundness is
+    #    absolute (never visible where no clear shortest path exists); at dist <= 2 the two
+    #    nudged lines cover EVERY shortest path, so exact equality is required there. At
+    #    dist >= 3 other shortest paths stray from the line; the pairs one of them would
+    #    show are counted, not failed.
     import random
     rng = random.Random(0xA011)
     n5 = gap = 0
@@ -1958,7 +1998,7 @@ def run_test():
                     gap += 1
                 n5 += 1
     print("  [5] random grids (%d pairs): soundness + dist<=2 equality ok; "
-          "accepted permissiveness gap at dist>=3: %d pair(s)" % (n5, gap)
+          "hidden although a bent shortest path is clear: %d pair(s)" % (n5, gap)
           if not fails else "  [5] random grids: FAIL (see above)")
 
     # 7. Mantle of Gloom: each hex within GLOOM_R of a source costs 2 sight instead of 1.
@@ -1987,7 +2027,7 @@ def run_test():
     if model_classify(wall, [(24, 20)], c, (24, 20), 20) != "blocked":
         fails += 1
         print("  [7] FAIL: terrain block reported as gloom")
-    # no sources => gloom never appears and visible == the v3 terrain rule
+    # no sources => gloom never appears and visible == the terrain rule
     rng = random.Random(0x6100)
     for trial in range(40):
         terrain = {(x, y): rng.choice(BLOCKING) for x in range(12, 29) for y in range(12, 29)
@@ -1999,10 +2039,10 @@ def run_test():
                 k = model_classify(terrain, [], c, t, D)
                 if k == "gloom" or (k == "visible") != model_visible(terrain, c, t):
                     fails += 1
-                    print("  [7] FAIL: no-source classify %s != v3 rule at %s" % (k, t))
+                    print("  [7] FAIL: no-source classify %s != terrain rule at %s" % (k, t))
     # fog-on and fog-off see the same answer: classify is a pure function of the
     # source list, which only changes inside the rebuild (asserted at build time too).
-    print("  [7] gloom semantics + no-source equivalence to the v3 terrain rule: %s"
+    print("  [7] gloom semantics + no-source equivalence to the terrain rule: %s"
           % ("ok" if not fails else "see FAILs"))
 
     # 8. v5 True Seeing: within the observer's true range the gloom surcharge is not paid;
@@ -2087,6 +2127,19 @@ def run_test():
     else:
         print("  [9] snapshot keeps fog counts balanced across terrain edits (25 trials); "
               "the pre-v6 live rule leaked in %d: ok" % leaks_live)
+
+    # 10. v8: a lone Rock hex off the grid's six lines casts a shadow that widens with
+    #     distance (the two bent walks before v8 went round it and hid nothing).
+    c, rock = (20, 20), (22, 20)
+    hid = [(x, y) for x in range(12, 29) for y in range(12, 29)
+           if 0 < _dist(c, (x, y)) <= 6 and not model_visible({rock: 8}, c, (x, y))]
+    by_d = {d: sum(1 for h in hid if _dist(c, h) == d) for d in range(1, 7)}
+    ok10 = (len(hid) == 8 and by_d[1] == by_d[2] == 0 and by_d[6] > by_d[3] > 0
+            and model_visible({rock: 8}, c, rock))
+    if not ok10:
+        fails += 1
+    print("  [10] lone off-line Rock hex at distance 2 hides %d hexes within 6 (by distance %s): %s"
+          % (len(hid), by_d, "ok" if ok10 else "FAIL"))
 
     # 6. symmetry by construction: one function models both directions; the build
     #    asserts stub_fog/stub_unfog target the same cave entry (run it now).
@@ -2233,7 +2286,7 @@ def main():
     ap.add_argument("--verify", action="store_true")
     ap.add_argument("--dis", "--show", action="store_true", dest="dis")
     ap.add_argument("--test", action="store_true",
-                    help="pure-Python line-walk model vs independent reference")
+                    help="pure-Python straight-line model vs the floating-point line and references")
     ap.add_argument("--emulate", action="store_true",
                     help="unicorn run of the rebuild's wipe and nohs (v7)")
     args = ap.parse_args()
@@ -2268,8 +2321,6 @@ def main():
     if args.dis:
         print()
         for k in ALL_ORDER:
-            if k == "table":
-                continue
             va, b = cv[k]
             disasm(b, va, k)
         print()
@@ -2351,7 +2402,7 @@ def main():
         data[off(CAVE3_VA):off(CAVE3_VA) + CAVE3_LIMIT] = b"\x00" * CAVE3_LIMIT
         if cur(HAND_EDIT_VA, len(HAND_EDIT)) != HAND_EDIT:
             sys.exit("BUG: undo would damage the hand edit -- not writing.")
-        open(DLL, "wb").write(data)
+        write_atomic(DLL, data)
         print("UNDO: restored %d site(s) + VMT slot, zeroed 0x%08X..0x%08X. "
               "No backup touched; hand edit left intact." % (n, CAVE_VA, CAVE_VA + CAVE_LIMIT))
         return
@@ -2432,7 +2483,7 @@ def main():
     if bytes(data[off(HAND_EDIT_VA):off(HAND_EDIT_VA) + len(HAND_EDIT)]) != HAND_EDIT:
         sys.exit("BUG: apply would damage the hand edit -- not writing.")
     try:
-        open(DLL, "wb").write(data)
+        write_atomic(DLL, data)
     except PermissionError:
         sys.exit("ERROR: %s is locked. Kill AoW/AoWCompat/AoWDevEd/AoWEd and retry."
                  % os.path.basename(DLL))

@@ -52,14 +52,14 @@ layer must keep `round-trip: 30 identical, 0 not`.
 New → Generated map and drop-a-picture call its launchers. Without Python the two editor launchers
 write the `.fail` marker the editor polls, so the editor warns at once instead of waiting.
 
-⚠ **`Zig Modding Tools/` is NOT covered by the two profile-path scans in `CLAUDE.md`**, which look at
-the game-root binaries and at `Modding Resources/`. This folder is distributable and two of its files
+⚠ **The release scan (`12-re-toolchain.md` §13.4) sees only the `*.py`/`*.bat` of `Zig Modding
+Tools/` that ship.** This folder is distributable and two of its files
 carry the absolute path as a matter of course: `deved_bridge.log` (every bridge run writes it) and
 `last_map.txt` (every generation writes it). Delete both before sharing, along with `__pycache__/`,
 and add the folder to the scan:
 
 ```bash
-grep -rlaF "$USERNAME" "Zig Modding Tools/"      # -a, never -I
+python3 -B "Modding Resources/publish_notes.py" --scan "Zig Modding Tools"   # from Ziggurat/
 ```
 
 ---
@@ -90,6 +90,24 @@ The only game-data dependency. It yields, per terrain, the hexagon variants to p
 ⚠⚠ **The mountain family is identified by CLASS `0x20169`, never by the overlay byte.** The 4-hex
 land mountains carry overlay **2**, not 0; filtering on `ovl == OVL_MOUNTAIN` hid all ten of them for
 weeks and left the generator using only two of the three sizes.
+
+### Objects in a hex record, for stage 3 (read 2026-11-26 from Cooperative Map Project Bing+The Groll 3)
+
+A record's children after the hexagon (`0x32`) are its objects in order (`0x33`, `0x34`, ...),
+and an optional raw field `4` is a u16 flags word: `0x7000` on a hex holding a structure or
+army and on each hex a multi-hex town graphic covers, `0x2000` fire, `0x8000` teleport or road.
+
+* A town is a Pad (`0x20107`) plus a City (`0x20109`): graphic guid 22/57/58/59 with pad
+  `0x11`-`0x14`, x, y, object id f0x62, name f0xC, race f0xD, size f0x10, build list f0x12
+  (Unitres.pfs record ids). The graphic is independent of the size.
+* An army (`0x20218`) holds its own x, y and level (f0xA f5/f6/f7, no f7 on the surface) and
+  one unit id per unit. On water the editor and game draw it as a boat.
+* ⚠ Two separate id counters in the root record: field `0x36` {`0x14` last object id,
+  `0x15` city count} and field `0x26` {`0x0A` last unit id}. Object and unit ids overlap
+  freely; each must stay unique within its own space.
+
+The `aow-map-drawing` skill holds the editing library (a lossless codec for every record),
+a read-back checker and the full field list.
 
 ---
 

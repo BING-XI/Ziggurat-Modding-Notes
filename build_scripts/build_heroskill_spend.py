@@ -9,6 +9,12 @@ ALSO:   `Ziggurat release/User/Ziggurat Heroes.ahl`, but ONLY while it is byte-i
         pre-edit target (it is, today). If it has drifted, it is skipped with a warning.
 NOT TOUCHED: `User/Special Heroes.ahl`, `Release/HEROES.PFS`, `Ziggurat upload/`.
 
+SUPERSEDED 2026-12-16 for the file's current state: build_hero_attrpool.py split the one pool into
+skill and attribute points, and build_library_attrpool.py re-spent the library on top of this
+script's result.  The single-pool budget below no longer describes the heroes.  Its plan check
+already aborted before that ("tag 0x11 sits at or past tag 0x10"); undo build_library_attrpool.py
+before any run of this one.  Other scripts still import its readers (Library, hero_costs).
+
 ================================================================================
 THE PROBLEM
 ================================================================================
@@ -65,9 +71,11 @@ tag 0x18 = LevelToExperience(newLevel).
     LevelToExperience(L) = sum over k=1..L-1 of table[k div 5], terms with (k div 5) > 5 skipped.
     ExperienceToLevel  has NO >5 guard -- it walks off the end of the table. The two are NOT
     inverses above level 30 and must not share an implementation.
-    `HeroExperienceTable` XP column: `AoWEPACK.dpl @0x558E84B8`, stride 8, live = 20,30,40,50,60,70
-    (vanilla was 15,15,20,20,25,25). Read live; never hard-coded.
-    => level 1..7 <-> XP 0, 20, 40, 60, 80, 110, 140.
+    `HeroExperienceTable` XP column: `AoWEPACK.dpl @0x558E84B8`, stride 8, live = 20,25,30,40,50,60
+    (vanilla 15,15,20,20,25,25; the original Ziggurat table was 20,30,40,50,60,70; the same-day
+    first pass 15,20,25,30,35,40 was superseded by build_hero_levelup_pace.py). Read live; never
+    hard-coded.
+    => level 1..7 <-> XP 0, 20, 40, 60, 80, 105, 130.
 
 Caps, checked before any write: ATK `cmp edx,28h` @0x557877D6 (40), HP `cmp edx,64h` @0x557878BA
 (100), both against `chassis + bought` where chassis ATK = `[[hero+0x40]+0x24]` (HERORES tag 0x0F)
@@ -236,7 +244,8 @@ PLAN = {
      5: (4, 4,  1,  2,  0,  3),   # Bandir the Fiery
      6: (3, 3,  1,  2,  0,  3),   # Bjern Wolfsong
      7: (3, 1,  0,  0,  1,  1),   # Borak the Brute
-     8: (5, 5,  0,  2,  0,  0),   # Caspar the Pious
+     8: (5, 5,  0,  2,  0,  0),   # Caspar the Pious  ⚠ live ATK is 1: build_levelup_costs.py
+                                  # refunds Charge's price rise; undo that script before this one
      9: (3, 2,  2,  4,  0,  1),   # Conan McHarr
     10: (3, 3,  0,  0,  2,  4),   # Dactor Deathbringer
     11: (5, 3,  2,  4,  4,  4),   # Danto Dragonslayer
@@ -303,7 +312,7 @@ MULTI_LEVEL = {
 XP_TABLE_VA = 0x558E84B8           # HeroExperienceTable XP column, stride 8, six entries
 XP_TABLE_STRIDE = 8
 XP_TABLE_N = 6
-EXPECTED_XP_TABLE = (20, 30, 40, 50, 60, 70)
+EXPECTED_XP_TABLE = (20, 25, 30, 40, 50, 60)   # build_hero_levelup_pace.py owns the table
 
 CAP_ATK, CAP_HP = 40, 100
 

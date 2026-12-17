@@ -77,6 +77,7 @@ Usage:
   python build_deved_toolbar_trim.py --undo
 """
 import argparse, hashlib, os, struct, sys
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -544,7 +545,7 @@ def write_and_diff(path, before, d, entry_off, dfm_off, span):
     stray = [i for i in changed if i not in allowed]
     assert not stray, f"{len(stray)} bytes changed outside the DFM/Size window, first {stray[0]:#x}"
     try:
-        open(path, "wb").write(after)
+        write_atomic(path, after, expect=before)
     except PermissionError:
         print(f"[{EXE}] LOCKED - close AoWDevEd.exe and retry"); sys.exit(1)
     written = open(path, "rb").read()

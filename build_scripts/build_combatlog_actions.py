@@ -5,6 +5,13 @@ today: round markers, healing, lifesteal / Dark Gift heals, touch outcomes, spel
 mana, non-damaging spell outcomes, and command attempts on a Leader.  AoWEPACK.dpl.
 Combat-log expansion package P2, 2026-10-14; v2 the same day (owner: no overstated outcomes --
 unit-spell result and real dispel count; "spends N mana on X"; a zero heal prints no number).
+v3 2026-11-03: a mod spell that a cave_sel gives its own ability is checked against that ability
+(UNITSPELL_BYSPELL), so a landed battle cast of Mistform no longer prints "is unaffected by".
+v4 2026-11-16 (owner): a combat-only spell's cast line reads "spends N casting points on X"
+(build_combatspell_nomana.py charges it no mana); the mod's TEntangle instances print their own
+status (ENTSPELL_STATUS): Curse of Lethe "falls asleep", Thousand Threads "is webbed",
+Spontaneous Combustion "catches fire", Sulphur Haze "is poisoned" -- each printed "is unaffected by",
+having been checked for Entangled.
 
 THE LINES (manual combat only; cl_emit gates on RING_TACTICAL)
     --- Round 3 ---
@@ -22,17 +29,23 @@ THE LINES (manual combat only; cl_emit gates on RING_TACTICAL)
                                                     dispels); ability: only when something is removed
     Mage dispels nothing from Swordsman             (spell)
     Druid breaks the command on Swordsman           build_command_bond.py's sentinel in the list
-    Shaman spends 12 mana on Lethargy               TSpell.CombatSpellCast, every manual cast
+    Shaman spends 5 casting points on Lethargy      TSpell.CombatSpellCast, every manual cast; a
+    Shaman spends 10 mana on Haste                  combat-only spell ([spell+0xC] == 2) says
+                                                    casting points, any other mana
     Swordsman is blessed by High Prayer (+3 HP)
     Shaman takes control of Swordsman (Mind Decay)
     Swordsman is slowed (Lethargy) / is embrittled (Embrittle)
-    Swordsman is entangled (Entangle)
+    Swordsman is entangled (Entangle)               TEntangleSpellCA; the mod's instances by spell
+    Swordsman falls asleep (Curse of Lethe)         id: Asleep 0x50 (86), Webbed 0x61 (133),
+    Swordsman is webbed (Thousand Threads)          Burning 0x7F (135); any other id Entangled 0x5E
+    Swordsman catches fire (Spontaneous Combustion)
     Swordsman is terrified (Terror)
     Swordsman is unaffected by Lethargy             spell CA whose roll failed, or no status landed
     Necromancer recalls the spirit of Swordsman
     Necromancer raises Swordsman from the dead
     Swordsman receives Haste                        TUnitSpellCA: ExecuteSpell returned true and (for
-                                                    the 15 spells in UNITSPELL_AB) the ability is on
+                                                    the 15 classes in UNITSPELL_AB) the ability is on:
+                                                    the spell's own one if UNITSPELL_BYSPELL lists it
     Swordsman is unaffected by Haste                otherwise (or ExecuteCA bailed)
 Damage is never printed here: every damage CA already prints at the TDamageCA.Generate tails
 (build_combatlog_dll.py), including the damage of a TStrikeCA whose heal this script prints.
@@ -84,7 +97,10 @@ SITE 1 -- TCombat.ExecuteCombatAction @0x55727224 (EAX = TCombat, EDX = CA)
 SITE 2 -- TSpell.CombatSpellCast @0x5577954C, mana site 0x5577955C
     6 B `8B C8 8B D6 8B C3` (mov ecx,eax / mov edx,esi / mov eax,ebx; reloc-free, nothing jumps into
     it) -> jmp cast_entry.  EAX = mana from THero.CastingMana, EBX = TSpell (+0x08 name LStr),
-    ESI = caster (combat unit; vanilla already reads its +0x4C).  The only caller of CombatSpellCast is
+    ESI = caster (combat unit; vanilla already reads its +0x4C).  "casting points" when
+    [EBX+0x0C] == 2, build_combatspell_nomana.py's own test; N is the cost both charge (its cave_flag
+    marks this same CastingMana, build_caster_wallet.py's 0x5584D3A0 passes it on unchanged).
+    The only caller of CombatSpellCast is
     AoWTCPCK TCAbRangedTE.Execute @0x0040B44D, at the start of the cast before NextStrike builds any
     CA, so the cast line precedes the spell's damage/outcome lines.  cast_entry emits the line, then
     replays the three moves and resumes at 0x55779562.  EAX/EBX/ESI/EDI/EBP preserved.
@@ -103,8 +119,21 @@ SITE 3 -- TUnitSpell.ExecuteCA @0x5577B3B4, its ExecuteSpell call 0x5577B41F
     0x558E9A60, P2's assigned slack) and returns EAX untouched with `ret 8`.  pre_unitspell sets
     RESBYTE := 0xFF; post_unitspell prints "receives" for 1 -- if the spell's class VMT is in USTBL
     (UNITSPELL_AB: the 15 ExpandAbility spells, derived from the file and asserted) only when the
-    target's GetAbilityEnabled(that id) is now true -- and "is unaffected by" otherwise.  Runs in
-    replays too (Play -> Execute): build_combatlog_replays.py reads the same byte and table.
+    target's GetAbilityEnabled(that id) is now true -- and "is unaffected by" otherwise.  After the
+    class matches, OVTBL (UNITSPELL_BYSPELL) replaces that id by the spell's own: the ability its
+    cave_sel picks, or -1 = AL alone (a spell with its own ExecuteSpell).  Runs in replays too
+    (Play -> Execute): build_combatlog_replays.py reads the same byte and both tables.
+
+UNITSPELL CHECK -- check_static() re-derives both tables from the live file and aborts on any
+    difference.  It reads through exactly two mod shapes in front of the ExpandAbility pattern; any
+    other byte drops the spell, and the dry run aborts (2026-11-03):
+      id_branch  +0xB4 lands on `cmp dword [eax+0x10],imm / jne L`, L exactly `jmp T`: follow to T;
+                 spell imm runs its own ExecuteSpell (build_reborn_dragon.py, TFireAura, spell 98).
+      sel_cave   `mov edx,id` became `call C`, C only `mov edx,imm32`, `cmp dword [ebx+0x10],imm`
+                 each with a forward `jne rel8`, and `ret`: the class's id is C's EDX for any spell
+                 C does not name, and each spell C names gets C's EDX for it (build_regen_spell.py,
+                 build_satchels.py, build_airwater_ench.py, build_demon_curse.py).
+    The dry run lists each spell class reached through one.
 
 DISPEL COUNT -- TDispelMagicCA.Execute (0x5576CA60) builds a TEnchantmentList from the target's
     ListEnchantments and dispels (vmt+0x68) each success-list id that FindID finds.  dsp_count does
@@ -138,6 +167,18 @@ FORWARD HAZARDS
     undone) and asserts its shared literals equal these: change wording in both.
   * The dispel count reproduces TDispelMagicCA.Execute's list/FindID logic; a patch to that loop
     (e.g. a new build_command_bond.py sentinel) must be mirrored in dsp_count.
+  * A unit spell's ExecuteSpell re-shaped beyond id_branch / sel_cave (UNITSPELL CHECK) aborts
+    this dry run: extend the reader for the new shape, never relax it.
+  * UNITSPELL_BYSPELL copies the spell -> ability maps of the four cave_sel scripts (including
+    Spirit Sight 143 -> 0xD1 in build_satchels.py's sel cave, 2026-12-15) and the id 98 branch of
+    build_reborn_dragon.py: after one of them adds, re-tunes or undoes a spell, update the list and
+    re-apply this script and build_combatlog_replays.py.
+  * ENTSPELL_STATUS lists every TEntangle instance (build_lethe.py, build_threads.py,
+    build_combustion.py, build_sulphur_haze.py; check_static reads each script's SPELL_ID and status).  A new one needs a
+    row and a literal here, then both scripts re-applied; until then it prints "is unaffected by".
+  * The cast line's "casting points" holds only while build_combatspell_nomana.py is installed
+    (check_static aborts without it).  Undo this script, or re-apply it without the CPON branch,
+    before undoing that one.
 
     python build_scripts/build_combatlog_actions.py            dry run + state
     python build_scripts/build_combatlog_actions.py --apply    (also re-tunes an installed v2 in place)
@@ -224,31 +265,144 @@ UNITSPELL_AB = [
     (0x557E679C, 0xA9),  # TDarkGift
     (0x557E69BC, 0x7E),  # TCosmeticSurgery
 ]
+# Spells of those classes whose own id changes what ExecuteSpell adds (a mod cave in front of the
+# pattern): spell id -> its ability id, or -1 = its own ExecuteSpell (AL alone).  Consulted after
+# the class matched; check_static() re-derives this too and aborts on any difference.
+UNITSPELL_BYSPELL = [
+    (79, 0x53),  # Regeneration          TStoneSkin      build_regen_spell.py
+    (82, 0x5B),  # Enmity of Nine Hells  TDarkGift       build_demon_curse.py
+    (84, 0x4E),  # Dwarven Satchels      TEnchantWeapon  build_satchels.py
+    (88, 0x54),  # Mistform              TWindWalking    build_airwater_ench.py
+    (90, 0x55),  # Static Shield         TWindWalking
+    (96, 0x97),  # Spectral Wings        TWindWalking
+    (98, -1),    # Reborn Dragon         TFireAura       build_reborn_dragon.py (not battle-castable)
+    (143, 0xD1), # Spirit Sight          TEnchantWeapon  build_spirit_sight.py
+]
 EXECUTE_CA = 0x5577B3B4      # TUnitSpell.ExecuteCA = vmt+0xBC of every unit spell
 
 
+def id_branch(d, va):
+    """(where every other spell goes, the branched spell id) if `va` is a mod id-branch head
+    `cmp dword [eax+0x10], imm / jne L` with L exactly `jmp target` (build_reborn_dragon.py's
+    cave_exec); else None.  EAX = the spell at ExecuteSpell entry, [+0x10] its id."""
+    o = P.va2off(d, va)
+    if d[o:o + 3] == b"\x83\x78\x10":
+        sid, n = struct.unpack_from("<b", d, o + 3)[0], 4
+    elif d[o:o + 3] == b"\x81\x78\x10":
+        sid, n = struct.unpack_from("<i", d, o + 3)[0], 7
+    else:
+        return None
+    if d[o + n:o + n + 2] == b"\x0F\x85":
+        lbl = va + n + 6 + struct.unpack_from("<i", d, o + n + 2)[0]
+    elif d[o + n] == 0x75:
+        lbl = va + n + 2 + struct.unpack_from("<b", d, o + n + 1)[0]
+    else:
+        return None
+    ol = P.va2off(d, lbl)
+    if d[ol] != 0xE9:
+        return None
+    return lbl + 5 + struct.unpack_from("<i", d, ol + 1)[0], sid
+
+
+def sel_cave(d, va):
+    """{spell id: EDX at ret} for a cave_sel that replaced `mov edx, id` (build_regen_spell.py,
+    build_satchels.py, build_airwater_ench.py, build_demon_curse.py), key None = every spell the
+    cave does not name.  None unless the cave is only `mov edx, imm32`, `cmp dword [ebx+0x10], imm`
+    each followed by a forward `jne rel8`, and `ret`, with EDX set on every path.  EBX = the spell
+    (the host prologue's `mov ebx, eax`)."""
+    def walk(sid):
+        o, edx, named = P.va2off(d, va), None, []
+        for _ in range(64):
+            if d[o] == 0xBA:
+                edx, o = struct.unpack_from("<I", d, o + 1)[0], o + 5
+            elif d[o:o + 3] in (b"\x83\x7B\x10", b"\x81\x7B\x10"):
+                imm8 = d[o] == 0x83
+                imm = struct.unpack_from("<b" if imm8 else "<i", d, o + 3)[0]
+                o += 4 if imm8 else 7
+                if d[o] != 0x75 or d[o + 1] >= 0x80:
+                    return None
+                named.append(imm)
+                o += 2 + (d[o + 1] if sid != imm else 0)
+            elif d[o] == 0xC3:
+                return (edx, named) if edx is not None else None
+            else:
+                return None
+        return None
+    r = walk(None)
+    if r is None:
+        return None
+    out = {None: r[0]}
+    for sid in r[1]:
+        ri = walk(sid)
+        if ri is None:
+            return None
+        out[sid] = ri[0]
+    return out
+
+
 def unitspell_table(d):
-    """[(VMT, ability id)] derived from the file: every VMT whose +0xBC is ExecuteCA and whose
-    ExecuteSpell (+0xB4) carries the ExpandAbility pattern."""
+    """(table, byspell, via) derived from the file.  table = [(VMT, ability id)] for every VMT whose
+    +0xBC is ExecuteCA and whose ExecuteSpell (+0xB4) carries the ExpandAbility pattern, seen
+    through the two mod shapes that sit in front of it (id_branch, sel_cave); byspell = [(spell id,
+    ability id or -1)] for the spells those shapes treat apart; via = [(VMT, how)] for each class
+    reached through one."""
     u32 = lambda va: struct.unpack_from("<I", d, P.va2off(d, va))[0]
     _e, secs = P.sections(d)
     vs, va, rs, raw = secs[0]
-    out, base = [], P.IMAGE_BASE + va
+    out, byspell, via, base = [], {}, [], P.IMAGE_BASE + va
     for i in range(0xBC, rs - 4, 4):
         if struct.unpack_from("<I", d, raw + i)[0] != EXECUTE_CA:
             continue
         vmt = base + i - 0xBC
-        o = P.va2off(d, u32(vmt + 0xB4))
-        m = re.search(rb"\xBA(....)\x8B\xC6\x8B\x08\xFF\x91\x94\x00\x00\x00", d[o:o + 0x80], re.S)
-        if m:
-            out.append((vmt, struct.unpack("<I", m.group(1))[0]))
-    return sorted(out)
+        es, how, own = u32(vmt + 0xB4), [], {}
+        for _ in range(4):
+            b = id_branch(d, es)
+            if b is None:
+                break
+            how.append("id-branch %08X (spell %d its own) -> %08X" % (es, b[1], b[0]))
+            own.setdefault(b[1], -1)
+            es = b[0]
+        o = P.va2off(d, es)
+        m = re.search(rb"(?:\xBA(....)|\xE8(....))\x8B\xC6\x8B\x08\xFF\x91\x94\x00\x00\x00",
+                      d[o:o + 0x80], re.S)
+        if not m:
+            continue
+        if m.group(1) is not None:
+            ab = struct.unpack("<I", m.group(1))[0]
+        else:
+            cave = es + m.start() + 5 + struct.unpack("<i", m.group(2))[0]
+            sel = sel_cave(d, cave)
+            if sel is None:
+                continue
+            ab = sel[None]
+            how.append("cave_sel %08X (%s)" % (cave, ", ".join(
+                "spell %d -> 0x%X" % (s, a) for s, a in sel.items() if s is not None)))
+            for s, a in sel.items():
+                if s is not None and a != ab:
+                    own.setdefault(s, a)
+        out.append((vmt, ab))
+        for s, a in own.items():
+            assert s not in byspell, "spell %d is treated apart by two classes" % s
+            byspell[s] = a
+        if how:
+            via.append((vmt, "; ".join(how)))
+    return sorted(out), sorted(byspell.items()), via
 
 
 SENT_FRESH, SENT_BOUND = 0x7FFFFFF0, 0x7FFFFFF1   # build_command_bond.py
 AB_WEBBED, AB_ENTANGLED, AB_PANICKED = 0x61, 0x5E, 0x6C
 AB_EMBRITTLED, AB_SLOWENCH, SP_EMBRITTLE, SP_TERROR = 0xB2, 0x84, 0x6D, 0x69
 CMD_VERB = {0x1C: "DOMINATED", 0x1D: "SEDUCED", 0x94: "CHARMED"}
+# The mod's TEntangle instances: their TEntangleSpellCA lands a status of their own, not Entangled.
+# (spell id, status, literal, the script that owns both numbers); check_static() reads each script.
+# Any other spell id is Entangle's own (Entangled 0x5E, "is entangled (").
+ENTSPELL_STATUS = [
+    (86, 0x50, "ASLEEPP", "build_lethe.py"),         # Curse of Lethe: Asleep
+    (133, 0x61, "WEBBEDP", "build_threads.py"),      # Thousand Threads: Webbed
+    (135, 0x7F, "ALIGHTP", "build_combustion.py"),   # Spontaneous Combustion: Burning
+    (140, 0x60, "POISONP", "build_sulphur_haze.py"), # Sulphur Haze: Poisoned
+]
+COMBAT_ONLY = 2      # [spell+0xC]: build_combatspell_nomana.py charges such a spell no mana
 
 # ---- hooks ---------------------------------------------------------------------------------
 H_ECA, H_ECA_VAN, H_ECA_RES = 0x55727224, bytes.fromhex("5356 8bf2 8bd8".replace(" ", "")), 0x5572722A
@@ -280,7 +434,9 @@ LITS = [
     ("ENTANGLEDP", " is entangled ("), ("TERRIFIED", " is terrified ("),
     ("RECALLS", " recalls the spirit of "), ("RAISES", " raises "), ("FROMDEAD", " from the dead"),
     ("RECEIVES", " receives "),
-    ("SPENDS", " spends "), ("MANAON", " mana on "),
+    ("SPENDS", " spends "), ("MANAON", " mana on "), ("CPON", " casting points on "),
+    ("WEBBEDP", " is webbed ("), ("ASLEEPP", " falls asleep ("), ("ALIGHTP", " catches fire ("),
+    ("POISONP", " is poisoned ("),
 ]
 
 
@@ -299,6 +455,11 @@ USTBL = LIT_VA + len(_blob)              # unit-spell table: (VMT - entry VA, ab
 for _i, (_vmt, _ab) in enumerate(UNITSPELL_AB):
     _blob += struct.pack("<iI", _vmt - (USTBL + 8 * _i), _ab)
 _blob += b"\0" * 8
+OVTBL = LIT_VA + len(_blob)              # (spell id, ability id or -1) x n, then spell id -1
+for _sp, _ab in UNITSPELL_BYSPELL:
+    assert _sp >= 0
+    _blob += struct.pack("<ii", _sp, _ab)
+_blob += struct.pack("<ii", -1, 0)
 LIT_BLOB = bytes(_blob)
 CODE_VA = (LIT_VA + len(LIT_BLOB) + 0xF) & ~0xF
 GB_RET = CODE_VA + 5                     # get_base: call $+5 / pop edi / sub edi,(GB_RET-SLOT[0]) / ret
@@ -418,7 +579,12 @@ def code():
         {L('SPENDS')}
         mov  edx, [ebp+0x04]
         call h_int
-        {L('MANAON')}
+        lea  edx, [{R(LIT['MANAON'])}]
+        cmp  byte ptr [ebx+0x0C], {COMBAT_ONLY}
+        jne  cast_mana
+        lea  edx, [{R(LIT['CPON'])}]
+    cast_mana:
+        call h_lit
         mov  edx, [ebx+0x08]
         test edx, edx
         jz   cast_noname
@@ -841,7 +1007,8 @@ def code():
 
     /* TUnitSpellCA: es_stub recorded ExecuteSpell's AL; 0 or 0xFF (ExecuteCA bailed: caster or
        target not a TCombatUnit) = nothing happened.  AL = 1 and the spell's class is in USTBL: it
-       took effect only if that ability is now on the target (EBX := GetAbilityEnabled). */
+       took effect only if that ability -- the spell's own if OVTBL lists it; -1 = AL alone -- is
+       now on the target (EBX := GetAbilityEnabled). */
     post_unitspell:
         movzx ebx, byte ptr [{R(RESBYTE)}]
         cmp  ebx, 1
@@ -870,7 +1037,20 @@ def code():
         add  edx, 8
         jmp  post_us_lp
     post_us_hit:
-        push dword ptr [edx+4]
+        mov  eax, [edx+4]
+        mov  ecx, [esi+0x0C]
+        lea  edx, [{R(OVTBL)}]
+    post_us_ov:
+        cmp  dword ptr [edx], -1
+        je   post_us_ab
+        cmp  [edx], ecx
+        lea  edx, [edx+8]
+        jne  post_us_ov
+        mov  eax, [edx-4]
+    post_us_ab:
+        test eax, eax
+        js   post_us_say
+        push eax
         movzx edx, byte ptr [esi+0x11]
         call h_id
         pop  edx
@@ -1005,11 +1185,22 @@ def code():
         mov  [ebp-0x18], eax
         jmp  post_status
     post_entspell:
-        mov  ebx, 0x{AB_ENTANGLED:X}
-        lea  eax, [{R(LIT['ENTANGLEDP'])}]
-        mov  [ebp-0x1C], eax
         mov  eax, [esi+0x18]
         mov  [ebp-0x18], eax
+        mov  ebx, 0x{AB_ENTANGLED:X}
+        lea  ecx, [{R(LIT['ENTANGLEDP'])}]
+    """
+    for i, (sid, status, lit, _owner) in enumerate(ENTSPELL_STATUS):
+        s += f"""
+        cmp  eax, {sid}
+        jne  pe_n{i}
+        mov  ebx, 0x{status:X}
+        lea  ecx, [{R(LIT[lit])}]
+        jmp  pe_go
+    pe_n{i}:"""
+    s += f"""
+    pe_go:
+        mov  [ebp-0x1C], ecx
         jmp  post_status
     post_terror:
         mov  ebx, 0x{AB_PANICKED:X}
@@ -1123,9 +1314,16 @@ def check_static(d):
         "TDispelMagicCA.Execute changed"
     o = P.va2off(d, u32(u32(ENCHLIST_CELL) - 0x20))
     assert d[o + 1:o + 1 + d[o]] == b"TEnchantmentList", "ENCHLIST_CELL is not TEnchantmentList's classref"
-    live = unitspell_table(d)
+    live, byspell, via = unitspell_table(d)
     assert live == sorted(UNITSPELL_AB), "unit-spell ability table differs from the file: %s" \
         % [(hex(v), hex(a)) for v, a in live]
+    assert byspell == sorted(UNITSPELL_BYSPELL), "unit-spell per-spell table differs from the " \
+        "file: %s" % [(s, a if a < 0 else hex(a)) for s, a in byspell]
+    cname = lambda vmt: (lambda o: d[o + 1:o + 1 + d[o]].decode("latin1"))(P.va2off(d, u32(vmt - 0x20)))
+    print("  unit-spell table: %d classes and %d spells as baked, %d classes through mod caves"
+          % (len(live), len(byspell), len(via)))
+    for vmt, how in via:
+        print("    %-16s 0x%02X  %s" % (cname(vmt), dict(live)[vmt], how))
     # the result byte is file-zero, reloc-free DATA slack
     o = P.va2off(d, RESBYTE)
     assert d[o] == 0 and not P.relocs_in(d, RESBYTE, RESBYTE + 1), "RESBYTE is not free DATA slack"
@@ -1138,6 +1336,24 @@ def check_static(d):
     here = os.path.dirname(os.path.abspath(__file__))
     t = open(os.path.join(here, "build_command_bond.py")).read()
     assert re.search(r"SENT_FRESH, SENT_BOUND = 0x7FFFFFF0, 0x7FFFFFF1", t), "bond sentinels changed"
+    # each TEntangle instance's spell id and status, as its own script names them
+    for sid, status, _lit, owner in ENTSPELL_STATUS:
+        consts = {}
+        for m in re.finditer(r"^([A-Z_][A-Z_, ]*?) = ([^#\n]+)", open(os.path.join(here, owner)).read(), re.M):
+            names, vals = [n.strip() for n in m.group(1).split(",")], m.group(2).split(",")
+            if len(names) == len(vals):
+                consts.update(zip(names, (v.strip() for v in vals)))
+        assert consts.get("SPELL_ID") == str(sid), "%s: SPELL_ID is not %d" % (owner, sid)
+        assert "0x%02X" % status in [v.upper().replace("0X", "0x") for k, v in consts.items()
+                                     if k in ("ASLEEP", "WEBBED", "BURNING", "POISONED")], \
+            "%s: its status is not 0x%02X" % (owner, status)
+    # "casting points on" is true only while build_combatspell_nomana.py charges no mana: its H1
+    # calls cave_flag, which tests [spell+0xC] == 2
+    o = P.va2off(d, 0x5577951F)
+    assert d[o] == 0xE8 and 0x5577951F + 5 + struct.unpack_from("<i", d, o + 1)[0] == 0x558E4000 \
+        and d[P.va2off(d, 0x558E4000):P.va2off(d, 0x558E4000) + 4] == bytes.fromhex("807e0c02"), \
+        "build_combatspell_nomana.py is not installed: the cast line would say casting points " \
+        "for a spell that costs mana"
 
 
 if __name__ == "__main__":

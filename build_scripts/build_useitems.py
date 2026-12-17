@@ -114,6 +114,7 @@ import struct
 import sys
 
 import zigexe
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -532,14 +533,14 @@ def main():
                 data[off(va):off(va) + len(o)] = o
                 n_hooks += 1
         data[off(CAVE_VA):off(CAVE_VA) + CAVE_LIMIT] = b"\x00" * CAVE_LIMIT
-        open(DLL, "wb").write(data)
+        write_atomic(DLL, data)
         n_ed = 0
         for path, _bk in editor_paths():
             ed = bytearray(open(path, "rb").read())
             o = ed_site(ed)
             if o is not None and ed[o] == ED_NEW:
                 ed[o] = ED_OLD
-                open(path, "wb").write(ed)
+                write_atomic(path, ed)
                 n_ed += 1
         print("UNDO: restored %d DLL site(s) + %d editor byte(s), zeroed the cave. "
               "No backup touched." % (n_hooks, n_ed))
@@ -598,7 +599,7 @@ def main():
     for va, o, n, lbl in edits:
         data[off(va):off(va) + len(o)] = n
     try:
-        open(DLL, "wb").write(data)
+        write_atomic(DLL, data)
     except PermissionError:
         sys.exit("ERROR: %s is locked. Close the AoW binaries and retry." % os.path.basename(DLL))
     print("AoWEPACK.dpl: %d site(s) hooked, cave written." % len(edits))
@@ -624,7 +625,7 @@ def main():
                 print("  backup -> %s" % bk)
             ed[o] = ED_NEW
             try:
-                open(path, "wb").write(ed)
+                write_atomic(path, ed)
             except PermissionError:
                 sys.exit("ERROR: %s is locked. Close the editor and retry." % os.path.basename(path))
             print("  %s: itUse stat spinners un-greyed." % os.path.basename(path))

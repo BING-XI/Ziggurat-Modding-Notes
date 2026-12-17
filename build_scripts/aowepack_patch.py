@@ -1,14 +1,13 @@
 #!/usr/bin/env python
 r"""
-aowepack_patch.py -- shared helpers for small AoWEPACK.dpl hook scripts (2026-09-24).
+aowepack_patch.py -- shared helpers for the build scripts (2026-09-24).
 
-Used by build_defeat_enchant_guard.py, build_mpresume_customize.py and build_vortex_reseed.py.
-Each of those scripts owns its own sites and cave slot; this module only reads and writes the
-bytes it is told to.  Conventions (project CLAUDE.md): dry run by default, verify-before-write,
-in-place r+b writes of owned bytes only, no snapshot (the --undo is surgical), kill any running
-AoW binary before writing.
+Each script owns its own sites and cave slot; this module only reads and writes the bytes it is
+told to.  Conventions (project CLAUDE.md): dry run by default, verify-before-write, no snapshot
+(the --undo is surgical), and a live file is written whole by rename (write_atomic, 2026-12-16):
+never truncated or patched in place under a running game.
 """
-import os, sys, struct, subprocess
+import os, sys, struct, subprocess, stat
 
 sys.dont_write_bytecode = True
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
@@ -24,11 +23,73 @@ def asm(src, va):
     return bytes(enc)
 
 
+def _linux_aow_pids(name):
+    """(pid, scratch) for each process named `name` (the Wine process's name is the exe's).  scratch:
+    it runs from a copy under /tmp (another session's launch test), which locks no live file."""
+    out = []
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            if open("/proc/%s/comm" % pid).read().strip() != name:
+                continue
+            cmd = open("/proc/%s/cmdline" % pid, "rb").read().decode("latin1").lower()
+            cwd = os.readlink("/proc/%s/cwd" % pid)
+        except OSError:
+            continue
+        out.append((int(pid), cwd.startswith("/tmp/") or "\\tmp\\" in cmd or "/tmp/" in cmd))
+    return out
+
+
 def kill_aow():
+    """Windows: stop each running AoW exe, because a loaded binary is locked there.  Linux:
+    nothing is locked and a file is replaced by rename (write_atomic), so a game or the editor is
+    left running on the files it started with and is only reported.  A process is found by its
+    name, which the sandbox of a command may hide (12-re-toolchain.md, "Writing a live file")."""
+    if os.name == "nt":
+        for n in AOW_PROCS:
+            if subprocess.run(["taskkill", "/F", "/IM", n + ".exe"], capture_output=True,
+                              text=True).returncode == 0:
+                print("  killed running %s.exe" % n)
+        return
     for n in AOW_PROCS:
-        if subprocess.run(["taskkill", "/F", "/IM", n + ".exe"],
-                          capture_output=True, text=True).returncode == 0:
-            print("  killed running %s.exe" % n)
+        for pid, scratch in _linux_aow_pids(n + ".exe"):
+            print("  %s.exe is running (pid %d%s): it keeps the files it started with until it is closed"
+                  % (n, pid, ", a copy under /tmp" if scratch else ""))
+
+
+def write_atomic(path, data, expect=None):
+    """Write `data` to `path` whole: a temporary file in the same folder, then a rename over the
+    target.  A program that has the old file open or mapped, a running game or the editor, keeps
+    the old file: nothing is changed under it.  Truncating a loaded module in place does change
+    it: on Linux the kernel then hands the running process the file's stored bytes without the
+    loader's fixups (2026-12-15, AoWTCPCK.dpl under a running game; 12-re-toolchain.md, "Writing
+    a live file").  `expect`: the bytes the caller read from `path` before it built `data`; if the
+    file holds anything else by now (another session wrote meanwhile), nothing is written and
+    RuntimeError names the file.  The file's mode is kept, and the target is read back once."""
+    path, data = os.path.abspath(path), bytes(data)
+    name = os.path.basename(path)
+    if not data and os.path.exists(path) and os.path.getsize(path):
+        raise RuntimeError("refusing to replace a non-empty %s with an empty file" % name)
+    if expect is not None and open(path, "rb").read() != bytes(expect):
+        raise RuntimeError("%s changed while this script ran: run it again" % name)
+    tmp = os.path.join(os.path.dirname(path), ".%s.tmp-%d" % (name, os.getpid()))
+    try:
+        with open(tmp, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        try:
+            os.chmod(tmp, stat.S_IMODE(os.stat(path).st_mode))
+        except OSError:
+            pass
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+    if open(path, "rb").read() != data:
+        raise RuntimeError("%s does not hold what was written to it" % name)
 
 
 def sections(d):
@@ -44,6 +105,34 @@ def va2off(d, va):
         if vaddr <= rva < vaddr + max(vsize, rsize):
             return raw + (rva - vaddr)
     sys.exit("ABORT: VA %08X is in no section" % va)
+
+
+# The shared level walk (build_maplevel4.py v6): twin_strict jumps to strict6, whose inline chain
+# is the shared numbering's and which loads the disabled mask as a dword.
+TWIN_STRICT = 0x55844100
+SHARED_CHAIN = bytes([3, 0, 1, 2, 4] + list(range(6, 30)))
+DWORD_MASK_LOAD = bytes.fromhex("8B9F1C040000")         # mov ebx, dword ptr [edi+0x41C]
+
+
+def shared_walk_installed(d=None):
+    """True when twin_strict (0x55844100) leads to build_maplevel4.py v6's strict6.  A script
+    that jumps to twin_strict for slots 5..29 must not be applied over v4/v5 (0..4, byte mask)."""
+    d = d if d is not None else open(TARGET, "rb").read()
+    o = va2off(d, TWIN_STRICT)
+    if d[o] != 0xE9:
+        return False
+    t = va2off(d, TWIN_STRICT + 5 + struct.unpack_from("<i", d, o + 1)[0])
+    body = bytes(d[t:t + 96])
+    return SHARED_CHAIN in body and DWORD_MASK_LOAD in body
+
+
+def require_shared_walk(argv=None):
+    """Abort an --apply when the shared walk is missing (dry runs only report it)."""
+    argv = sys.argv[1:] if argv is None else argv
+    ok = shared_walk_installed()
+    print("  shared level walk (build_maplevel4.py v6): %s" % ("installed" if ok else "MISSING"))
+    if not ok and "--apply" in argv:
+        sys.exit("ABORT: apply build_maplevel4.py v6 first")
 
 
 def relocs_in(d, lo, hi):
@@ -155,8 +244,11 @@ def run(title, hooks, caves, slot, interior_checks, argv=None, reloc_ok=()):
     print("  jumps into a hook's interior: %s" % (", ".join("%08X" % v for v in inner) or "none"))
     if a.dis:
         show(caves)
-    state = "VANILLA" if all(s == "vanilla" for s in states) else \
-        "INSTALLED" if all(s == "installed" for s in states) and ours else "MIXED"
+    if not hooks:       # a slot reached only from other binaries: the slot alone is the state
+        state = "VANILLA" if not any(zone) else "INSTALLED" if ours else "MIXED"
+    else:
+        state = "VANILLA" if all(s == "vanilla" for s in states) else \
+            "INSTALLED" if all(s == "installed" for s in states) and ours else "MIXED"
     print("state: %s" % state)
     if any(s.startswith("FOREIGN") for s in states):
         sys.exit("ABORT: a hook site holds foreign bytes")
@@ -174,18 +266,18 @@ def run(title, hooks, caves, slot, interior_checks, argv=None, reloc_ok=()):
     if a.apply and any(zone) and not ours and all(s == "vanilla" for s in states):
         sys.exit("ABORT: slot %08X-%08X is not zero" % (lo, hi))
     kill_aow()
-    with open(TARGET, "r+b") as f:
-        f.seek(zo)
-        f.write(b"\0" * (zh - zo))
-        if a.apply:
-            for _n, va, blob in caves:
-                f.seek(va2off(d, va))
-                f.write(blob)
-        for va, van, new in hooks:
-            f.seek(va2off(d, va))
-            f.write(new if a.apply else van)
+    out = bytearray(d)
+    out[zo:zh] = b"\0" * (zh - zo)
+    if a.apply:
+        for _n, va, blob in caves:
+            o = va2off(d, va)
+            out[o:o + len(blob)] = blob
+    for va, van, installed in hooks:
+        o = va2off(d, va)
+        out[o:o + len(van)] = installed if a.apply else van
+    write_atomic(TARGET, out, expect=d)
     back = open(TARGET, "rb").read()
-    for va, van, new in hooks:
+    for va, van, installed in hooks:
         o = va2off(back, va)
-        assert back[o:o + len(van)] == (new if a.apply else van), "%08X did not stick" % va
+        assert back[o:o + len(van)] == (installed if a.apply else van), "%08X did not stick" % va
     print("\n%s" % ("APPLIED" if a.apply else "UNDONE -- hooks vanilla, slot zeroed"))

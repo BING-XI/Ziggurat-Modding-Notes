@@ -25,8 +25,15 @@ at length below because it exists nowhere else; the build script itself only sho
 | Tactical AI: hero/leader touch moves (Healing, Turn Undead, Dominate…) valued ×50, was ×1 — §10.1 | 🔨 APPLIED, UNTESTED (2026-09-24) | `build_ai_touch_herovalue.py` | `AoWTCPCK.dpl` |
 | Tactical AI: harmless wall crushers (rams, drills) valued −100 % after a wall breach — §10.2 | 🔨 APPLIED, UNTESTED (2026-09-24) | `build_ai_ram_breach.py` | `AoWTCPCK.dpl` |
 | Tactical AI: archers no longer forfeit a shot to walk to a marginally clearer hex — §10.3 | 🔨 APPLIED, UNTESTED (2026-09-24) | `build_ai_ranged_walkvalue.py` | `AoWTCPCK.dpl` |
+| Tactical AI: heroes fear melee retaliation ×1 (was ×2), leaders ×2 (was ×4); hero melee valued 80 % (was 50 %) — §10.4 | applied 2026-11-05 | `build_hero_courage.py` | `AoWTCPCK.dpl` |
+| Tactical AI: strike effects weigh in the melee and ranged scores; the expected lifesteal heal is subtracted from the retaliation and can make it a bonus — §16 | applied 2026-11-05 | `build_ai_strike_weight.py` | `AoWTCPCK.dpl` |
+| Tactical AI: a move that provokes free swings is priced by the swingers' strength, their number and the mover's HP; Panicked enemies never count — §17 | applied 2026-11-05 | `build_ai_aoo_cost.py` | `AoWTCPCK.dpl` |
+| Tactical AI: a one-step ranged walk onto an occupied hex ends the unit's moves (vanilla stalled the battle) — §14 | applied 2026-11-02 | `build_ai_moveranged_guard.py` | `AoWTCPCK.dpl` |
+| Tactical AI: the Turn Undead spell is worth 0 against a target it cannot affect (vanilla cast it at the living) — §15 | applied 2026-11-03 | `build_ai_turnundead_target.py` | `AoWEPACK.dpl` |
+| AI diplomacy from AoWx: tributes, gold/mana with peace and alliance offers, paid requests to declare war on or break an alliance with a third player — §21 | applied 2026-11-21 | `build_ai_diplomacy.py`, `build_ai_diplomacy_text.py` | `AoWEPACK.dpl`, `Release/TEXT.pfs` |
 | AI paths to and searches exploration sites | 🔨 APPLIED, UNTESTED (2026-09-03); re-tuned 2026-10-21 (all-kinds strength, leader rule, site recruit) | `build_ai_sitesearch.py` | `AoWEPACK.dpl` |
 | AI heroes pick up / upgrade-swap ground items; items become AI targets | 🔨 APPLIED, UNTESTED (2026-09-03) | `build_ai_itemloot.py` | `AoWEPACK.dpl` |
+| AI ignores an item a human hero/leader army could reach (anti-lure, from AoWx 1.37.420); carry items stashed all at once — §1.5a | applied 2026-11-21; answer path and pickup proved in a hidden copy | `build_ai_itemloot.py` | `AoWEPACK.dpl` |
 | AI item pickup, empty equip slots only (superseded) | ✅ CONFIRMED WORKING (2026-07-21) — superseded, `--undo`'d 2026-09-02, must stay inert | `build_ai_itempickup.py` | `AoWEPACK.dpl` |
 | Items as AI targets, group-blind priority (v1) | 🛑 REVERTED (2026-07-22) — caused AI loitering next to unusable loot; superseded by `cave_target` | `build_ai_itemtarget.py` | `AoWEPACK.dpl` |
 | Exploration-site / dungeon defender roster variation | 🔨 APPLIED, UNTESTED (2026-07-29) | `build_sitedefender_vary.py` | `AoWEPACK.dpl` |
@@ -42,12 +49,17 @@ at length below because it exists nowhere else; the build script itself only sho
 | Raze-as-real-battle: generalised to all six non-city razeable structures (Stage 8) | 🔨 APPLIED, UNTESTED | `build_razebattle_tower.py` | `AoWEPACK.dpl` |
 | City raze as a real battle (Stage 9) | 🔨 APPLIED, UNTESTED | `build_razebattle_tower.py` | `AoWEPACK.dpl` |
 | Rebellion as a real battle + rebellion-chance table (Stage 10/10b) | 🔨 APPLIED, UNTESTED (2026-07-12) | `build_razebattle_tower.py` | `AoWEPACK.dpl` |
+| Rebellion fights every garrison stack in the city (Stage 13, §4.4.7) | applied 2026-11-03 | `build_razebattle_tower.py` (`cave_rebelstacks`) | `AoWEPACK.dpl` |
+| Rebellion also fights the occupier's adjacent stacks (Stage 14, §4.4.7) | applied 2026-12-15 | `build_razebattle_tower.py` (`cave_rebelstacks`) | `AoWEPACK.dpl` |
+| A manual raze of a city or a tower: both sides start inside the walls on opposite sides, gates open to both — §4.4.6a | applied 2026-11-04 | `build_razemaps_tc.py` (+ ten `TCMaps` maps) | `AoWTCPCK.dpl` |
+| A manual raze has no walls — §4.4.6a | 🛑 REVERTED 2026-11-04, superseded by the row above | `build_razebattle_nowalls_tc.py` | `AoWTCPCK.dpl` |
 | Loot as a real battle + fast/manual payout timing (Part C) | 🔨 APPLIED, UNTESTED (2026-07-12/13) | `build_razebattle_tower.py` | `AoWEPACK.dpl` |
 | Survivor re-homing, Guard AG, roster substitution on a loss (Design A / Stage 11) | 🔨 APPLIED, UNTESTED | `build_razebattle_tower.py` | `AoWEPACK.dpl` |
 | Combat-type dialog shown to a non-participant + modal freeze (4 defects) | 🔨 APPLIED, UNTESTED (2026-07-21) | `build_razebattle_tower.py` | `AoWEPACK.dpl` |
 | BSS flag collision: `simfly`/`razeok` vs `build_path_outerring.py` | 🔨 APPLIED, awaiting confirmation (2026-07-22) | `build_simfly.py` + `build_razebattle_tower.py` | `AoWEPACK.dpl` |
-| City loot gold multiplier (9×→10×) | 🔨 APPLIED, UNTESTED (2026-07-12) | `build_loot_multiplier.py` | `AoWEPACK.dpl` |
+| City loot gold multiplier: 10 × the city's income (vanilla 3 ×; 9 × before the script) | 🔨 APPLIED, UNTESTED (2026-07-12) | `build_loot_multiplier.py` | `AoWEPACK.dpl` |
 | Trampled crops: Farms −5 (was +5), city farmland charges the city's race — §12.1 | 🔨 APPLIED, UNTESTED (2026-09-25) | `build_crop_trample.py` | `AoWEPACK.dpl` |
+| Build Bridge: Construct builds a bridge over Water, Ice, Lava, Cave Water, Cave Ice, Chasm or Sky, 50 gold, 3 turns — §19 | applied 2026-11-21; played through in a hidden copy | `build_bridge_construct.py`, `build_bridge_construct_art.py`, `build_construct_dlg_tall.py` | `AoWEPACK.dpl`, `Images/BORDER.ILB` + `_BORDER.ILB`, `AoWz.exe` |
 | Drill digs cave entrances via Construct — §13 | SPECULATIVE — feasible, not built (2026-09-27) | none written | `AoWEPACK.dpl`, `Unitres.pfs` |
 | Migrate / Loot / Raze relation changes scale with city size, upgrades and walls — §12.2 | 🔨 APPLIED, UNTESTED (2026-09-25) | `build_cityrel_scale.py` | `AoWEPACK.dpl` |
 | Replay assertion on an enchanted off-map (never-activated) unit | 🔨 APPLIED, UNTESTED (2026-07-30) | `build_enchant_assert.py` | `AoWEPACK.dpl` |
@@ -56,13 +68,17 @@ at length below because it exists nowhere else; the build script itself only sho
 | Arena: empty-state map sprite + notice (part of G1/G2) | 🔨 APPLIED, UNTESTED (2026-07-31) | `build_arena.py` | `AoWEPACK.dpl` |
 | Arena: dialog re-layout, three category rows | 🔨 APPLIED, UNTESTED (2026-08-02) | `build_arenadlg.py` | `AoWz.exe` |
 | Arena: tactical combat | SPECULATIVE — hardening contract designed (§5.5), nothing built | — | — |
-| Shipyard water income (1 gold / 12 hexes, divided per water body, +25 % when idle) | ✅ CONFIRMED WORKING (2026-08-26); rate 12 + idle bonus 2026-10-14 | `build_shipyard_income.py` | `AoWEPACK.dpl` |
+| Shipyard water income: the flood rule (every shipyard floods; your shipyards within 6 hexes slow each other; a hex is worth 1 + its adjacent land hexes, 1 gold per 25 of value; +25 % when idle) | flood rule 2026-11-16 (§6), checked in the real editor and game; first built 2026-08-26; rate 12 + idle bonus 2026-10-14; rate 15 2026-12-02; land weighting + rate 25 2026-12-15 (§6.12) and lava + Border neither land nor water 2026-12-17 (§6.13), launch tests only, not seen in play; editor Cut + Paste crash fixed 2026-10-31 (§6.8) | `build_shipyard_income.py` | `AoWEPACK.dpl` |
 | Shipyard income display (map panel gate + Realm-window row) | ✅ CONFIRMED WORKING (2026-08-26) | `build_shipyard_income_display.py` | `AoWz.exe` |
+| Shipyard water overlay while a shipyard is selected (§6.10) | applied 2026-11-16; seen in the editor and the game (windowed) | `build_shipyard_overlay.py` | `AoWEPACK.dpl` |
+| Shipyard build cost 50 gold, as vanilla (was 20; 100 on 2026-11-16) — §6.9 | applied 2026-11-17 | `build_shipyard_cost.py` | `AoWEPACK.dpl` |
 | Terror — one cast per combat, per side | 🔨 APPLIED, UNTESTED (2026-08-31, v2 per-side) | `build_terror_oncepercombat.py` | `AoWEPACK.dpl` |
 | AI combat-spell anti-spam — Turn Undead / Terror / Slow / Ooze | reference only — a third party's confirmed build; no build script here, nothing applied | — | — |
 | Combat create/destroy + raze diagnostic file logger | diagnostic tool, additive; current live/removed state not re-verified for this merge | `build_combatdiag.py` | `AoWEPACK.dpl` |
 | Combat log vs. wall crash (`+0x4C` read off a `TCombatWall`) | ✅ CONFIRMED WORKING (2026-07-22) — owned by `build_combatlog_dll.py` (`07-ui.md`); recorded here as the raze investigation's own find | — (`07-ui.md`) | `AoWEPACK.dpl` |
 | "Blt Error" on wall hits (`+0x4C` read, second independent copy) | ✅ CONFIRMED FIXED (2026-07-22) — owned by `build_replaylog.py` (`07-ui.md`) | — (`07-ui.md`) | `AoWEPACK.dpl` |
+| AI end-of-turn unit enchantments, own party then other armies in range — §22 | applied 2026-11-21 | `build_ai_end_enchant.py` | `AoWEPACK.dpl` |
+| Map clouds Dust Storm, Snowstorm, Holy Cloud and Death Cloud beside Poison Cloud (from AoWx) — §23 | applied 2026-11-22 | `build_map_clouds.py` (+ `_hss`, `_art`) | `AoWEPACK.dpl`, `Release/Release.hss`, `Images/Effects` |
 
 ---
 
@@ -411,10 +427,11 @@ and pristine.
 |---|---|---|---|
 | `cave_value` | `0x55838000` | 242 / 256 | `value(item)`: EAX = `TItem*` → EAX = worth |
 | `cave_wouldtake` | `0x55838100` | 196 / 256 | would this hero take it? EAX=hero, EDX=item, ECX=value → AL |
-| `cave_pickup` | `0x55838200` | 472 / 512 | pickup / upgrade-swap worker; EAX = `THero*` |
-| `cave_target` | `0x55838400` | 329 / 384 | `TItemHS.MapFieldMsgProc`; EAX=self, EDX=msg |
+| `cave_pickup` | `0x55838200` | 490 / 512 | pickup / upgrade-swap worker; EAX = `THero*` |
+| `cave_target` | `0x55838400` | 365 / 384 | `TItemHS.MapFieldMsgProc`; EAX=self, EDX=msg |
 | `cave_nt` | `0x55838580` | 24 / 64 | hook A wrapper |
 | `cave_moved` | `0x558385C0` | 46 / 64 | hook B wrapper |
+| `cave_lure` | `0x55838600` | 595 / 768 | anti-lure guard (§1.5a); EAX=`TItemHS`, EDX=asking player → EAX 1 = lured |
 
 **The value metric** — `5·ATK + 10·DEF + 10·DAM + 5·RES + Σ ExpandCost` over the item's granted
 abilities. Stat bytes `[item+0x46..0x49]` (ATK/DEF/DAM/RES), re-derived on *this* install rather than
@@ -429,7 +446,7 @@ cost).
 
 **Pickup / upgrade-swap** — runs for AI heroes on the strategic map, gated on `map+0x11C==0`
 (strategic only), owner `player+0xA7 != 0` (AI, left to the UI otherwise), hero placed and holding a
-`THeroItems`. Pass 1 fills a free backpack slot (6..13); pass 2 scans equip slots 0..5 through
+`THeroItems`. Pass 1 fills free backpack slots (6..13), refetching the ground list after each stash, at most 8 per firing; pass 2 scans equip slots 0..5 through
 `THeroItems.GetPositionItemType@0x55786734` and replaces a worn item only with a **strictly better**
 one of the same type (equal value → no switch, so the AI can't thrash between equivalents; empty slot
 → any matching item). ⭐ **Why drop-before-place works at all**: `ExecutePlaceItem` re-validates
@@ -470,17 +487,44 @@ back to its VA and asserts it lands on a global the feature actually uses, and `
 assembles each cave twice (once to *measure* where the anchor lands, once with the true value).
 **Never hand-count an anchor offset.**
 
+### 1.5a Anti-lure and all-at-once carry items (2026-11-21, from AoWx 1.37.420)
+
+A player could drop an item beside his own hero to draw an AI hero into an ambush. Owner's rule
+(2026-11-21) = AoWx 1.37.434 as it plays, plus allies: an item gets **no** answer to `0x1200` while
+an army of a **human** player (`[player+0xA7] == 0`), not allied to the asker (`drAlliance` = 2 in
+`TPlayerDiplomaticRelations.GetDiplomaticRelation 0x55750A10`) and holding a `THero`/`TLeader`, is
+within `R = min(slowest unit's max moves // 6 + 1, 8)` hexes (`max(|dx|,|dy|)`, same level). No
+strength check: AoWx's 420 release note promises "unless overwhelmingly more powerful", but its 434
+binary has no such clause. `cave_lure` scans the 17×17 box; `cave_target` calls it only when it would
+raise `[rec+0]`. Pickup stays unguarded. `ANTILURE = False` + `--apply` re-tunes it out in place.
+Pass 1 of the pickup worker now stashes up to 8 carry items per firing (owner's pick from AoWx's
+`patch_ai_itemloot_use_v1`); Inioch's travel refund, priority boost and own-site loot were declined.
+
+⚠⚠ **The AI only ever queries items on hexes an army has stood on.** `TAIGroupTargetFinder` state 2
+(`0x5574330E`) skips a field unless `[field+0x18]` has `0x08000000`. Hot-spot classes set it in
+`UpdateMapField` (VMT `+0xEC`): `TArmyHS 0x5579102C`, `TStructure 0x55760444` (conditional), `TCity`.
+`TItemHS` inherits the empty base — in vanilla, Ziggurat and AoWx 434 alike — and
+`TAoWMapField.UpdateMapField 0x55771C88` clears only `0xE000`, so the bit outlives the army. A
+hero-drop and a lure are always on flagged hexes; a bag placed on a never-visited hex is invisible to
+the group target search.
+
+**Proved 2026-11-21** in a hidden copy (`Test 2.hsm`, test-only driver): `cave_target` answered the
+AI's leader-and-hero stack with priority 32 when the nearest human hero was 11 hexes away and with
+nothing when it was 3 away; `cave_lure` gave lured at dx 5 and not at dx 6 for a 28-move hero,
+ignored hero-less human armies 3–4 hexes away and the human's own query; an AI hero moved onto the bag
+equipped Flail of the Enemy and Enervating Mail and stashed three potions in one firing. **Unproven:**
+an AI group walking to a bag — on that map the only AI hero always joined its leader's stack, and no
+mode-0 query ever came from a group holding a hero.
+
 ### 1.6 `build_ai_itemtarget.py` — 🛑 REVERTED (2026-07-22): the first targeting attempt
 
 **What it did:** repointed `TItemHS` VMT `+0xCC` to a 174-byte cave that answered `0x1200` with a
 flat `priority = 10 + min(maxObtainValue/10, 20)` (10–30), ignoring *who was asking*. **Result: the
 AI showed no sign of pathing to items** — not diagnosed further at the time.
 
-**Prime suspect, never resolved statically:** `SendMapFieldMsg` lives in `HSEPack.dpl`, which Ghidra
-does not have, so it was never proven that message `0x1200` reaches a `TSingleHS` hot-spot at all —
-the supporting evidence was analogy to `TArmyHS`, which receives it at the same slot and demonstrably
-works, and that analogy might simply not hold (an army may be registered with the map field
-differently than a passive item hot-spot).
+**Settled 2026-11-21:** `0x1200` does reach `TItemHS` (counted in a hidden copy), but the group
+target finder only queries hexes flagged `0x08000000` by an army or structure (§1.5a), so a bag on a
+never-visited hex was never asked about.
 
 **The real defect, found later:** even with delivery working, a *group-blind* priority attracts
 stacks that cannot use the loot — a group with no hero, or whose heroes are all better equipped,
@@ -1491,6 +1535,54 @@ crashes the next" trap) and appends `Map[+0x174]` (the day counter), mirroring
 `TCity.GenerateRazeDefenders` **is** `GenerateRebelUnits`, this single hook re-rolls **both** the city
 raze militia and the rebellion mob (§4.4.7) per day.
 
+#### 4.4.6a A manual raze of a city or a tower: both sides inside, gates open to both — applied 2026-11-04
+
+Player report: in a manual city raze the razer starts inside the walls as side 0, the militia stands
+outside as side 1, and the razer cannot get out. `TCityWallDoor.CanMoveOn@0x406620` (AoWTCPCK) lets a
+mover through a standing gate only with ability `1` or `0x42` or when `TCombatObject.GetSide == 1`.
+The militia's AI did not come in, so the battle could not be won.
+
+Stage 5's behind-wall clear (`[party+0x18] = 0`) is the only input to `TCombat.Initialize`'s wall
+branch, so auto-combat and `ValidateWallCombat` see no walls. The manual map gets its walls from the
+world map instead. `TRndTacHsm.RandomMap` loads `TCMaps\<footprint>c000.hsm` for a `TCity` (class
+`0x20108`, `0x4249F5`; the name lists the centre's neighbours that hold the city, e.g. `0126`) or
+`TCMaps\TFort000.hsm` for a `TTower` (`0x2043E`, `0x424B9C`). Their `TCityWall`/`TCityWallDoor`
+objects stay when `TCityWall.Activate@0x405538` (VMT `+0x94`, inherited by the door) finds a walled
+`TCity` (`[city+0x4C]`) or any `TTower` on the centre hex; level 0 frees them (`0x4056A4`).
+
+Owner's design: the walls stand, both armies start inside on opposite sides of town, and the gates
+are open to both sides, which is what the wall-less auto-combat battle stands for.
+`build_razemaps_tc.py`:
+
+- **Ten raze maps**, generated from the vanilla templates: `<footprint>r000.hsm` (nine) and
+  `TFortr00.hsm`, in `Ziggurat\TCMaps`. Only the 56 start markers move (`TUnitPositionHS`, class
+  `0x220103`; party `0x19`, slot `0x1A`, facing `0x1B`). The razer is party 0 and the raze militia
+  party 1; parties 1–6 share the militia's eight hexes. In a kind-1 battle `[TRndTacHsm+8]` is 0, so
+  `DefPosX/Y` is unused and each unit faces its marker's own direction (`0x426FE0`; 1–6 = N, NE, SE,
+  S, SW, NW, the parties' order). The two clusters are seeded at the free inside hexes furthest apart
+  along the best of 12 headings and face each other; they end 14 (tower courtyard) to 45 hexes apart
+  on foot. Every non-marker byte of every hex record is unchanged (checked on read-back), and the
+  record codec reproduces all 226,265 records of the 59 vanilla maps.
+- **`RandomMap` loads them in a kind-1 battle**: the `call LStrCat` after the `"C000"` and
+  `"TFort000"` operands (`0x424AA8`, `0x424BA4`) go to caves that pass `"r000"` / `"TFortr00"`
+  instead. The string operands themselves carry `.reloc` entries and are untouched.
+- **Gates open to both sides in a kind-1 battle**: `TCityWallDoor.CanMoveOn`'s and `CanMoveOver`'s
+  `call GetSide` (`0x406726`, `0x4067F0`) return 1, and `TCityWallDoor.Show` (`0x406985`) draws a
+  standing gate as the defenders see theirs (not drawn), a broken one as before.
+
+Kind 1 comes from `TExplorationSite.SetupCombat` and `cave_towerraze` (raze, rebellion, loot); a site
+never stands on a city or tower, so no vanilla battle changes. Rebellion and loot are fast-only and
+never reach the manual map. ⚠ Couplings: keys on `cave_towerraze`'s `combat[+0x40] = 1`; the maps
+ship only through `mod_manifest.py`'s `SHIP_ALSO` (its `IGNORE_GLOBS` drop added `*.hsm`), and a
+release without them breaks every manual raze of a city or tower. `build_tactical_los.py` tells a
+raze from a site the same way (kind 1 on a `TCity` or `TTower` hex, `O_RAZE`) and gives it
+world-battle vision (2026-11-25).
+
+`build_razebattle_nowalls_tc.py` (removes the walls instead, same switch) was applied first and
+reverted the same day in favour of this.
+
+Unproven: whether the militia's AI advances on the razer from its side of town.
+
 #### 4.4.7 Stage 10 / 10b — rebellion as a real battle — 🔨 APPLIED, UNTESTED (2026-07-12)
 
 **The convergence that makes this cheap:** a city rebellion is mechanically a city raze where "the
@@ -1522,11 +1614,68 @@ And a victorious rebel garrison is now **buyable** — it gets no AI group at al
 own rebel placement does, because a Guard AG (behaviour 2) makes `CanJoin@0x557821AC` refuse and the
 gold offer never appears (§4.4.9).
 
+**Stage 13 (2026-11-03) — a rebellion fights every garrison stack in the city.** Owner's request: in
+a 4-hex city the rebels should attack a middle hex, so that a rebel win takes the whole city.
+`cave_towerraze` entered only `cave_findrazer`'s first army (walk order anchor, N, NE, …, NW) as
+side 0; the owner's other stacks on the footprint sat the battle out and were still standing in the
+city after the rebels won it.
+
+The battle hex was already a middle hex. The combat site is the city's anchor (`[city+0x10/0x11]`),
+walk index 0. `TTerrainList.GetTerrain` (HSEPack `0x55605054`) reads one 2-byte element per walk
+index, and `Release.hss`'s four `TCityResource` footprints (class `0x20109`) are:
+
+| resource | footprint (walk index) | shape |
+|---|---|---|
+| `CITY1` | 0 | one hex |
+| `CITY2` | 0, 2 (NE) | pair |
+| `CITY3` | 0, 5 (SW), 6 (NW) | triangle |
+| `CITY4` | 0, 1 (N), 2 (NE), 6 (NW) | diamond: anchor and N are the middle pair, NE and NW the sides |
+
+The anchor is adjacent to every other footprint hex in every size, so the site stays the anchor.
+
+`cave_rebelstacks@0x558D1000` (280 B at Stage 13, 334 B since Stage 14; called from `cave_towerraze`
+only when the rebellion bit is set,
+between the first stack's `AddArmy` and the militia's `AddArmyEx`) walks the footprint as
+`cave_findrazer` does and enters every other stack as side 0 at its own hex, i.e. in its own party
+slot (`TCombat.GetPartyPosition@0x55727764`: 0 = site, 1–6 = the neighbour in walk order, 7 = not
+adjacent), zeroing each party's behind-wall byte `[+0x18]` as Stage 5 does for the first. It returns
+the first free slot from 1, which the militia takes (1 unless a stack stands on N, so a city with
+one garrison stack and no adjacent occupier stack fights exactly as before). ⚠ A slot holds one
+party: `TCombatPartyList.CreateParty@0x55728684`
+raises "CombatParty already exists!" for a taken slot, and with no SEH frame in `cave_towerraze` a
+raise leaves `map[+0x120]` set for the session. The cave checks `GetParty@0x55728770` before every
+`AddArmy`. Raze and loot are unchanged. `--emulate-stage13` runs the cave under unicorn over the
+garrison and neighbour layouts; `--undo-stage13` restores the Stage-12 bytes (`--undo-stage14`
+below restores the Stage-13 cave).
+
+Unproven: the replay draws each party in its slot, so a militia moved off slot 1 is drawn elsewhere
+on the battlefield; the fight itself is unchanged.
+
+**Stage 14 (2026-12-15) — a rebellion also fights the occupier's adjacent stacks.** The owner asked
+for the city owner's stacks on the six hexes around the city to fight together with the garrison.
+`cave_rebelstacks` now walks the centre + six neighbours (HNWalk at least 7 steps; the terrain-list
+count is clamped up to 7, because `TTerrainList.GetTerrain@HSEPack 0x55605054` returns `0xFE` for an
+index past the list). A footprint hex (terrain >= 0) still enters any stack as Stage 13 did; a
+non-footprint neighbour enters only a stack whose owner byte `[TArmy+0x12]` equals the city's owner
+byte `[TCity+0x30]` -- another player's adjacent stack stays out. The party slot is still
+`GetPartyPosition` (slot 7, not adjacent, is skipped), the taken-slot check stays, and the militia
+slot is still the first free from 1. When all seven map parties (anchor + six neighbours) are
+occupier stacks the militia takes slot 7: that is a real party index (the fall-battle attacker uses
+it, `build_flight_fall.py`; the party->side array is 8 bytes), and rebellion is fast-only so no
+tactical deployment is involved. No RNG draw, no BSS, rel32 only; the cave grew 280 -> 334 B inside
+the existing `0x200` reservation. `--undo-stage14` writes the frozen Stage-13 cave back;
+`--undo-stage13` still removes the call and zero-fills the slot. A city with no stack on its
+footprint still takes the `Lnoarmy` path and flips without a battle.
+Unproven: adjacent stacks are strategic armies, so their survivors and wipes ride the same
+AddArmy/combat path as the Stage-13 footprint stacks; with all seven map parties occupied the
+militia's party 7 is drawn by the replay.
+
 #### 4.4.8 Part C — loot as a real battle, with fast/manual payout timing — 🔨 APPLIED, UNTESTED (2026-07-12/13)
 
 Looting a captured city queues a 1-turn "loot" production; the gold is awarded when it **completes**,
-in `TCityProductionControl.NewTurn@0x557A82A8` case 5, computed as `citySize × MULT` twice (message
-text and the actual `SetGems` payout — both a 3-byte `LEA reg,[reg+reg*8]` = ×9 in vanilla). The
+in `TCityProductionControl.NewTurn@0x557A82A8` case 5, computed as `income × MULT` twice (message
+text and the actual `SetGems` payout — a 3-byte `LEA reg,[reg+reg*2]` = ×3 in vanilla, `imul` ×10
+live; `income` is the byte at `TCity+0x3C`, see the multiplier paragraph below). The
 delay *is* the intended penalty (you cannot fight-then-immediately-move-away), so the battle fires at
 **production completion**, mechanically a city raze whose "looter WON" branch awards gold **instead
 of** razing; loss and stalemate are identical to a city raze, and the populace **is** the raze-militia.
@@ -1567,8 +1716,15 @@ Independent of the battle rework (own two sites, own backup). Both ×9 `LEA` sit
 (`0x557A8600` message text, `0x557A86BE` gold award) become `imul reg,reg,imm8` — also exactly 3
 bytes, register-only, no `.reloc` hazard, no cave. `NEW_MULT` is a single named constant at the top of
 the script (shipped at 15×, retuned to **10×** the same day); the patch table accepts either the
-vanilla ×9 `LEA` or any earlier `imul` at the site as a valid prior, so retuning never needs a revert
+×9 `LEA` or any earlier `imul` at the site as a valid prior, so retuning never needs a revert
 first — just edit the constant and re-run `--apply`.
+**What is multiplied** (corrected 2026-12-17; the script and this note called it the city size and
+called ×9 vanilla): the byte at `TCity+0x3C` is the city's gold income, the value
+`TPlayerCropStructure.GetIncome @0x557A6100` returns. `TCity.UpdateIncome @0x557ABB94` writes it:
+3 a hex of city size + 1 a crop field live, 5 a hex + 2 a crop in vanilla. Vanilla's multiplier is ×3
+(`8D 04 40` and `8D 14 52` in the root file); the ×9 `LEA` was this install's state when the script
+was written, from an edit with no record, and the vanilla bytes are not a prior the script accepts.
+A looted city pays 10 × its income: a 4-hex city with no crops 120 gold (vanilla: 3 × 20 = 60).
 
 #### 4.4.9 Design A / Stage 11 — survivor re-homing, Guard AG, roster substitution on a loss — 🔨 APPLIED, UNTESTED
 
@@ -2052,9 +2208,10 @@ day) and is now wrong on a much larger scale: essentially everything that docume
 raze as a real battle, rebellion as a real battle, loot as a real battle — has since been built and
 applied as Stages 9/10/Part C above (§4.4.6–§4.4.8). The one design element from that document that
 remains genuinely undecided is the day-variation question for the city roster's seed, which §4.4.6
-resolved (day term added); its other open questions (rebellion participants beyond the main-hex
-garrison; whether a crushed rebellion should carry a loyalty consequence) were never explicitly ruled
-on and are carried into Open items below.
+resolved (day term added). Rebellion participants were ruled on 2026-11-03: every garrison stack on
+the city's footprint fights (Stage 13, §4.4.7), and on 2026-12-15 the city owner's stacks on the six
+surrounding hexes were included (Stage 14). Whether a crushed rebellion should carry a loyalty
+consequence was never ruled on and is carried into Open items below.
 
 ---
 
@@ -2228,25 +2385,50 @@ no binary patch.
 
 ---
 
-## 6. Shipyard water income — ✅ CONFIRMED WORKING (2026-08-26), both halves
+## 6. Shipyard water income — the flood rule since 2026-11-16
 
-A shipyard produces **1 gold per 12 hexes** of contiguously adjacent water (`HEXES_PER_GOLD`, a single
-named constant and the immediate of the `mov ecx` before `entry`'s first `div ecx`; shipped at 10, 5
-from 2026-08-26, 12 from 2026-10-14), divided between every un-razed, fully-built shipyard adjoining that body.
-Razed and under-construction shipyards are excluded entirely from both the divisor and the payout;
-independent/unflagged shipyards **dilute the pot but collect nothing** — ruled deliberate, not a bug
-to "fix" in the cave. A shipyard touching more than one distinct water body gathers a divided share
-from **each** one it touches.
+Every finished shipyard **floods** the water around it, one hex at a time, always taking the
+nearest free hex it can reach through water it already holds; a flood stops at water any other
+shipyard holds. Each of your other shipyards within 6 hexes (`FLOOD_RADIUS`) slows a shipyard's
+flood: one to 2/3 speed, two to 1/2, k to 2/(2+k). A shipyard earns gold for the water it holds
+(`HEXES_PER_GOLD`; 10 as shipped, 5 from 2026-08-26, 12 from 2026-10-14, 15 from 2026-12-02, 25
+from 2026-12-15), plus the idle bonus (§6.7). Until 2026-12-15 that was 1 gold per N hexes; since
+that day every held hex is worth **1 + its adjacent land hexes** and it is 1 gold per 25 of value
+(§6.12). Independent shipyards (owner 0, the neutral player, or `0xFF`) flood
+and slow nobody; razed and half-built ones neither flood nor earn. Every hex has exactly one holder.
 
 ```
-pot(region)   = area(region) div HEXES_PER_GOLD
-share         = pot div N                              (N = qualifying shipyards on the body)
-income(yard)  = SUM over every distinct region the yard touches of that region's share
-paid(yard)    = income + Round(income / 4)  when idle, else income          (§6.7)
+seeds       = free water among the yard's own hex and six neighbours, distance 0
+cost        = 2 + your other shipyards on the level within 6 hexes   (independents: 2)
+each tick   every yard +2 credit; rounds: every yard whose credit covers its cost proposes the
+            head of its FIFO queue (held hexes skipped); a hex wanted by several goes to the
+            smallest (dist * 8 + seeds) * m + ((slot - tick) mod m); the winner pays and queues
+            the hex's free water neighbours at dist + 1
+value       = per hex held: 1 + its in-bounds land neighbours   (§6.12; 1 per hex before 2026-12-15)
+gold        = value div 25;   paid = gold + Round(gold / 4) when idle
 ```
 
-A body of fewer than 12 hexes pays 0, and the threshold for one shipyard to collect anything is
-`12 × N` hexes (the pot is split after it is floored).
+The numbers quoted in the next two paragraphs (2026-11-16) are hex counts under 12 hexes per gold,
+before the land weighting.
+
+Owner design, 2026-11-16, in a session on corner spam (spec `shipyard-income-spec.md` in the
+side-session notes). The rule went through two steps that day: the push rule (hexes shared in
+proportion to pushes halving every 20 hexes; applied and replaced the same afternoon) and the
+"one shipyard per hex" race with head starts, before the flood. On a 40×30 sea against one rival
+yard in the middle of the far shore: 1 v 1 62 to 62; two of yours side by side 70 to 54, the same
+two 20 hexes apart 82 to 41; three side by side 74 to 50; three spaced 13 apart or round the sea
+92 to 31; two either side of a rival's yard 69 to 54 (a narrow river can be cut off completely,
+which the owner accepted). Under the 2026-08-26 rule the stack took 93 to 31.
+
+The "fewer seeds first" term of the tie key matters: on a straight shore the middle one of three
+adjacent shipyards touches all the water the outer two touch, and a tie lost there shut an outer
+yard out for good with 0 hexes (the first draft gave three-side-by-side 61 to 62).
+
+Verified in the real engine (2026-11-16): the patched `AoWzEd.exe` on a hidden display loaded Blood
+Isles (7 shipyards) and the flood block read out of its memory matched the Python reference hex for
+hex count. `--emulate` runs the cave under unicorn against the same model, every cell's owner
+included. The flood costs about 10.5 million instructions for 40 yards on a 127×127 level (a few
+ms), once a day and when a yard is built, finished, razed or captured.
 
 ### 6.1 Why this was cheap: the whole income pipeline already existed
 
@@ -2285,6 +2467,9 @@ Water is terrain `[field+0x14] ∈ {0x00, 0x0A}` **exactly** (the shipyard's own
 counts. ⚠ **Never use the historical "water family" `{0, 6, 0x0A, 0x0E}`** — on this install terrain
 `0x0E` is **Sky** and `0x0B` is **Chasm** (`09-terrain-movement.md`), so a naive fill would count
 flying-only Sky hexes as ocean; Ice (`6`) is explicitly not water by the shipyard's own rule.
+Since 2026-12-15 the same labelling pass also decides **land**: every other terrain but Ice, Cave Ice
+(`0x0D`), Chasm, Sky, Lava (`9`) and Border (`0x0F`), which are neither land nor water (§6.12,
+§6.13).
 
 Adjacency is the shipyard's own hex plus its six neighbours — the same 7-hex set
 `ValidateLocation` itself validates — which sidesteps a genuine gap: a structure's true footprint hex
@@ -2294,21 +2479,26 @@ placed instance); using the fixed 7-hex ring means a wider true footprint only e
 
 **Algorithm, keyed on the day counter (`map[+0x174]`), not recomputed per call:** naive
 recompute-per-`Income()`-call is catastrophic — map load alone would perform on the order of
-`Σ S(S+1)/2` calls per player. A two-tier cache instead: **tier 1** is one BFS flood-fill labelling
-pass per game day (an iterative queue, never recursion — a recursive fill over a 127×127 map would
-overflow the Delphi stack), keyed on `(map ptr, day, level count, level dimensions)`; **tier 2** is a
-per-region shipyard count over a *cached* shipyard sub-list, refreshed whenever the registry's count
-moves — but the membership bytes (`razed`/`building`/`owner`) are **re-read on every evaluation**, so
-completion and razing take effect immediately rather than waiting a day. ⚠ **The structure registry's
-own count is not a valid "has anything changed?" key on its own** — `TStructure.BuildingDone` (a
-shipyard finishing construction) clears the builder byte without touching the registry at all, so a
-registry-count-only cache key misses exactly the transition that matters most; this cost a real
-over-payment bug during the build, fixed by re-reading the membership bytes unconditionally.
+`Σ S(S+1)/2` calls per player. A two-tier cache instead: **tier 1** is one BFS labelling pass per
+game day over the water (an iterative queue, never recursion — a recursive fill over a 127×127 map
+would overflow the Delphi stack), keyed on `(map ptr, day, level count, level dimensions)`;
+**tier 2** runs on every evaluation over a *cached* shipyard sub-list, refreshed whenever the
+registry's count moves, and compares a **signature** — every yard's razed, building, field and
+**owner** bytes, re-read each time, plus the tier-1 key — with the one the flood block was built
+for. Any difference re-runs the flood in the same evaluation, so completion, razing and capture
+take effect at once. ⚠ **The structure registry's own count is not a valid "has anything
+changed?" key on its own** — `TStructure.BuildingDone` clears the builder byte without touching
+the registry, which cost a real over-payment bug in the 2026-08-26 build. ⚠ **Owner belongs in the
+signature**: a capture changes who slows whom.
 
 **Memory:** BSS page slack is far too small for a per-hex label array on a 127×127 map (16 KB+ on its
-own against ~3.5 KB of slack) — the cave uses the Delphi heap instead (module-local `@GetMem`/
-`@FreeMem`/`@ReallocMem`/`@FillChar` thunks), allocating and freeing per pass, leaving only a small
-fixed header in BSS.
+own against ~3.5 KB of slack) — the cave uses two Delphi heap blocks (module-local `@ReallocMem`/
+`@FillChar` thunks), each grown on demand and never freed: the labels and the shipyard sub-list,
+and the flood block (yards, signatures, value per yard since 2026-12-15, member records, per-member queue state, one
+u16 owner array per level that has shipyards, and the round stamps and queue pool; ~1.3 MB on a
+127×127 level). The BSS header is full; `H_PUSH`, its last dword, points to the flood block. The
+flood lives in a second page, `0x558A8000`, whose jump table (`+00 ensure`) is what the overlay
+calls; the overlay reads the owner arrays directly.
 
 ### 6.4 Display half — `build_shipyard_income_display.py`, `AoWz.exe`, ✅ CONFIRMED WORKING
 
@@ -2373,8 +2563,7 @@ Vanilla `TProductionPlace.GetIncome` (`0x557BE500`, byte-identical live and pris
 `Round(base × 0.25)` unless the production control `[s+0x44]` has status `[+0x20] = 2`
 (`pcsProducing`; RTTI `TProductionControlStatus` `0x5570A42C`: 0 `pcsIdle`, 1 `pcsWaiting`) with a
 non-Merchandise item (`[item+8] ≠ 0x0A`) at the head of its queue (`TProductionQueue.GetItem`
-`0x5575C80C` on `[+0x14]`, index 0). `entry` applies the same test to the summed water income, after
-both divides. It omits vanilla's `GetMagicSphere() == 8` test (`TShipyard` inherits `mov al,8`) and
+`0x5575C80C` on `[+0x14]`, index 0). `entry` applies the same test to the yard's gold, after its divide. It omits vanilla's `GetMagicSphere() == 8` test (`TShipyard` inherits `mov al,8`) and
 adds two guards vanilla lacks, a nil control and a nil head item, both meaning no bonus.
 
 Round is integer round-half-to-even (`q = g shr 2`, +1 when `g and 3` is 3, or 2 with `q` odd),
@@ -2387,6 +2576,246 @@ change to `build_shipyard_income_display.py`.
 Unproven: the treasury's cached income follows a status change only when something calls
 `TPlayer.UpdateIncome`. `TProductionPlace.Update` does, unguarded, which is the path vanilla's own
 bonus relies on.
+
+### 6.8 Cut + Paste of a shipyard crashed the editor — fixed 2026-10-31
+
+Owner report: cutting and pasting a shipyard in `AoWzEd.exe` (on the Firmament, on Snow beside
+Sky) ended the editor with **"Oh dear, it's the end...."**. That box is `TMainForm`'s
+`Application.OnException` handler (`AoWzEd.exe 0x004281EC`) for an `EAccessViolation`: it shows
+the message, then calls `Terminate`. Reproduced live in a scratch copy of the owner's map, both on
+that Firmament shipyard and on a Surface shipyard on Grass beside Water. The level and the terrain
+play no part: cutting and pasting any player-owned shipyard crashes.
+
+- **Fault:** `re_tools/veh_capture.py --attach <pid> --census` caught an AV reading `0x136` at
+  `0x558222A7`, `movsx edx, byte ptr [ecx+0x12]` in the cave's `regions_of`, with
+  `ecx = [s+0x04] = 0x124`. Chain: `PasteHS` → `THSMap.Place` → `TProductionPlace.Activate` →
+  `RegisterIncomeSource` → `UpdateIncome` → `entry` → `ensure` → `build_t2` → `regions_of`.
+  `s` was the cut shipyard, already freed (its first dwords were Delphi free-list links and a
+  block size).
+- **Cause:** the cached shipyard sub-list was re-harvested only when
+  `TStructureControl.GetCount` moved. Cut frees a shipyard (N → N−1) and Paste registers a new
+  one (back to N), with no income evaluation in between, so `build_t2` walked the stale pointer.
+  The script had recorded this as an unproven "same-count swap".
+- **Fix:** `build_shipyard_income.py` now also points `TShipyard`'s `vmtDestroy` slot
+  (VMT −4, `0x557C7158`; inherited `TProductionPlace.Destroy 0x557BE1A8`) at a 30-byte wrapper,
+  `on_destroy` (`0x55822990`, inside its own page), which calls the destructor and then clears
+  `H_YVALID` (`0x558FABA4`). The next evaluation re-harvests. Re-tested live: Cut sets
+  `H_YVALID` to 0, Paste places the shipyard and re-harvests 67 shipyards, and no exception is
+  raised. `--sim` adds a cut-and-paste scenario that fails without the wrapper (67 checks).
+  The `.reloc` entry on the slot is kept, and `build_relocfix.py --audit` reports 0.
+  `--undo` restores both slots.
+
+### 6.9 Build cost 50 gold — 2026-11-17
+
+Owner ruling. `build_shipyard_cost.py` sets the imm32 of `mov dword [eax], 20` at `0x557C7748` in
+`TShipyardConstructionControl.GetInfo` (`0x557C76D0`) to 50, vanilla's own value (100 on 2026-11-16,
+re-tuned in place; the script knows that tuning). The 20 was an unowned hand edit of
+vanilla's 50, which `build_shipyard_income.py` had asserted in its install fingerprint; it no longer
+checks that byte. The build dialog, the "not enough gold" check (humans and the AI) and the
+deduction all read `GetInfo`. Repair stays 10 gold and 1 turn. ⚠ The live byte now equals the
+pristine DLL's, so a live-vs-vanilla diff no longer shows the site; `build_shipyard_cost.py` still
+owns it, and its `--undo` writes 20.
+
+### 6.10 The water overlay — `build_shipyard_overlay.py`, 2026-11-16
+
+Owner requirement with the new rule: while any shipyard is selected, show who, and which
+shipyard, draws income from each water hex. Under the flood rule every hex has one holder, so the
+overlay tints every held hex on the selected yard's level towards its holder's colour (5/64), the
+selected yard's own hexes stronger (12/64), with lines between shipyards blended 24/64: two pixels
+in the two players' colours between players, one pixel between two shipyards of one player. The
+first build (40/64 and 16/64, solid lines, Human cyan) drew "Make that overlay more subtle, good
+grief! Maybe even go back to normal blue for humans" from the owner the same day.
+
+- **Hook:** `TAoWHSMap` VMT +0x9C DrawDynamicHS (`0x5570E910`), free until now. The wrapper draws
+  and tail-jumps to the original, so the tint lies on the terrain, under every dynamic object (the
+  shore pass, the shipyard, armies) and under the fog. Each frame starts from the cached static
+  scene, so nothing accumulates and nothing is invalidated on selection.
+- **Selection:** polled each frame from the map's `THexagonSpriteSelection` (`[map+0x18]`, list
+  `[sel+8]`), the first item with TShipyard's VMT. The exe never calls `Select` itself (HSEPack does,
+  through `SelectLocation`); a latched pointer was avoided because the editor's paste empties the
+  lists without `Unselect`.
+- **Data:** the overlay calls the income cave's `ensure` and reads the flood block's per-level owner
+  array; a small cache (selected slot, per-slot colour and group) is rebuilt when the selection or
+  `PH_GEN` changes. `ensure` from the overlay is also what floods a map whose shipyards are all
+  unowned (their `GetIncome` returns before it). Its heap block hangs off the flood block's
+  `PH_OVL0`; `PH_OVL1` latches it off for the session if a draw ever faults.
+- **Colours:** the owner's race (`[player+0xA5]`) indexes `AoWE.RaceColors 0x558E8294` (Human
+  blue). The neutral player (owner 0, race 255) and unowned yards are entry 12, grey.
+- **Pixels:** one per-pixel blend (`od_blend`) for fill and lines, in RGB565 or RGB555, clipped to
+  the surface record. The game's hex
+  silhouette shares one pixel on each slanted edge with its neighbour; blended twice that showed as a
+  grid, so the overlay's rows are one pixel shorter on the right and the hexes partition the screen.
+- **Seen:** in the patched `AoWzEd.exe` on a hidden display (RGB555), Blood Isles, a Human shipyard
+  selected: its water a little bluer, a rival's faintly in its own colour, a thin line between.
+  `--emulate` checks the cache against the model, every pixel against a Python reference
+  (`py_draw`, RGB565 and RGB555), and that no pixel lands outside the clip rectangle. In
+  `AoWz.exe` (the Misc Fixes session's launch-proof for v2026.11.16): about 1,930 frames on an
+  RGB555 window surface with scrolling, a level switch and deselecting, the latch never set; the
+  flood block matched the model for all 19 shipyards on Highpass 2026.
+- **Unproven:** fullscreen DirectDraw (RGB565) and the game's fog and exploration test, only under
+  emulation; the cost per frame on a large screen.
+
+### 6.11 The manual's shipyard simulator — 2026-11-21
+
+Owner's request (2026-11-17): the rule stated in the manual "ALONG with a simulator". Under the
+"Shipyards and water income" list on the New mechanics page, `r_shipsim()` in
+`build_ziggurat_manual.py` draws a 34×24 hex map (Open sea, River and bay, Islands): Build places a
+shipyard for You, Rival, a third player or an independent on any shore hex, Water and Land paint
+terrain, and a table gives each shipyard's flood speed, hexes, gold and idle gold, with per-player
+totals; Replay flood animates the claims tick by tick.
+
+- **Same rule:** `ZSS_CORE_JS` is `flood_level`, `flood_costs`, `hexdist` and the idle rounding in
+  JavaScript, equal to the Python on 800 random maps (each hex's holder, each shipyard's count and
+  cost) and on the simulator's own positions read back from the page. ⚠ COUPLED: a change to the
+  flood's algorithm must be made in both (comment at `flood_level`). The four constants are read
+  from this script at build time (the read tracer then watches it); a build without
+  `Modding Resources` (a player's frozen manual) uses `SHIPSIM_DEFAULTS`.
+- **Self-contained:** its markup, `<style>` and `<script>` sit in the section, so authoring and
+  `--public` builds both carry it with no change to the page template. Checked in the browser pane
+  on a `--public` build: no console errors.
+- Independents show `-` for gold (they keep nothing); the map's hexes are idealised (48×32, odd
+  columns half a row down), as the game's grid.
+- **2026-12-15, with the land weighting (§6.12):** `flood` takes a `land` array (every hex not
+  painted water) and returns `hexes` beside `counts`, which are now the value; the table reads
+  Hexes | Value | Gold | Gold idle, with four-part totals. The JS was checked equal to the Python
+  again on 800 random maps, and the built page's script was run against a stand-in DOM.
+
+### 6.12 The land weighting — a hex is worth 1 + its adjacent land hexes (2026-12-15)
+
+Owner: "I'd like to change how shipyards' water income works. The existing flood fill is fine, but
+I'd like water hexes to be more lucrative for each land hex they have adjacent to them. For example,
+a 1-hex island would double the value of all water hexes around it, while a thin 1-hex river's hexes
+would be 5x value - the 1x base value, plus 4x for the four adjacent land tiles." Asked what counts
+as land and at what rate: "exclude chasm, sky, and ice. And change the rate from 1/15 to 1/25. You
+would also change the manual in full."
+
+- **Rule:** `value(hex) = 1 + its in-bounds neighbours that are land`. Land is any terrain that is
+  neither water `{0x00, 0x0A}` nor `NOT_LAND = {Ice 6, Cave Ice 0x0D, Chasm 0x0B, Sky 0x0E}`. Gold is
+  `value div 25` (`HEXES_PER_GOLD` 15 → 25; the name is kept, because the manual's builder reads
+  that line). The flood is untouched: who holds what is decided exactly as before; only what a held
+  hex is worth changed. Open sea is 1 a hex, the six hexes round a one-hex island are 2 each, a hex
+  of a one-hex river has land at two hexes on each side and is 5 (6 at the river's two ends, where
+  the hex beyond the end is land too).
+- **Two readings of the ruling as worded, built literally and flagged to the owner:** Cave Ice
+  (`0x0D`) is taken as "ice" and excluded with Ice. Lava (`9`) and Border (`0x0F`) were not named, so
+  both count as land; Border is the ring at a map's edge, so sea that reaches the edge of a map is
+  credited for it. Either is a one-line change (`NOT_LAND`, and one sentence of the manual).
+  **Settled 2026-12-17: see §6.13.**
+- **Built through the labels, so the flood never reads terrain.** `build_t1`'s marking loop, which
+  already reads every cell's terrain once a day, stores `LAND_MARK` (`0xFFFE`) on every land cell;
+  water stays `0xFFFF`; ice, cave ice, chasm and sky stay 0, which now means "neither". `fb_ring`
+  counts a `LAND_MARK` neighbour into a new frame slot `[ebp+0x100]` instead of queueing it
+  (`FRAME` 0x100 → 0x110: the frame was full), and the claim step adds that count to the yard's
+  `PH_ACC` (now the value held, not the hex count) right after its `call fb_ring`. `MAX_REGION_ID`
+  0xFFFE → 0xFFFD so that no water region can carry the land marker's value (it could in the
+  degenerate limit: 30 levels × 0x8000 cells). The alternative, reading each neighbour's terrain byte
+  in `fb_ring`, costs a stride walk per claimed hex and needs the level's field base and stride in
+  the flood frame; not taken. One more reason for the labels: they are the day's view. A hex frozen
+  at noon is still water to the flood until the next labelling, and with labels its neighbours'
+  weights come from the same morning's picture (checked in `--sim` and `--emulate`: a terrain change
+  reaches the weight at the next day's labelling, exactly as it reaches the water test).
+- **Sizes and addresses.** Page 1 2254 → 2286 B: `build_t1` 1096 → 1130, so `build_t2`
+  `0x558226E0` → `0x55822700`, `harvest` `0x55822800` → `0x55822820` and `on_destroy`
+  `0x558228B0` → `0x558228D0` (the VMT −4 slot `0x557C7158` changed with the apply; `entry` and
+  `ensure` did not move, the `+0x1F4` slot is still `0x55822080`). Page 2 2539 → 2598 B:
+  `flood_build` 2395 → 2454 at `0x558A8090`; the jump table, `sig_of` and `lvl_of` did not move, so
+  the overlay needs nothing. The diff against the pre-change snapshot is one byte at `0x557C7158`
+  and bytes inside the two owned pages, nothing else; file length unchanged.
+- **Checks.** `verify_cave` check 3 was rewritten (the terrain tests instruction for instruction:
+  both water compares must branch to the 0xFFFF store, every `NOT_LAND` compare must branch past
+  the `LAND_MARK` store, no other comparand may touch the terrain byte, and page 2 reads no terrain
+  byte) and check 14 added (the count, the add after `fb_ring`, the frame's extent). `--sim`
+  48 → 72 checks: the island (87; 81 with ice, cave ice, chasm or sky on the island's hex; 87 with
+  Border or Lava there), the river (502), the edge of the map, the labels, the same holders with and
+  without the credit, every level's value equal to the sum of `hex_value` over the hexes held, and
+  the mid-day freeze. `--emulate` 15 → 23: the same through the assembled cave.
+  `build_shipyard_overlay.py --emulate` passes unchanged.
+- **Manual (`build_ziggurat_manual.py`), in full:** the "Shipyards and water
+  income" list (25 points, and a new bullet "Water beside land is worth more" naming the excluded
+  terrains and the Border), the "Changed in Ziggurat" summary line, and the simulator:
+  `ZSS_CORE_JS`'s `flood` takes a `land` array and returns `hexes` beside `counts` (the value), the
+  table reads Hexes | Value | Gold | Gold idle with four-part totals, `SHIPSIM_DEFAULTS` 25. The JS
+  was checked equal to the Python again on 800 random maps (holder per hex, value, hexes and cost
+  per shipyard, gold), and the built page's script was run against a stand-in DOM (three maps, seven
+  columns, every row with value ≥ hexes and gold = value div 25). The simulator paints water and
+  land only, so the excluded terrains cannot be painted there. The owner's own card in
+  `manual_text.json` states no rate and is untouched.
+- **Applied** 2026-12-15 in place (`--apply` re-tune). Courtesy snapshot
+  `backups/AoWEPACK.dpl.pre-shipyardland`. All state lives in heap blocks that are rebuilt on the
+  next evaluation, so a save made before the change needs nothing. **Launch test, PASS:** `AoWz.exe`
+  started from a hidden copy holding the live module, windowed at 640×480; its main-menu window
+  viewable, the game's log carrying nothing but Wine's two known benign lines; closed, copy and
+  prefix deleted. Nothing was played (see Unproven).
+- **The launch rig on this Linux box**, three faults met on the way, none of them the game's,
+  recorded because each cost a run: (1) weston's X server starts lazily at the first client and its
+  window manager a moment later, and weston 15 aborts (a double free in
+  `weston_wm_window_set_pending_state`) when it has to adopt a window that already exists. An
+  idle client opens the display first, and the game is launched only after the log line `created wm`.
+  (2) `wine regedit /S file.reg` reports success and imports nothing here. Settings go in by
+  `wine reg add`, and the prefix's `user.reg` is checked before the launch: without them the game
+  starts in its default video mode, calls `ChangeDisplaySettings` over and over, and takes the
+  compositor with it. (3) A ctypes stand-in for `XWindowAttributes` needs all of its members,
+  `root` included (136 bytes on x86-64); one short is an 8-byte overflow that segfaults the listing
+  script on some windows. And every libX11 function needs `argtypes`, or the 64-bit `Display *` is
+  truncated. The window manager frames the client window, so "a viewable `Age of Wonders` at
+  640×480" is found one level below the top level.
+- **Unproven:** nothing in play has been seen. The emulator runs the cave's own bytes on a fake
+  engine; what it cannot see is the real one: a terrain byte outside 0..0x0F would count as land
+  (as anything unnamed does), and the per-day cost of four more compares per land cell in `build_t1`
+  is unmeasured (the pass is already a full sweep of every hex). In play nothing shows a hex's
+  value; the gold simply follows.
+
+### 6.13 Lava and Border are neither land nor water (2026-12-17)
+
+The owner's ruling on the two readings §6.12 was built on: "Cave Ice counts as ice, lava and
+border don't count as land, but also don't count as water." And, on the manual: "Don't update
+the manual, claude is doing it."
+
+- **Rule now.** `NOT_LAND = {Ice 6, Cave Ice 0x0D, Chasm 0x0B, Sky 0x0E, Lava 9, Border 0x0F}`, and
+  each of the six is *neither*: not water, so no flood crosses it, and not land, so it adds nothing
+  to the water beside it. Cave Ice was already out. What changed is Lava and Border, which from
+  2026-12-15 to 2026-12-17 counted as land: a lava shore and the map's edge raised the value of
+  the water beside them. Nothing else moved: the rate (25), the flood, the per-hex base (1).
+- **Built.** Two entries in `NOT_LAND`. The script emits the marking loop's compares from the
+  tuple, and `verify_cave` check 3, the model and `--sim` read the same tuple, so nothing else
+  was written by hand. In the module: ten new bytes in `build_t1`'s marking loop, `0x55822497`
+  `80 FA 09` (`cmp dl, 9`) and `74 11` (`je`), `0x5582249C` `80 FA 0F` (`cmp dl, 0xF`) and
+  `74 0C` (`je`), both to `t1_mnext` `0x558224AD`, past the `LAND_MARK` store at `0x558224A1`,
+  exactly where the four older compares branch; the two water branches and those four `je`s carry
+  new displacements. `build_t1` 1130 → 1140 B, so `build_t2` `0x55822700` → `0x55822710`,
+  `harvest` `0x55822820` → `0x55822830` and `on_destroy` `0x558228D0` → `0x558228E0` (the VMT −4
+  slot `0x557C7158` changed with the apply). Page 1 2286 → 2302 B; `entry` and `ensure` did not
+  move. **Page 2 is byte for byte what it was**, so the overlay needs nothing. Nothing outside the
+  cave refers to the blocks that move: the module was scanned for `E8`/`E9` rel32 and absolute
+  references into them, and only the VMT slot holds one.
+- **The whole write, proved.** Putting the previous build's two pages and its `on_destroy` address
+  back into the applied file reproduces the module's SHA-256 from before the apply (`f004de17…`)
+  exactly, so the apply changed those pages and that slot and nothing else. File length unchanged.
+- **Checks.** `--sim` 72 → 74: Lava and Border join ice, cave ice, chasm and sky in "neither water
+  nor land: 81" (the one-hex island's ring) and in "cuts the body". `--emulate` 23 → 25: the
+  assembled cave gives 81 for Lava and for Border on the island's hex, as the mirror does. The new
+  checks have teeth: run with the old terrain set they fail, with 87. `build_shipyard_overlay.py`
+  still reports applied and up to date; `build_shipyard_income_display.py` prints its documented
+  false negative (".syd present but nsec=13") as before.
+- **Applied** 2026-12-17 18:23 in place (`--apply` re-tune). No backup was minted: by the
+  script's rule a re-tune never mints one, and `pre-shipyardland` remains the module from before
+  the land weighting. The 2026-12-15 state rebuilds exactly: drop `LAVA` and `BORDER` from
+  `NOT_LAND` and `--apply`. **Launch test, PASS:** `AoWz.exe` started from a hidden copy holding
+  the live module (`1285e458…`), its main-menu window 640×480 viewable; the game's log carrying
+  nothing but Wine's two known benign lines; closed, copy and prefix deleted, nothing left behind.
+  Nothing was played.
+- **Manual: not this session's.** The owner keeps the manual with Claude, so nothing under the
+  manual was edited, and the two built manuals still carry the old sentence. What is now wrong in
+  `build_ziggurat_manual.py` and wants one line: the "Water beside land is worth more" bullet ends
+  "Ice, Cave Ice, Chasm and Sky next to water add nothing. The Border hexes round the edge of the
+  map count as land." It should say that Ice, Cave Ice, Chasm, Sky, Lava and the Border hexes round
+  the edge of the map are neither land nor water: no flood crosses them, and they add nothing to
+  the water beside them. The manual's simulator paints water and land only, so it needs nothing.
+  The same session has the two Experience rows to change (`01-combat-maths.md`, "Direct HP and
+  Movement from XP").
+- **Unproven:** as §6.12. Nothing in play has been seen. A terrain byte outside 0..0x0F still
+  counts as land, and the once-a-day pass now runs six compares per land cell where it ran four;
+  unmeasured.
 
 ---
 
@@ -2658,12 +3087,13 @@ by the budget and lockstep is unaffected (`12-re-toolchain.md` §4.10).
 
 ---
 
-## 10. Tactical-combat AI scoring — three fixes ported from Inioch's share8
+## 10. Tactical-combat AI scoring — four fixes ported from Inioch's AoWx
 
-Owner's request, 2026-09-24. Source: Inioch's AoWx scripts and notes under `Inioch/share8/`, surveyed
-in `Inioch/Inioch_Share8_Catalogue.md` §2.2 (#8–#10) and §4. They were read as RE only and none of
-his scripts was run. Every hook site was re-verified byte-identical to the vanilla root copy before
-writing, and every cave address, BSS pick and frame slot of his was discarded. All three fixes sit in
+Owner's requests, 2026-09-24 (§10.1–§10.3) and 2026-11-05 (§10.4). Source: Inioch's AoWx scripts and
+notes under `Inioch/share8/` (surveyed in `Inioch/Inioch_Share8_Catalogue.md` §2.2 (#8–#10) and §4)
+and, for §10.4, `Inioch/share9/`. They were read as RE only and none of his scripts was run. Every
+hook site was re-verified byte-identical to the vanilla root copy before writing, and every cave
+address, BSS pick and frame slot of his was discarded. All four fixes sit in
 `AoWTC.TCAI.CheckUnit @0x4152A8` or the value combiner it calls, in `Ziggurat\AoWTCPCK.dpl`, and none
 draws a random number.
 
@@ -2671,7 +3101,8 @@ Machinery all three rest on (vanilla bytes, verified 2026-09-24):
 
 - **`TCAI.CheckUnit` frame** (`0xB4` B of locals): `[ebp-4]` cai, `[ebp+0x10]` TARGET, `[ebp+0x14]`
   SELF (the mover), `[ebp-0x14]` AddMove multiplier, `[ebp-0x5C]` ability id, `[ebp-0x64]` DEV of the
-  option being built, `[ebp-0x68]` terrain path self→target (index 0 = own hex). ⚠ `[ebp-0xA4]`,
+  option being built, `[ebp-0x68]` terrain path self→target (index 0 = the destination, the last entry = own hex;
+  `MakeTerrainPath` costs entries 0..count−2, and moves step down from count−1). ⚠ `[ebp-0xA4]`,
   `[ebp-0xA0]` and `[ebp-0x9C]` are **not** free slots, whatever his notes say: they are fields of the
   16-byte valuation record at `[ebp-0xA8]`, which the spell arm passes by pointer
   (`lea eax,[ebp-0xa8]` at `0x415A67`) and the touch arm reads back (`0x416EDD`).
@@ -2684,7 +3115,9 @@ Machinery all three rest on (vanilla bytes, verified 2026-09-24):
   value is `call [vmt+0x5C]` = `TCombatUnit.GetTargetStrength`, cached, and never re-read after
   `SetupTargets`. It has 20 callers: every melee, ranged, touch and spell evaluation, `EvalHex`,
   `EvalAll`, and `MakeTerrainPath`'s attack-of-opportunity term (`0x413E53`), where TARGET is the
-  **AI's own mover** and SELF the adjacent enemy.
+  **AI's own mover** and SELF the adjacent enemy. Only the melee caller (`0x415535`) passes a
+  non-zero theirDV whose result is used, so the SELF term matters nowhere else (§10.4, which also
+  makes the live SELF-side hero amp ×1).
 - **Phase 4** (`0x41A3C0`) insertion-sorts the move list by `+0xC` descending and drops nothing, so a
   negative-valued move still executes when nothing outranks it. **Phase 5** (`0x41A4C1`) runs list[0]
   through the table at `0x41A4E8`: types 0 and 5 walk, 1 touch, 2 melee, 3 shoot now, 4 dropped.
@@ -2702,9 +3135,9 @@ Web, Seduce, Entangle, Possess, Charm) picks the `MultDEV` multiplier at `0x4171
 SELF's strategic unit `IsClass THero` (leaders included), 10 against a breached wall after round 1,
 and 100 otherwise. Hero **melee** uses 50 (`0x415729`), and the non-adjacent approach move
 (`0x417276`) has no hero term at all. So an AI hero walked up to a wounded friend or an undead enemy
-and then never used the ability, outranked a hundredfold by every other proposal. The fix uses hero
-melee's own value. His AoWx replaced the block with a heal-tier cave at `0x4171DD`, which is not
-ported.
+and then never used the ability, outranked a hundredfold by every other proposal. The fix uses
+vanilla hero melee's value. Hero melee is 80 since §10.4 and the touch stays 50 (owner's ruling).
+His AoWx replaced the block with a heal-tier cave at `0x4171DD`, which is not ported.
 
 Nothing is displaced (an immediate inside an existing instruction), no `.reloc` covers the 7 bytes,
 and there is no cave. The script anchors the whole `0x4171DD..0x417253` block with the imm masked
@@ -2765,7 +3198,8 @@ less-obstructed hex on the path, `0x4179CE` does X += DEV_best, so X = DEV0 and 
 as if clean. The scores are then:
 
 - shoot now (type 3, `0x417D79`) = pct·DEV_cur² / |DEV_cur + X|;
-- walk (type 5, `0x417E62`) = pct·(X + pos)·X / |DEV_cur + X|.
+- walk (type 5, `0x417E62`) = pct·(X + pos)·X / |DEV_cur + X|, where pos is `[ebp-0x54]`, vanilla's
+  attack-of-opportunity term (§17).
 
 With X = DEV0 > DEV_cur, any strict improvement wins and the unit gives up its shot.
 
@@ -2808,6 +3242,48 @@ archer whose shot is fully blocked, or whose target is out of range, still moves
 still walks when the obstruction is heavy and a clean hex exists (≳35 % blocked against an ordinary
 target); (4) a cheap archer in melee reach of enemies that can kill it shoots rather than
 repositioning.
+
+### 10.4 Heroes and leaders fear melee retaliation half as much; hero melee at 80 %
+
+`build_hero_courage.py`, applied 2026-11-05: two bytes, no cave, no RNG. Snapshot
+`backups\AoWTCPCK.dpl.pre-herocourage`. `--undo` writes 2 / 50 back in place, and `--apply` re-tunes
+in place (`HERO_SELF_AMP`, `LEADER_SELF_AMP`, `HERO_MELEE_PCT`). Port of Inioch's AoWx 1.37.405 change
+(share9 `hero-tactical-courage.md`), which his tester confirmed on 2026-08-15. His three addresses
+hold the same bytes in our vanilla copy.
+
+| site | bytes | effect |
+|---|---|---|
+| `0x41371B` | `02` → `01` | `tcDVtoDEV` SELF amp for a THero: ×2 → ×1 |
+| `0x41373E` | `02`, kept | the extra SELF amp for a TLeader (TLeader's parent is THero): a leader's net ×4 → ×2 |
+| `0x41572C` | `32` → `50` | `CheckUnit` hero melee `MultDEV` multiplier: 50 → 80 (units 100) |
+
+The target-side amps (`0x4136A8`, `0x4136CB`, both 2) are unchanged: an enemy hero or leader is still
+worth ×2 / ×4 as a target.
+
+**Where the SELF amp counts.** The SELF term is V(SELF)·aS·theirDV. Of `tcDVtoDEV`'s 22 callers (the
+20 vanilla ones, `build_ai_selfheal.py`'s `0x43A5DC` and `build_rally.py`'s `0x43BA55`), only the
+melee arm `0x415535` passes a non-zero theirDV (`GetDefenderDV`) whose result is used:
+- The touch arm's first call (`0x416EEC`, theirDV = record field `[ebp-0xA0]`) is overwritten at
+  `0x416F44` / `0x416F65` before anything reads it.
+- Every other caller passes ECX = 0. That includes `MakeTerrainPath`'s attack-of-opportunity term
+  `0x413E53`, where the AI's mover is TARGET, so a hero's AoO cost keeps its ×2 / ×4.
+
+In melee the change lowers the retaliation term of the score `[ebp-0x64]`. Fewer hero attacks now
+score ≤ 0, the score at which `0x4156D2` drops the melee of a hero with company while `[cai+0x30]` is
+set. `MultDEV` divides a negative score by the multiplier, so a hero's negative melee value is now
+÷80 instead of ÷50.
+
+**Couplings.**
+- §10.1's touch ×50 was hero melee's value. The touch stays ×50 (owner's ruling) and
+  `build_ai_selfheal.py` copies it, so a hero's melee now outranks its touch and its self-heal 80 : 50.
+- `build_ai_ram_breach.py`'s bytes (`0x413673`–`0x41367D`) and this script's anchors
+  (`0x4136E6`–`0x41374B`, `0x415714`–`0x41574C`) are disjoint.
+- The TCAI also plays a human player's units handed to it (Space / Auto, `build_unit_ai.py`), so those
+  heroes change too. Auto-resolve does not use TCAI.
+
+**Unproven:** whether ×1 / 80 % makes heroes suicidal. Two hero brakes remain: the UnitSafe path trim
+(`0x4155A4`) and the AoO cost above. His AoO-awareness caves (`build_ai_aoo_awareness.py` v5) are not
+ported.
 
 ---
 
@@ -2960,13 +3436,13 @@ Starting a build from it needs a new command in both exes and a new serialised T
 |---|---|---|
 | `TConstructAbility.Create` | `0x557712D0` | id `0x7D`; `+0x28` = `TConstructionControlList`; registers `TRebuildConstructionControl` (VMT `0x55770A28`) and `TBuildRoadsControl` (VMT `0x55770AE0`) |
 | `RegisterConstructionControl` | `0x55771408` | raises "Construction Control ID already used" on a duplicate `ID()` (VMT `+0x58`). Other callers: `Tower.RegisterTower @0x557C39B0`, `Shipyard.RegisterShipyard` (call at `0x557C78E1`), both from `AoWEReg` at **package init** |
-| control VMT slots | — | `+0x4C` GetInfo(unit, &name, &turns, &cost) · `+0x50` CanConstruct(unit, &err) · `+0x54` Construct(unit) · `+0x58` ID · `+0x5C` ValidateLocation(unit, &err) · `+0x60` StructureResource(unit) |
+| control VMT slots | — | `+0x4C` GetInfo(unit, &name, &cost, &turns) · `+0x50` CanConstruct(unit, &err) · `+0x54` Construct(unit) · `+0x58` ID · `+0x5C` ValidateLocation(unit, &err) · `+0x60` StructureResource(unit) |
 | `TConstructionControl.CanConstruct` | `0x557711D0` | calls GetInfo; "not enough gold" if cost > `[player+0xC4]` |
 | `TStructureConstructionControl.CanConstruct` | `0x557621EC` | ValidateLocation ∧ base CanConstruct ∧ StructureResource ≠ nil |
 | `…ValidateLocation` | `0x55762050` | over the resource footprint at the builder's level: field unowned or own, no `TStructure`, overlay ∉ {0 mountain, 2}, terrain ∈ {1–5, `0xC` Dirt} |
 | `…Construct` | `0x55762230` | posts `TConstructStructureTE`: `+0x10` unit id, `+0x14` player, `+0x18` control ID |
-| `TConstructStructureTE.Execute` | `0x55761E40` | finds the control by ID in ability `0x7D`'s list; CanConstruct; StructureResource; `ClearTerrain` over the footprint on the builder's level; resource VMT `+0x68` creates and places the structure; GetInfo; structure VMT `+0x1A4` = `ExecuteBuild(unit, turns)`; deducts cost; builder VMT `+0x1AC` (unidentified) |
-| Tower / Shipyard | `0x557C381C` / `0x557C76D0` | IDs 3 / 4. Tower live cost **10** (hand edit `0x557C3894`, vanilla 50), 2 turns; Shipyard 50, 2 turns |
+| `TConstructStructureTE.Execute` | `0x55761E40` | finds the control by ID in ability `0x7D`'s list; CanConstruct; StructureResource; `ClearTerrain` over the footprint on the builder's level; resource VMT `+0x68` creates and places the structure; GetInfo; structure VMT `+0x1A4` = `ExecuteBuild(unit, turns)`; deducts cost; builder VMT `+0x1AC` = `TUnit.Killed` (`THero.Killed` for a hero): **building a structure uses the builder up** (identified 2026-11-21, §19) |
+| Tower / Shipyard | `0x557C381C` / `0x557C76D0` | IDs 3 / 4. Tower live cost **10** (hand edit `0x557C3894`, vanilla 50), 2 turns; Shipyard live **50** (`build_shipyard_cost.py`, `0x557C7748`; vanilla 50), 2 turns. ID 5 is Build Bridge (§19), registered between them; a new control takes 6 or above |
 
 **Build timer, generic to every `TStructure`.** `+0x24` builder's player (`0xFF` = done, `GetBuilding
 @0x5575F008`), `+0x25` turns left. `ExecuteBuild @0x5575EFD8` sets both; `NewTurn @0x5575F33C`
@@ -3029,6 +3505,476 @@ the far end, so only a tunneller can leave it until the Drill tunnels onward.
 **Couplings:** `build_maplevel4.py` owns twelve `TCave` sites and the twin helpers at
 `0x55844100`; the Tower cost hand edit at `0x557C3894` sits in `TTowerConstructionControl.GetInfo`.
 
+## 14. A ranged walk onto an occupied hex stalled the battle AI — a vanilla gap (2026-11-02)
+
+`build_ai_moveranged_guard.py`, `AoWTCPCK.dpl`, applied 2026-11-02. A PBEM battle hung on the AI's
+turn: the window responded, and `EvalBattle` ran `0 → 1 → 3 → 4 → 5` about five times a second
+without end, each state 5 sending a `TCombatMoveTE` that finished at once (the completed-event
+counter passed 5,000). The move was the AI's Javelineer, one step, onto the owner's Warlord on the
+next hex. Setting the Javelineer's moves (`[tcu+0x5C]`) to 0 in memory let the AI finish its turn.
+
+**The loop is vanilla code end to end** (`TaiMoveType`, RTTI `0x4119A8`: 0 `aiMove`, 1 `aiTouch`,
+2 `aiMelee`, 3 `aiRanged`, 4 `aiFake`, 5 `aiMoveRanged`, 6 `aiWallTouch`, 7 `aiWallRanged`):
+- `TCAI.CheckUnit` offers `aiRanged` only at full moves (`[tcu+0x5C]` = `TCombatUnit.GetMoves`, VMT
+  `+0x94`, `0x417CBC`). A ranged unit that has moved gets `aiMoveRanged` (`0x417F7E`) to path[0] of
+  its path to the target, the target's own hex when nothing trims it, if the first step is affordable.
+- State 5 clips an `aiMoveRanged` walker's moves to the cost of the whole path (`0x41A8A7`), so a walk
+  at an occupied hex stops alongside with exactly the last step's cost left.
+- `TCombatMoveTE.DefaultMove` refuses an occupied next hex and charges nothing (result 3, `0x408EB3`).
+- Vanilla's guard for the repeat, state 5 `0x41A7CF`–`0x41A7F8`, zeroes the moves of a one-step
+  `aiMoveRanged` only when the destination holds a `TCityWall` (class id `0x220504`) or
+  `TCityWallDoor` (`0x220506`).
+
+None of this project's patches in that pipeline makes the walk: Throw Javelin reaches vanilla's
+handler (the satchels cave passes ids below `0x3D` back to `0x4175ED`), and `build_ai_ranged_walkvalue.py`'s
+H2 only lowers walk values. An unmodded game reaching the position was not tested.
+
+**The fix** hooks the guard's wall test (`0x41A7E4`, 6 B) and adds: no wall or gate, but
+`TAoWMapField.GetPlayer` of the destination field ≠ `0xFF` → vanilla's zero-moves exit `0x41A7EA`.
+That is the test `DefaultMove`'s next-hex check makes, so the guard fires exactly when the step would
+be refused, friendly occupant included. `aiMove` shares the move code and is not covered, as in
+vanilla. No RNG.
+
+**Live-probe chains** (the hung game, read with `ReadProcessMemory` only; §9.4 has the executer):
+- `TCAI` (`[combat map 0x46C064]+0x118`, size `0x38`): `+0x08` own units, `+0x10` enemies, `+0x14`
+  the `TaiMove` proposals (each a `TList`: `+4` items, `+8` count).
+- `TaiMove` (`0x20` B): `+0x04` type byte, `+0x06` ability id word (`0x3A` Throw Javelin), `+0x0C`
+  signed score (state 5 sends the highest), `+0x14` the actor's `TTacticalCombatUnitHS`, `+0x18`
+  the target `TTacticalCombatUnit`, `+0x1C`/`+0x1E` destination x/y words.
+- `TTacticalCombatUnitHS`: `+0x04` its `TAoWMapField` (x/y bytes `+0x10`/`+0x11`), `+0x1C` the
+  combat unit. `TTacticalCombatUnit` (`0x6C`): `+0x4C` strategic unit, `+0x5C` moves, `+0x60` HS.
+- `TCombatMoveTE`: `+0x14` path `TXYLList` (`+4` items, `+8` count; entry = x, y, 0, step cost),
+  `+0x18` steps left, `+0x1C` the unit. The TE lives under one frame: poll the executer's active and
+  pending lists in a tight loop, not on a timer.
+- ⚠ `re_tools/stack_prof.py` attributed nothing to battle code: its module list lacked `AoWz.exe`
+  and `AoWTCPCK.dpl` (added 2026-11-02).
+
+## 15. The manual-combat AI cast Turn Undead at the living — a vanilla gap (2026-11-03)
+
+`build_ai_turnundead_target.py`, `AoWEPACK.dpl`, applied 2026-11-03. Owner's report: "ai is spaming
+turn on undead on non undead".
+
+`CombatSpells.TTurnUndead` (VMT `0x557F42C8`, one instance: the Turn Undead spell) tests its target
+in `CreateCA` `0x557F7C50` (no damage CA unless undead) and in `fcGetDamageValueEx` `0x557F7D00`
+(auto-resolve value 0 unless undead), but inherits both manual-combat scorers: `+0x88`
+`TSpell.tcGetDamageValueEx` → `TCombatSpell.GetCombatDamageValueEx` and `+0x8C`
+`TSpell.tcGetDamageValue` → `TCombatSpell.GetCombatDamageValue`, which value it as a plain damage
+spell against anything. `TCAI.CheckUnit` (AoWTCPCK `0x415A8B`) and `EvalAll` (`0x41462A`) drop a spell
+candidate only when the `+0x88` record's first dword is ≤ 0; `EvalBattle` (`0x418831`) sets
+`cai[+0x34]` when `+0x8C` > 0. So the AI rated Turn Undead highly against living enemies and the cast
+did nothing. Auto-resolve was already right: `TCombatSpell.fcPrefetchCombatCommands` dispatches through
+`+0x98` (`0x557F77AF`) and skips a value of 0.
+
+**The fix** repoints both slots (`0x557F4350`, `0x557F4354`, `.reloc` kept) to wrappers in
+`0x558D1400`–`0x558D14FF` that run one gate on the target and either tail-jump to the vanilla method
+or return nothing (a zeroed record, or `EAX` 0). The gate is the cast's test in the cast's order:
+`IsClass TCombatUnit`; no Mental Discipline (`0xC7`); strategic unit non-nil with `GetUnitType` < 2;
+race `0x0B` or ability `0x81`. The human cast path reads neither slot, so only the AI changes. No RNG.
+Every branch was run under unicorn on the applied bytes (stack, record, callee-saved registers).
+§7.4's third-party build divided Turn Undead's value by 64 against every target instead.
+
+## 16. Strike effects and lifesteal in the manual-combat AI's melee score (2026-11-05)
+
+`build_ai_strike_weight.py`, `AoWTCPCK.dpl`, applied 2026-11-05. Two parts:
+- **Inioch's strike-effect weighting** from AoWx 1.37.410 (his `patch_ai_melee_vs_ranged_v1.py`, read
+  only). His retaliation fear, escort rule, bold streak, 10 % flip, distance decay and entry hook are
+  not ported.
+- **The owner's lifesteal term.** A player's gold Demon with Dark Gift cast Call Flames at weak enemies
+  it could have drained in melee, and died.
+
+**The gap.** `tcDVtoDEV` sees expected damage only:
+- TMeleeRound's per-strike DV (`CalculateDV 0x55767F58`) carries no status effect.
+- The ranged handler passes theirDV 0.
+- Vanilla's lifesteal term covers Life Stealing `0x76` alone, at Σmin(DV_i, 100), floored at 1.
+- Ziggurat heals a flat 4 (`0x76`) or 3 (Dark Gift `0xA9`) on every damaging offensive strike
+  (`02-abilities-modded.md`, "Lifesteal on Round Attack"). So the AI did not see Dark Gift at all, and
+  no melee could score as net healing.
+
+**The weights:**
+- **Melee, each side:** Entangle Strike `0x77` +50 %, Lightning Strike `0x10` +30 %, Cold Strike
+  `0x0F` +25 %, summed per unit (Cold + Lightning ×1.55). The weight scales the strikes' own DV, not
+  Razor Plate's cut.
+- **Ranged, by ability:**
+  - ×150 %: Lightning Bolts `0x7B` and Witchfire `0x1E` (engine name Flame Throwing; type word `0x0034`
+    = lightning + poison + death at AoWEPACK `0x5576F284`).
+  - ×125 %: Cold Breath `0x57` and Frost Bolts `0x7A`.
+  - Doom Gaze `0x37` deals death damage only, so it is left out.
+
+**The lifesteal term:**
+- H = Σ P_i × heal over the mover's strikes with DV_i > 0, where:
+  - P_i = clamp(50 + 5·d_i, 10, 90) %;
+  - d_i = ATK + the strike entry's modifier − DEF, as CalculateStrikes computes it;
+  - heal = 4·[`0x76`] + 3·[`0xA9`], read at run time from `cave_lsround`'s immediates (`0x5580DC92`,
+    `0x5580DCB1`) through the GetAttackerDV import cell `0x46E660`.
+- H is capped at missing HP × 100 + the retaliation DV.
+- theirDV' = R × wT/100 + Razor Plate's cut − H, which may be negative. Vanilla's own `0x76` deduction
+  is reconstructed and removed first.
+- With a negative theirDV', the signed `imul`/`idiv` in `tcDVtoDEV` add V(SELF)·aS·|theirDV'|.
+
+**Sites:**
+- Call retarget `0x415535`: `E8 2A E1 FF FF` → `cave_melee 0x440800`, which tail-jumps to `tcDVtoDEV`.
+- Hook `0x417451`: 7 B → `cave_ranged 0x440B00`, which returns at the `jle` `0x417458`.
+- No frame slot written. No RNG. `--undo` restores both sites and zeroes the slots; `--emulate` runs
+  every branch under unicorn.
+
+**Not covered:**
+- Round Attack: AbilTypes category 4, the touch arm `0x416EEC`.
+- Auto-resolve: `TStrikeAbility.fcGetDamageValueEx` (`0x55766D7A`) keeps vanilla's lifesteal term, and
+  its ranged record has no retaliation.
+
+**Worked case** (r = V(Demon)/V(target)), a gold Demon with Dark Gift:
+- Against a Halfling Pony Rider it melees for 1870 against Call Flames' 480. Its retaliation term drops
+  from 230 to 0 at full HP and to −310 when wounded, so melee now wins at every r. Vanilla's melee lost
+  once r > 6.0.
+- Against a Nature Elemental (Entangle Strike) the retaliation rises from 720 to 750, and Call Flames
+  still wins above r ≈ 1.1.
+
+Unproven: whether the weights change choices in game. H assumes every listed strike happens, so a round
+that ends on a kill heals less than it is valued at.
+
+## 17. Free swings priced by strength, number and HP in the manual-combat AI (2026-11-05)
+
+`build_ai_aoo_cost.py`, `AoWTCPCK.dpl`, applied 2026-11-05.
+
+**Spec (owner):** every AI move that provokes a free swing is scored down by the adjacent enemies'
+strength, their number and the mover's HP.
+
+**Source:** AoWx 1.37.405 — Inioch's `build_ai_aoo_awareness.py` and his two later fixes, read only.
+His caves, constants, safe-attack boost and selector bias (`0x415551`) are not ported. `EvalBattle`
+calls `CheckUnit` once per enemy (`0x418EE0`), so there is no single-target choice to bias.
+
+**Who swings** (`FindSwinger 0x4085F0`, in `TCombatMoveTE.DefaultMove`). Free swings happen on the hex
+a mover leaves and on the hexes it passes. Each enemy on a neighbour hex strikes once per move if it:
+- is enabled;
+- is not locked (stunned, webbed, frozen, entangled, turned, petrified);
+- has melee damage;
+- is idle (`[HS+0x24] = 0`);
+- is not the melee or touch target;
+- stands at the mover's altitude (Flying through VMT `+0xA8`, so a flyer grounded by Weight of the
+  World's field counts as a walker);
+- is not Panicked (`build_panic_nomelee.py`'s gate `0x408749`, the finder's only live change).
+
+Walking melee and touch moves provoke too: `TCMeleeMoveTE` and `TCAbTouchMoveTE` inherit
+`DefaultMove`.
+
+**Which moves leave the hex** (phase 5, `0x41A4E8`):
+- types 0 and 5 walk to `+0x1C`/`+0x1E`, so they provoke when that is not the unit's own hex;
+- types 1 and 2 walk to the target's hex and act at its end, so they provoke when the target is 2+
+  hexes away;
+- type 3 shoots from where it stands.
+
+Inioch's version had types 3 and 5 swapped.
+
+**Vanilla already prices AoO.** `MakeTerrainPath` runs with AoO on from `CheckUnit`'s melee
+(`0x4153BE`), spell (`0x416788`) and ranged (`0x4179C6`) arms.
+- **The charge:** 10 × `tcDVtoDEV(mover, StrikeDV(enemy → mover), 0)` into `[ebp-0x54]`, for each
+  neighbouring enemy of each path hex.
+- **Hexes counted:** the mover's own hex when the first step is empty, every hex passed, and an empty
+  destination.
+- **Reached:** aiMelee and the melee arm's aiMove (`0x415547`), and the spell and ranged walks
+  (`0x416B6E`, `0x416C80`, `0x417E2D`, `0x417F3F`).
+- **Not reached:** the touch arm, whose add (`0x416EFE`) is overwritten unread, and phase 4's regroup
+  and flee moves.
+- **Blind spots:** it ignores Panic and HP, and counts an enemy at every hex it touches.
+
+**The price** (`aoo_price` `0x440200`):
+- D = Σ `StrikeDV(enemy → mover)` over the enemies next to the mover that would swing.
+- Dh = min(D, 100 × HPcur) × HPmax / HPcur (`+0x88` / `+0x84`, virtual calls).
+- price = `tcDVtoDEV(cai, Dh, 0, mover, mover)` = the mover's value × (2 hero, 4 leader) × Dh / 100.
+
+**Sites** (zone `0x440000`–`0x4407FF`, PIC):
+- **A** `0x413D42` (7 B) → `cave_origin`: on the mover's own hex, `[ebp-0x54]` −= min(10 × price,
+  10 000 000), in place of vanilla's loop.
+- **B** `0x413DB8` (6 B) → `cave_mtp`: on every other path hex, an enemy next to the mover, or a
+  Panicked one, is skipped.
+- **C** `0x41A3C0` (6 B) → `cave_pass`, before the sort. These moves lose min(1000 × price,
+  100 000 000) when they leave their hex:
+  - aiTouch 2+ hexes away;
+  - aiMove with an ability id (the touch approach);
+  - aiMove with no target (the phase-4 regroup).
+
+  Scores outside (−100M, 100M) are untouched, so flee moves keep 110M.
+
+Each enemy next to the mover is priced once: by A for the arms that carry vanilla's term, by C for the
+moves that carry none. Example: a 300-value unit at full HP beside one enemy whose strike expects
+1.8 HP pays 5 400 DEV under A (vanilla's charge), or 540 000 off a score under C. At half HP it pays
+twice that.
+
+With `build_ai_ranged_walkvalue.py`, the walk scores pct × (X + `[ebp-0x54]`), so it pays its swings
+inside the same pct as the shot it is weighed against. C leaves type 5 alone.
+
+No RNG. `--undo` restores the three hooks and zeroes the zone. `--emulate` runs every branch under
+unicorn, plus the apply/undo round trip in memory.
+
+**Couplings:**
+- `build_panic_nomelee.py`: the Panicked test copies its gate. Undo this script first, or set
+  `PANIC_NO_SWING = False`; `--apply` refuses a mismatch.
+- `build_ai_ram_breach.py`: its side test leaves the AI's own mover alone.
+- `build_hero_courage.py`: changes only SELF-side factors, which the price does not use.
+
+**Unproven:**
+- Razor Plate and Mirror Image act on a swing outside `StrikeDV`, so such movers are priced in full.
+- Path hexes other than the origin keep vanilla's HP-blind term.
+- The extra enemy pass per path is not timed.
+
+## 18. The independent orders: Raid, Guard Area and Patrol, as the engine has them (2026-11-07)
+
+Read from the pristine DLL for Insult Jormungandr (`05-spells-added.md`); `TRaidAG`/`TRaidAGC`,
+`TGuardAreaAG`/`TGuardAreaAGC` and `TPatrolAG`/`TPatrolAGC` are byte-identical to vanilla in the live
+`AoWEPACK.dpl`. A party gets an order through `TArmy.SetBehavior` (`0x5578C590`: `CreateGroup` with
+the behaviour as the kind, §4.4.9's table, then every unit added), as Crusade's parties do (kind 10).
+Each order's `ProcessStates` restarts at state 0 every turn (`TAIGroupControl.Activate`), and
+`TAIGroupControl.Done` ends the group's turn.
+
+| order | search (`TAIGroupTargetFinder`) | keeps a target when | otherwise |
+|---|---|---|---|
+| Raid (6) | scan type 1, 100 movement points, from where the party stands | `TCombatPredictor` outcome 3, 4 or 6 and efficiency > 0 | Done: stays where it is that turn; never goes home |
+| Guard Area (3) | scan type 7 (armies only), one turn's move points, from its home hex (`group+0x50`, set at the first turn) | the same | returns home |
+| Patrol (1) | one turn's move points, after recruiting up to its size | the same, superiority > 80 and efficiency > 50 | walks to a random point in a sector within 48 points of home (2 in 3 turns) |
+
+- Scan type 1 (`TArmy.UpdateAITarget 0x55790618`) answers every army of another owner that is not
+  concealed from the asker. Scan types 0 and 8 also require `ValidAttackRelation`; type 1 skips it,
+  so a Raid party treats every player as a target. For an independent asker every army is worth 50.
+  `TCity.UpdateAITarget` answers scan type 1 for any city of another owner. Mines and other
+  `TPlayerStructure`s answer scan type 0 only, so Raid never seeks them.
+- Raid's state 2, on arrival, attaches `TAIGroupRazeControl` with mode 4: it razes a structure it took.
+- `TAbstractUnit.CanJoin` refuses only behaviours 2 and 3 (Guard, Guard Area), so Raid and Patrol
+  parties can be recruited as any independent can.
+
+## 19. Build Bridge — Construct over water, ice, lava and the voids (2026-11-21)
+
+Applied 2026-11-21. Ported from Inioch's AoWx 1.37.420 (`Inioch/share9/patch scripts/patch_build_bridge_v2.py`,
+`patch_bridge_site_look_v2.py`/`_v3.py`, `build_bridge_site_art_v3.py`; references only, rewritten here). Owner's
+rulings 2026-11-21: every terrain a hexagon bridge stands on (Water, Ice, Lava, Cave Water, Cave Ice, Chasm, Sky);
+the AI does not build bridges (it never uses Construct); AoWx's look; Ice stays Ice under the bridge (AoWx turns it
+to Water).
+
+| script | binary | does |
+|---|---|---|
+| `build_bridge_construct.py` | `AoWEPACK.dpl` | the control, the site, the completion and the look. Slot `0x558E5800`, BSS `0x558FA700`–`0x558FA7BF` |
+| `build_bridge_construct_art.py` | `Images/BORDER.ILB`, `Images/_BORDER.ILB` | AoWx's two side-panel paintings at AoWx's ids 199–204 (half size in `_BORDER`) |
+| `build_construct_dlg_tall.py` | `AoWz.exe` | the Construct dialog one row taller, so five rows show without the scrollbar |
+
+**In play.** The Construct dialog's fifth row is "Build Bridge", 50 gold, 3 turns. The builder stands on the hex:
+in a ship on Water or Cave Water, on foot on Ice or Cave Ice, flying, floating or fire-walking over Lava, flying
+or floating over Chasm or Sky. The hex
+must not be land (`AoWE.Land`, `build_bridge_skychasm.py`'s set), carry no road, bridge, mountain or hill and no
+structure, lie in no other player's domain, and have land at both ends of one axis, the rule the hexagon bridge
+itself keeps. **The builder unit is used up**, as for a tower or shipyard (§13.1). The site shows the vanilla crane
+and builders; its panel says "Bridge", "A bridge under construction. When it is finished, armies can cross here."
+and the days left, beside AoWx's surface painting (Surface, Firmament, Faery) or underground one (every other
+level). On the builder's third turn an army on the hex that cannot stand on a bridge moves to the nearest free hex
+it can stand on (`TArmyHS.PlaceEx`, flags 6: about three rings, unowned or its own domain), "Bridge built" is
+posted, and `TAoWHSMap.PlaceTerrain` lays the bridge on the hex's own terrain. When the axis rule fails or the army
+has nowhere to go, the next builder turn tries again.
+
+**How** (the script's docstring has every address). The control is a runtime copy of
+`TTowerConstructionControl`'s VMT in BSS with GetInfo, CanConstruct (the base one), ID 5 and ValidateLocation
+replaced, registered after the Tower; the exe's dialog lists every registered control. Its structure is a
+`TTower`: the countdown, the save and the crane come with it. While `TConstructStructureTE.Execute` places our
+control's structure, `TStructure.CanPlace`/`PlaceHX` skip the pad and `TTower.ValidTerrainType` accepts a non-land
+terrain, so the hex keeps its terrain (without that a land terrain is forced and the ship dies — Inioch's v1). A
+*site* is a `TTower` under construction on a non-land hex; vanilla makes none. `BuildingDone` keeps a site waiting
+at 0 days; `NewTurn` converts it after vanilla's.
+
+**Played through 2026-11-21** in a hidden copy (`Test 2.hsm` plus a copy with Sky, Chasm, Cave Water and Cave Ice
+hexes), with a test-only hook that calls the control for a chosen unit (the copy only). Sites on Water, Lava, Sky,
+Chasm, Cave Water and Cave Ice kept their terrain, drew the crane without the tower stump, showed the name,
+description, days and both paintings, and became bridges after three turns with "Bridge built"; a save made with
+one day left reloaded its sites and completed them; the real dialog showed five rows and refused land with "Cannot
+build on current location". Launch: `AoWz.exe` and `AoWzEd.exe` on the live module. The live movement tables let
+every walking family cross a bridge on all seven terrains (Walking: 3 each); only Swimming has no cost there, so
+only ships and swimmers are moved off.
+
+Unproven: the move-off itself (the test map has no ship or swimmer the human side can put on a site); a site
+captured or razed by an enemy; a completion while the site's panel is open (AoWx lists that as possibly dangling).
+
+Couplings: `AoWE.Land` (`build_bridge_skychasm.py`) decides both the site terrains and the axis; the Chasm and Sky
+bridge records (`build_hss_addresource.py`) are what gets placed there; `build_razebattle_tower.py` owns `TTower`
+VMT `+0x1B0` (untouched); the surface/underground picture follows `build_maplevel4.py`'s slot numbering (mask
+`0x29`); Construct IDs 1–5 are taken, so §13's Drill controls need 6 and up.
+
+## 20. Build Roads on every level and on Dirt (2026-11-21)
+
+From Inioch's AoWx 1.37.431 ("Construct now allows roads to be built underground"). Owner ruling: every level,
+as AoWx, the Firmament included. `build_roads_underground.py` (`AoWEPACK.dpl`), two in-place edits, no cave.
+
+**The order.** Build Roads is Construct control ID 2 (`TBuildRoadsControl`, VMT `0x55770AE0`: GetInfo
+`0x55770E38`, CanConstruct `0x55770EAC`, Construct `0x55770F88`). Construct calls
+`TSelectedArmy.SelectBuildRoad`; the player then plots a path, and `TSelectedArmy.ExecuteMove` sends the move with
+flags 3. Bit 2 makes `TMoveArmyTE.ExecuteMove` run the road builder `0x55771068` on each hex it leaves and enters:
+the per-hex test `0x55770FF0`, `THSMap.ClearTerrain` (clears forest and vegetation), the road resource list
+`[AoWHSSet+0x1C]` VMT `+0x50` (places the resource whose terrain list matches; nil raises "Build Road Failure"),
+then 5 gold (live; vanilla 10). The cost preview `0x55771138` sums the same test over the path.
+
+**The two gates, and the patch.**
+
+| site | vanilla | now |
+|---|---|---|
+| CanConstruct `0x55770EE9` | `jne` refusal after `cmp byte [ebp-3],0`: level 0 only, "Cannot build Roads underground" | `90 90` (AoWx's bytes) |
+| per-hex test `0x55771016..0x55771025` | terrain 1–5 (Grass, Desert, Snow, Steppe, Wasteland) | `bt` against `0x103E`: 1–5 and Dirt `0xC`; the early-out `je` retargeted to `0x55771026` |
+
+The rest of the per-hex test is unchanged: the hex must be unowned or the builder's, carry no `TStructure`, and
+have no Mountain, Hill, Road or Bridge overlay. AoWx adds Dirt through a cave (his `0x558E0E04`); the bitmask fits
+in vanilla's 16 bytes.
+
+**AI and editor.** The AI never builds roads: `AoWE.MoveArmy` (its only move path) passes flags 1, and no AI code
+reaches either gate. The editor's road brush is HSEPack's `TMORTerrainControl.Place`; neither function runs there.
+
+**Played through 2026-11-21** in a hidden copy of `Test 2.hsm` with the test-only driver hook (copy only) to put the
+Miners on Caverns Dirt at (33,13). The real Construct dialog listed Build Roads, road mode showed "Constructing road
+will cost 20 gold", and the move laid road overlay 4 with the road art on (33,13)–(33,16); gold 100 → 80. On the
+Surface a Desert–Desert–Grass road cost 15. The AI then played a full turn. `AoWz.exe` (to day 1 of `Test 2.hsm`)
+and `AoWzEd.exe` (opening it) start on the live module.
+
+Unproven in play: the Firmament and the Dungeons (the test map has neither); both pass the same nop, and their land
+uses the surface road resources.
+
+Couplings: Dirt roads exist only because of the Dirt road record from `build_hss_addresource.py`
+(`09-terrain-movement.md` §7); without it a Dirt hex raises "Build Road Failure" inside the move TE. The 5-gold
+immediates `0x55771195` and `0x557710F3` are outside both sites.
+
+## 21. AI diplomacy — tributes, sweetened offers, war and break-alliance requests (2026-11-21)
+
+Ported from Inioch's AoWx 1.37.420 (`Inioch/share9/patch scripts/patch_ai_diplomacy_v1.py`, reference only; AoWx
+1.37.434's caves are byte-identical to it). `build_ai_diplomacy.py` (`AoWEPACK.dpl`) holds every address, the
+rules and the RNG reasoning. Owner's rulings 2026-11-21: AoWx's numbers; sweeteners on offers to every player;
+a request never names the AI's own ally; threats left out.
+
+**Vanilla's AI diplomacy.** `TDiplomacyAIPA.Process` `0x55730AF0` walks the players the AI has met and calls
+`ExecuteDiplomacy` `0x557302B4` for each; that only declares war, offers peace, proposes alliances (30 %, day > 10,
+8 days after the last change) and breaks alliances, with `RandSeed` reseeded from `map[+0x22C]` + day + AI. Every
+other action type (4 Threaten, 5 Tribute, 8 Break alliance with Y, 9 Declare war on Y) existed for human players
+only, with its own texts, Accept/Reject dialog and gold/mana escrow (`TDiplomaticAction.ExecuteSend` charges the
+sender, `ExecuteAccept` pays the receiver, `ExecuteReject` refunds).
+
+**What the AI does now**, once per turn per human it has met, after vanilla's step: a tribute when Polite or
+better and at peace or allied; else a paid request to declare war on, or break an alliance with, a third player
+its race dislikes; and any peace or alliance offer it sends may carry gold or mana. Chances and amounts are in the
+script's docstring. Payments are capped at half the AI's gold and mana. When vanilla's step has just sent
+something, the extra waits for Process's next frame (state in `TDiplomacyAIPA`'s padding `+0x15..+0x17`).
+
+**Played through 2026-11-21** in a hidden copy of Blood Isles (human Goblins; Azracs, Dwarves and Humans), with a
+test-only driver in the copy to mark players as met and set relations, and the per-game salt `map[+0x22C]` picked
+with the verified model so that each case fell on a known day: a 9-mana tribute (Azracs), a 23 + 23 request to
+break the alliance with the Dwarves (Humans), alliance proposals sweetened with 0 + 5 (Humans) and 28 + 3
+(Azracs), and a deferred 18 + 18 request to declare war on the Dwarves (Humans, after its own alliance proposal).
+Each appeared in the Relations dialog with Accept/Reject; each Accept paid exactly that gold and mana and made the
+relation change (alliance broken, war declared, alliances formed). Unsteered turns then ran on; a Dwarves peace
+offer to the Azracs carried 50 + 16 and the Azracs' rejection refunded it. `ai_diplomacy_emulate.py` runs the
+three caves under unicorn against a Python model (20,000 random worlds per test, deferral, sweetener, rates).
+
+**The request's text** (`build_ai_diplomacy_text.py`, `Release/TEXT.pfs`). `TEXT.pfs` holds only the 91
+diplomatic-message texts, three per message (labels "(G)", "(N)", "(E)", by the sender race's personality). In
+vanilla the "declare war on Y" texts 158 (N) and 159 (E) were copies of the break-alliance lines 161 and 162, so a
+Neutral or Evil race asked the player to "refrain from your alliance" when it wanted a war declaration (AoWx has
+the same text). Owner's wording 2026-11-21: (N) "We ask the %1:s to declare war upon the %2:s, for they are no
+friends of the %0:s.", (E) "You will stand with the %0:s and declare war upon the %2:s." Seen in the hidden copy
+on the Humans' request ("We ask the Goblins to declare war upon the Dwarves, for they are no friends of the
+Humans."), where Reject refunded the Humans' 29 gold and 28 mana. `release.txt` (vanilla's text source) and
+`Dict/Release.mld` (translations keyed on the English) are untouched, so a translated game shows these two lines
+in English.
+
+Unproven in play: the own-ally rule (unicorn only); a network game (the decisions run on the AI's host only and
+travel in the `TDiplomaticActionTE` token, as vanilla's do).
+
+## 22. AI end-of-turn unit enchantments — also on units outside the caster's party (2026-11-21)
+
+From Inioch's AoWx 1.37.420 (`patch_ai_end_enchant_v1`–`v6`; 1.37.434 carries v6 unchanged). Vanilla's AI casts
+a unit spell only on the caster's own army (`TUnitSpell.AIRetrieveOptimalTargetUnit` scans `[hero+4]`), at most
+one per hero per turn, behind the budget manager. `build_ai_end_enchant.py` adds a pass in front of
+`TEndTurnAIPA.Process`: one cast per call, the controller lets its token execute, then calls again; when nothing
+qualifies, or after 12 casts, vanilla ends the turn. The rules, limits and addresses are in the script's
+docstring.
+
+Owner's rulings 2026-11-21: AoWx's enchantments (lasting, AI weight set, castable on the map) plus Bless, Dwarven
+Satchels and Martyr's Flame; keep a quarter of the mana held at the turn's start (AoWx: half), with AoWx's
+6-turn savings target and its upkeep limit (new upkeep at most half the net income); casting points held back
+45 % only when a non-allied player's army could reach the caster next turn; the spell's own range (12 for all of
+these), any map level. Order: own party (leader's party first), then the player's other armies; the leader
+first, then the strongest unit; then the higher tier and the dearer spell.
+
+Three departures from AoWx's bytes, each found in its code:
+- **State.** AoWx kept a per-player day table in `.idata` slack, which survives a reload and a second game in
+  the same process, so two MP peers could disagree. Here it lives in the `TEndTurnAIPA` object itself (instance
+  size `0x14` → `0x28`): `TAIPlayerControl.SetupProcessPhase(1)` creates it at each AI turn's `Activate` and the
+  controller frees it when `Process` returns 0, so it is fresh every turn on every peer.
+- **Savings target.** AoWx tested `[spell+0x40] != -1` on non-unit spells, where that offset is another field, so
+  it saved for Town Gate, Call Hero or Insult Jormungandr, which the AI never casts. Here only spells whose
+  `AIPrefetchCastSpellActions` (VMT `+0x5C`) is overridden count (storms, summons, city and global
+  enchantments), and a global only while `[spell+0x34] != -1` and its `CanActivate` passes (not yet active).
+- **Threat test.** AoWx skipped owners `< 0`; independents are player 0, so they counted. Here owner `>= 1`.
+
+Seen in a hidden copy of the live tree (First Conflict, the three AIs' mana raised to 400, a copy-only logger on
+the Process slot): days 2–4, the Orc and Goblin leaders, each alone in his army, cast Fury on 10 units in other
+armies and on one in their own party, all distinct units; the leader's casting points fell by 4 per cast; every
+AI turn ended. Without the mana poke (11–27 mana on day 1) nothing was cast: the savings target holds it back.
+
+Unproven in play: the threat hold-back (no enemy came near) and the three no-upkeep spells (the AIs did not know
+them); a network game.
+
+## 23. Map clouds — Dust Storm, Snowstorm, Holy Cloud, Death Cloud (2026-11-22)
+
+From Inioch's AoWx 1.37.426 (Sandstorm, Snowstorm, Holy Cloud, Death Cloud, "like Poison Clouds") and 1.37.433
+(placeable underground). Owner's rulings 2026-11-22 (`side-session-notes/local_09e6d281-…/map-clouds-rulings-2026-11-22.md`):
+AoWx's numbers doubled; AoWx's rules, except that Snowstorm spares Frostlings instead of Cold Protection; AoWx's art,
+all 48 frames; Sandstorm renamed Dust Storm (Ziggurat has a Sand Storm battle spell). Three scripts:
+`build_map_clouds.py` (`AoWEPACK.dpl`, every address), `build_map_clouds_hss.py` (`Release.hss`),
+`build_map_clouds_art.py` (`Images/Effects`).
+
+**Vanilla's Poison Cloud.** One class serves the editor's Poison Cloud and Pestilence's cloud: `TPoisonCloud`
+(VMT `0x557CA640`, ClassID `0x2123F`) and `TPoisonCloudResource` (`0x21240`). The editor sets Moveable (it drifts one
+hex a turn in a direction kept within ±1 of the last, P1 synced draws) and Day(s) active. Damage goes through the
+storm machinery as storm type 6: at each turn's update `TriggerDamage` sends msg `0x1150` to every army in the
+footprint, and an army moving in (msg `0x1142`) gets `ArmyPlaced`; both reach `TArmy.IncommingStorm` →
+`TAbstractUnit.ExecuteStormDamage` per unit. Type 6 is live 14 ATK / 2 DMG Poison with the Poisoned effect (vanilla
+4 / 3); a Fire Storm centred on one of its hexes can remove it. `CanMoveOver` (VMT `+0xD4`, the path finder's question) says
+no while any unit of the army can be hurt (not Poison-immune, not Flying), so paths go round; msg `0x1120` (army
+placement, Tornado and Warp Party destinations) counts the hex as a hazard unless the whole army is Poison-immune.
+The army event log names type 6 "Pestilence cloud".
+
+**What the four do.**
+
+| cloud | strike | damage | spares | side effect |
+|---|---|---|---|---|
+| Dust Storm | 12 / 2 | Physical | Azracs | — |
+| Snowstorm | 12 / 2 | Cold | Frostlings | — |
+| Holy Cloud | 10 / 4 | Holy | all but Evil and Pure Evil | Vertigo |
+| Death Cloud | 10 / 4 | Death | all but Good and Pure Good | Cursed |
+
+A unit immune to the damage type takes nothing (the engine's own `ExecuteDamageRole`); the side effects roll against
+Resistance through `build_stormeffectroll.py`. Routing and the placement hazard follow the cloud's own damage type
+and spared units; flyers still count as safe for routing, as vanilla. The event log names the cloud. AoWx left the
+placement hazard and the log's per-unit damage type on Poison; ours follow the cloud.
+
+**How.** AoWx's design: the storm type stays 6, so no type-indexed table grows, and the cloud's kind (from its
+resource guid) sits in BSS byte `0x558FAC08` around the cloud's three calls (`TriggerDamage`, `ArmyPlaced`,
+`CanDoDamage`), restored afterwards. Every reader also requires type 6. The records are AoWx's, guids included
+(surface `0x00F6C861`, `0x00D95D9A`, `0x0B0C2C7B`, `0x0107BC12`; underground `0x0D7D578E`, `0x088FA6AE`, `0x0EE6640C`,
+`0x0E6729A7`), so a map using them opens in both mods. Palette: Surface ▸ Objects slots 8–11, Underground ▸ Objects
+slots 22, 23, 26, 27 beside Poison Cloud; the surface palette also serves the Firmament and the underground one every
+cave level. The editor names each cloud by its record (AoWx's `ResourceEditName` override; vanilla says "Poison
+Cloud" for any of the class).
+
+**Art.** Inioch's four ILBs, restyled by `build_map_clouds_art.py` (2026-11-26, owner: "too saturated", "doesn't fit
+the base game's colour palette"; Holy and Death "more towards particles and away from glow"). Each is 48 frames of
+320 × 480, a multiply layer (draw mode `0x402`, ILPACK bmShadow) then an additive layer (`0x302`, bmIntensity), both at
+blend 100; vanilla's `PoisnCld.ILB` is 10 frames of the multiply layer alone at blend 70. AoWx's additive colour shifted
+the terrain under it (gold over grass read lime, purple over sand pink). The restyle desaturates and re-hues the
+additive layer, tints the neutral multiply layer slightly, keeps 40 % (Holy) and 50 % (Death) of the additive layer's
+smooth glow with all of its sparkles, and adds seeded particles that loop in the 48 frames: rising warm-white motes for
+Holy; sinking ash and rising pale violet-grey motes for Death. A light particle is also cut into the multiply layer, so
+it keeps its colour on any terrain. `--preview DIR` renders AoWx's and the restyled art over grass, desert, snow and
+cave floor; `--apply --aowx` restores AoWx's files. Not seen in game: the previews model the two draw modes as plain
+multiply and add.
+
+Launched from a hidden copy: `AoWz.exe` to the main menu and `AoWzEd.exe` to its main window, no error. Not tested in
+game (owner's rule 2026-11-22: launch only). Unproven: the strike, spares and effects in a real turn, routing round a
+cloud, the editor names and the event-log lines.
+
+The AoWzEd resource save of 2026-11-28 re-randomised the animation phase (the sequence's `i32 image`) in 7 of the 8
+records; `build_map_clouds_hss.py`'s verifier ignores that field (2026-11-29), so its dry run reads INSTALLED again.
+
 ## Open items
 
 - **Drill-dug caves (§13) await five owner rulings:** Drill only, or any Tunnelling + Construct
@@ -3058,10 +4004,8 @@ the far end, so only a tunneller can leave it until the Drill tunnels onward.
   non-empty, closing the 999-on-empty-roster edge case. Low priority — the everyday sighting this was
   originally chasing has a separate, fully mundane, already-vanilla explanation (wall/upgrade loyalty
   terms), and the empty-roster path itself is only reachable with a degenerate editor-authored race.
-- **Two rebellion design questions were never explicitly ruled
-  on** (§4.8): whether rebellion battle participants should be the main-hex garrison only or every army
-  on the city's footprint, and whether a crushed rebellion should carry any consequence (a loyalty
-  boost, a cooldown) beyond the rebels simply being dead.
+- **Whether a crushed rebellion should carry any consequence** (a loyalty boost, a cooldown) beyond
+  the rebels simply being dead was never ruled on (§4.8).
 - **Whether `map[+0x230]` (the persistent roster-RNG state, §2.1) is also consumed by map generation
   itself** was never traced — irrelevant to in-game day-1 roster rolling, but worth knowing before any
   future work touches the map editor's own generation path, since `build_sitedefender_vary.py` and

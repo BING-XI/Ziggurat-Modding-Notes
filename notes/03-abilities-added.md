@@ -39,7 +39,7 @@ canonical cross-project cave-ownership map is `12-re-toolchain.md`.
 | Hurl Flaming Skull — Hurl Boulder with physical, fire, death and wall damage (`0xBF`) | applied 2026-10-19 | `build_flamingskull.py` + `build_flamingskull_pfs.py` | AoWEPACK.dpl + AoWTCPCK.dpl + `Release/Ability.pfs` |
 | Wheeled — a road hex costs 2, not 3 (`0xC0`) | applied 2026-10-19 | `build_wheeled.py` + `build_wheeled_pfs.py` | AoWEPACK.dpl + `Release/Ability.pfs` |
 | Extra Shots — each missile shot 25 % for another, chaining (`0xC1`) | applied 2026-10-21 | `build_extrashots.py` + `build_extrashots_pfs.py` | AoWEPACK.dpl + AoWTCPCK.dpl + `Release/Ability.pfs` |
-| Rally — no-target battle ability: cures panic 50 %, +30 morale, radius 6 (`0xC2`, status `0xC3`) | applied 2026-10-21 | `build_rally.py` + `build_rally_pfs.py` | AoWEPACK.dpl + AoWTCPCK.dpl + AoWz.exe + `Release/Ability.pfs` |
+| Rally — no-target battle ability: cures panic 50 %, +30 morale, radius 6 (`0xC2`, status `0xC3`); v2 once per battle and per unit | applied 2026-10-21; v2 once per battle applied 2026-12-13 | `build_rally.py` + `build_rally_pfs.py` | AoWEPACK.dpl + AoWTCPCK.dpl + AoWz.exe + `Release/Ability.pfs` |
 | Skirmisher — an attack costs 12 moves, once per round (`0xC4`) | applied 2026-10-21 | `build_skirmisher.py` + `build_skirmisher_pfs.py` (+ `build_combatunit_slot.py`) | AoWEPACK.dpl + AoWTCPCK.dpl + `Release/Ability.pfs` |
 | Searing Aura — enemies within 2 hexes roll to catch fire each turn (`0xC5`) | applied 2026-10-21 | `build_searingaura.py` + `build_searingaura_pfs.py` | AoWEPACK.dpl + `Release/Ability.pfs` |
 | Mirror Image — multi-level I–XX; each image makes one strike or shot miss (`0xC6`) | applied 2026-10-21 | `build_mirrorimage.py` + `build_mirrorimage_pfs.py` (+ `build_combatunit_slot.py`) | AoWEPACK.dpl + AoWTCPCK.dpl + `Release/Ability.pfs` |
@@ -48,12 +48,22 @@ canonical cross-project cave-ownership map is `12-re-toolchain.md`.
 | Smoky Haze — enemies within 2 hexes roll to be poisoned each turn (`0xCA`) | applied 2026-10-22 | `build_smokyhaze.py` + `build_smokyhaze_pfs.py` | AoWEPACK.dpl + `Release/Ability.pfs` |
 | Stone Gaze — a facing enemy within 6 hexes may be petrified at its turn start (`0xCB`, status Petrified `0xCC`) | applied 2026-10-22 | `build_stonegaze.py` + `build_stonegaze_pfs.py` + `build_stonegaze_holders.py` | AoWEPACK.dpl + AoWTCPCK.dpl + `Release/Ability.pfs` + `Release/Unitres.pfs` |
 | Lucky — once per battle lethal damage leaves it at 1 HP (`0xC9`) | applied 2026-10-22 | `build_lucky.py` + `build_lucky_pfs.py` (+ `build_combatunit_slot.py`) | AoWEPACK.dpl + `Release/Ability.pfs` |
+| Thaumaturgy — multi-level I–VIII; +1 attack per level on every effect it inflicts (`0xCD`) | applied 2026-11-01 | `build_thaumaturgy.py` + `build_thaumaturgy_pfs.py` + `build_thaumaturgy_holders.py` (+ `thaum_chain.py`) | AoWEPACK.dpl + `Release/Ability.pfs` + `Release/Unitres.pfs` |
+| Channeling — multi-level I–IV; +10 casting points per level on a unit with Spell Casting (`0xCE`) | applied 2026-12-13 | `build_channeling.py` + `build_channeling_pfs.py` | AoWEPACK.dpl + `Release/Ability.pfs` + AoWz.exe (offers, column) |
+| Dread Aura — enemies within 3 hexes may panic at its turn start, attack 8/6/4 by distance (`0xCF`) | applied 2026-12-13 | `build_dreadaura.py` + `build_dreadaura_pfs.py` + `build_dreadaura_holders.py` | AoWEPACK.dpl + `Release/Ability.pfs` + `Release/Unitres.pfs` + AoWz.exe (column) |
+| Horror Shriek — a breath that deals no damage; each unit in the cone may panic, 15 vs RES (`0xD0`) | applied 2026-12-13; own art 2026-12-16 | `build_horrorshriek.py` + `build_horrorshriek_pfs.py` + `build_horrorshriek_fx.py` | AoWEPACK.dpl + AoWTCPCK.dpl + `Release/Ability.pfs` + `Images/TCombat/Objects/Shriek.ILB` + AoWz.exe + AoWzEd.exe (offers, column) |
+| Void Sickness — −3 maximum HP and −3 maximum MV per level (floors 1 and 5), each level 3 turns, at most 10; from Warp Party, Town Gate, Eldritch Strike (`0x66`–`0x68`, one per turn left) | applied 2026-11-02 | `build_voidsickness.py` + `build_voidsickness_pfs.py` (+ `build_pfs_typos.py` rows for the two spell cards) | AoWEPACK.dpl + `Release/Ability.pfs` + `Release/Spells.pfs` |
+| Eldritch Strike — a melee strike that lands adds a Void Sickness level unless resisted against attack 10 (`0x69`) | applied 2026-11-02 | `build_eldritch.py` + `build_eldritch_pfs.py` + `build_eldritch_holders.py` + `build_zigail_eldritch.py` (+ `build_heroic_options.py` for the Valkyrie) | AoWEPACK.dpl + `Release/Ability.pfs` + `Release/Unitres.pfs` + `User/Zig.ail` + AoWz.exe (offers, column) |
+| Mentor — held at 200 XP; a world-map click gives a party member 30 XP for 40 XP and all movement, and spends it (`0x86`) | applied 2026-11-05 | `build_mentor.py` + `build_mentor_pfs.py` | AoWEPACK.dpl + `Release/Ability.pfs` |
+| Thunderstrike — 13/10 lightning at 12 hexes, no flight; lands within 2 of its aim (10/7/4 % per hex), half damage around where it lands (`0x21`) | applied 2026-11-20 | `build_thunderstrike.py` + `build_thunderstrike_tc.py` + `build_thunderstrike_pfs.py` + `build_thunderstrike_units.py` | AoWEPACK.dpl + AoWTCPCK.dpl + `Release/Ability.pfs` + `Release/Unitres.pfs` |
+| Liberated — a thrall freed by its master's death carries a broken-chain status for the rest of the battle (`0x6E`) | applied 2026-11-27 | `build_liberated.py` + `build_liberated_pfs.py` + `build_liberated_art.py`; granted by `build_combatlog_breakfree.py`; overlay entry in `build_ankh_battlefield.py` | AoWEPACK.dpl + AoWTCPCK.dpl + `Release/Ability.pfs` + `Images/Combat.ILB` + `Images/_Combat.ILB` |
+| Ritualist speeds altars — each day an altar recharges, 50 % to advance 2 days instead of 1 while its owner's army on it holds a Ritualist (`0xAF`) | applied 2026-11-21 | `build_ritualist_altars.py` (+ `build_pfs_typos.py` card) | AoWEPACK.dpl + `Release/Ability.pfs` |
 | Copper Medal — rank ladder, stat bonus, icon | ✅ CONFIRMED WORKING (2026-07-30) | `build_copper_medal.py` | AoWEPACK.dpl + `Images/*Combat.ILB` |
 | Copper Medal — 4th ability-owner slot (copper bonus abilities) | 🔨 APPLIED, UNTESTED (2026-07-30) | `build_copper_medal.py` (`COPPER_GRANTS_ABILITIES=True`) | AoWEPACK.dpl + `AoWDevEd.exe` |
 | Heroic medal — tier×30, bluish-violet icon (id 9), ATK +4 DEF +2 DAM +3 RES +4 HP +10 MV +4 | applied 2026-10-20 | `build_copper_medal.py` (`HEROIC = 30`) + `build_heroicchoice.py` (`HEROIC_TOTALS`) | AoWEPACK.dpl + `Images/*Combat.ILB` |
-| Heroic choices — per-type options (≤3 abilities + 6 stat deltas), Heroic 1–3 tabs, AI draw, heroic window | applied 2026-10-20; the in-game path is unproven (below) | `build_heroicchoice_data.py` + `build_deved_heroicchoice.py` + `build_heroicchoice.py` | AoWEPACK.dpl + AoWz.exe + `AoWDevEd.exe` |
-| Ability-id ceiling — 4× `TCAI.EvalBattle` scans + item/hover banner popups | 🔨 APPLIED, UNTESTED (ladder at `0xB3`, 2026-09-01) | `build_abilityid_ceilings.py` | AoWTCPCK.dpl + AoWz.exe |
-| Ability-id ceiling — in-combat unit panel (`CreateTCAbList`) | 🔨 APPLIED, UNTESTED (ladder at `0xB2`, 2026-08-28) | `build_tcablist_ceiling.py` | AoWTCPCK.dpl |
+| Heroic choices — per-type options (≤3 abilities + 6 stat deltas), Heroic 1–3 tabs, AI draw, heroic window | applied 2026-10-20, window re-laid 2026-11-01; the column layout and the grant are unproven in game (below) | `build_heroicchoice_data.py` + `build_deved_heroicchoice.py` + `build_heroicchoice.py` | AoWEPACK.dpl + AoWz.exe + `AoWDevEd.exe` |
+| Ability-id ceiling — 4× `TCAI.EvalBattle` scans + item/hover banner popups | 🔨 APPLIED, UNTESTED (ladder at `0xD2`, 2026-12-15) | `build_abilityid_ceilings.py` | AoWTCPCK.dpl + AoWz.exe |
+| Ability-id ceiling — in-combat unit panel (`CreateTCAbList`) | 🔨 APPLIED, UNTESTED (ladder at `0xD2`, 2026-12-15) | `build_tcablist_ceiling.py` | AoWTCPCK.dpl |
 | `AbilTypes` relocation — 170→256-entry table, bound `{0,169}`→`{0,255}` | ✅ CONFIRMED WORKING (2026-09-02) | `build_abiltypes_relocate.py` | AoWTCPCK.dpl |
 
 The two id-ceiling scripts are QA-verified byte-for-byte and their triggering symptom ("Shield absent
@@ -115,7 +125,7 @@ feature that claims one), every one immediately preceded by `mov eax,ebx` — so
 total across the window `0x557BC000`–`0x557BD200`, and any free site works. **Sites already consumed
 and never to be reused:** `0x557675C4` (Assassin — outside the window, a *different* registration
 function, see below), and 23 repointed sites inside it (measured 2026-10-09, plus Wheeled, Extra Shots, Rally, Skirmisher, Searing Aura, Mirror Image, Mental Discipline, Rime Aura, Lucky, Smoky Haze and Stone Gaze): `0x557BC9E9` (Path of
-Sand), `0x557BCC9B` (Stone Gaze + Petrified), `0x557BCCB2` (Smoky Haze), `0x557BCCC9` (Lucky), `0x557BCCE0` (Rime Aura), `0x557BCCF7` (Mental Discipline), `0x557BCD0E` (Mirror Image), `0x557BCD25` (Searing Aura), `0x557BCD3C` (Skirmisher), `0x557BCD53` (Rally + Rallied, 2026-10-21), `0x557BCD6A` (Extra Shots, 2026-10-21), `0x557BCD81` (Wheeled, 2026-10-19), `0x557BCD98` (Razor Plate), `0x557BCDAF`, `0x557BCDC6` (Liquid Body), `0x557BCDFB`,
+Sand), `0x557BCB9E` (Mentor, 2026-11-05), `0x557BCBB5` (Eldritch Strike, 2026-11-02), `0x557BCBCC` (the three Void Sickness stacks, 2026-11-02), `0x557BCC9B` (Stone Gaze + Petrified), `0x557BCCB2` (Smoky Haze), `0x557BCCC9` (Lucky), `0x557BCCE0` (Rime Aura), `0x557BCCF7` (Mental Discipline), `0x557BCD0E` (Mirror Image), `0x557BCD25` (Searing Aura), `0x557BCD3C` (Skirmisher), `0x557BCD53` (Rally + Rallied, 2026-10-21), `0x557BCD6A` (Extra Shots, 2026-10-21), `0x557BCD81` (Wheeled, 2026-10-19), `0x557BCD98` (Razor Plate), `0x557BCDAF`, `0x557BCDC6` (Liquid Body), `0x557BCDFB`,
 `0x557BCE30`, `0x557BCE65`, `0x557BCE9A`, `0x557BCECF` (Shield), `0x557BCF04` (Caster Cost, all four),
 `0x557BCF39` (Drillmaster), `0x557BCF6E` (Magebane). Ranged attacks register in a different routine,
 `0x5576F2EC` (EBX = the control there too); its `call RegisterAbility` sites `0x5576F7E2` and
@@ -194,49 +204,48 @@ followed by any call) found code for most gaps but none for `0x52`, `0x53`, `0x5
 claimed id has an `Ability.pfs` record or an `AbilTypes` byte. **2026-10-25: `0x5B` (Enmity of Nine
 Hells' enchantment), `0x4E` and `0x4F` (Dwarven Satchels' enchantment and its flask) taken**;
 `re_tools/idladder.py` found `0x4E`/`0x4F` only inside generic range ladders, and `0x4F` now has an
-`AbilTypes` byte (2). A gap id needs no loop-ceiling bump. Free above the
-current max, under the hard ceiling described next: `0xCD` (1 id). Roughly **32 stateful
-slots** and, if the untested bit-only band below turns out to be sound, another **50 passive** slots
-— that is the shape of the budget, not a number to bank on unchanged.
+`AbilTypes` byte (2). **2026-11-02: `0x66`–`0x68` (the three Void Sickness stacks) and `0x69`
+(Eldritch Strike) taken**: `re_tools/abquery.py` finds no ability query for them in any of the three
+modules, the immediates that do feed calls are spell ids 102–105, and their `AbilTypes` bytes are 0.
+`idladder.py` hits for them in AoWTCPCK are spell-id switches (`TCAI.EvalAll`, the Death/Water spell
+aliases at `0x0043E8xx`). **2026-11-05: `0x86` (Mentor) taken**: no ability query in any of the
+three modules, `AbilTypes` 0 in both tables; `idladder.py` against `0x85`/`0x87` hits only bytes
+inside class-info blocks (`TRefugeAG`, `TChangeSongMoveOnEvent`). `0x97` went to Spectral Wings
+(2026-10-27). **2026-11-09: `0x85` (Inspiration's enchantment) taken**: no `Ability.pfs` record, no
+registration, no ability query in any of the three modules; its `idladder.py` hits are the same range
+switches `0x86` hit. **2026-11-17: `0x87` (Martyr's Flame's enchantment) taken**: no `Ability.pfs` record, no registration, no ability query in any of the three modules, its `idladder.py` hits the same range ladders, and the launch raised no collision. **2026-11-20: `0x21` (Thunderstrike) taken**: no `Ability.pfs` record, no registration, no ability query in any of the three modules (`abquery.py`), `idladder.py` hits only generic range ladders, and the launch raised no collision. **2026-11-27: `0x6E` (Liberated) taken**: `abquery.py` finds only its own two queries (`0x558A70D6`, `0x558A74CD`), `idladder.py` hits only generic range ladders and an AI switch over listed attack abilities (`TCAI.CheckUnit+0x846`, fed by `AbilTypes`, where `0x6E` is 0), and the launch raised no collision. **No gap id is left below `0xCD`.** A gap
+id needs no loop-ceiling bump. New ids now go above the top: `0xCE` Channeling, `0xCF` Dread Aura and `0xD0` Horror Shriek
+(2026-12-13), and `0xD1` Spirit Sight (2026-12-15), so the next is `0xD2`, and every new top id needs both LADDERs bumped (next section).
 
-**The hard ceiling — corrected.** The original derivation called `id ≤ 0xCD`
-(205) a **save-format** limit. That is false, and the correct mechanism matters because it changes
-what "untested" means here: `Engine.TPropertyTable.SaveToStream @0x5550FD0C` (`Enginep.dpl`) tests
-`tag > 0x7F` or `offset > 0xFF` at `0x5550FD32` and, when either is true, writes a **wide** `(u32
-tag, u32 offset)` entry instead of the narrow one, flagging the record header with `or al, 0x80`.
-`Release/Unitres.pfs` already round-trips wide keys past `0x11D` in the wild — **the container
-format itself has no id ceiling**. What actually produces `0xCD` is narrower and more local:
-`TAbilityOwner.ReadWrite @0x5574F318` serialises each per-owner ability-*data* record (the kind
-multi-level/stateful abilities like Leadership or Spellcasting carry) under a property tag computed
-as `0x32 + abilityID` (`add eax, 0x32 @0x5574F484`), and that computed tag is what gets compared and
-stored as a byte *within this one function*, independent of the generic wide-encoding escape. So
-`0x32 + id ≤ 0xFF ⇒ id ≤ 0xCD` is real, but it is a **convention specific to
-`TAbilityOwner.ReadWrite`**, not a property-table format limit — and **nothing above `0xCD` has
-actually been run in-game**, so treat that band as *untested*, not proven-safe, in either direction.
-Verified empirically against a real owner's property table in `Release/Unitres.pfs` (file offset
-`0x87C`): `05 | 02 00 | 03 04 | 31 0a | 52 1a | 60 26` decodes as `count, (tag,offset)×5`, with tag
-`0x52` = id `0x20` (Marksmanship) and tag `0x60` = id `0x2E` (Leadership) — `0x32 + id` confirmed on
-two known ids.
+**No save-tag ceiling (corrected 2026-12-13).** Earlier notes put a hard ceiling at `0xCD` for
+abilities with a per-owner data record (the multi-level ones), because `TAbilityOwner.ReadWrite
+@0x5574F318` files that record under property tag `0x32 + id` (`add eax, 0x32 @0x5574F484`). The tag is
+never a byte: ReadWrite passes it as a dword to the stream's `rwCreateEObject` (VMT `+8`);
+`Engine.TPropertyTable.Add @0x5550FEBC` and `FindOffset @0x5550FE70` keep dwords; `SaveToStream
+@0x5550FD0C` writes a wide `(u32 tag, u32 offset)` entry when `tag > 0x7F` or `offset > 0xFF`
+(`0x5550FD32`, record header `or al, 0x80`); `LoadFromStream @0x5550FC3C` reads wide entries back.
+`Release/Unitres.pfs` already holds wide keys past `0x11D`. Channeling (`0xCE`, tag `0x100`) is the
+first multi-level ability above `0xCD`. Unproven: no save holding a Channeling level has been loaded
+back in game, nor one holding Spirit Sight's `0xD1` enchantment data. The tag layout, checked on a real owner in `Release/Unitres.pfs` (file offset `0x87C`):
+`05 | 02 00 | 03 04 | 31 0a | 52 1a | 60 26` is `count, (tag, offset) × 5`, tag `0x52` = id `0x20`
+(Marksmanship), `0x60` = id `0x2E` (Leadership).
 
 **What is NOT the limit — everything else auto-grows:** the registry itself (`GetAbility
 @0x557501C0` is a bounds-checked `TList`, `RegisterAbility` grows it and nil-pads); the per-owner
 ability *bitset* (`SetAbSet @0x5574E0BC` auto-grows on `id >= count`, asserting only against
 `0x7FFFFFF`); the bitset's own serialisation (count under tag 2, bits under tag 3 as raw
-`(count+7)/8` bytes, width scales with the highest id set). Consequence: a **bit-only** passive
-(no per-owner data record — every feature in this file except the multi-level abilities in
-`02-abilities-modded.md`) is not bound by the `0xCD` figure *in principle*. It is untested above
-`0xCD` regardless; a full save/load round trip (and an MP sync test if relevant) is the thing that
-would settle it, and as of this writing nobody has run one.
+`(count+7)/8` bytes, width scales with the highest id set). Dread Aura (`0xCF`, 2026-12-13) is the
+first bit-only passive above `0xCD`; its holders' bitsets grow to `0xD0` bits. Horror Shriek (`0xD0`,
+2026-12-13) is bit-only too (an active ability with no data record); its holders' bitsets grow to
+`0xD1` bits. Spirit Sight (`0xD1`, 2026-12-15) is an enchantment ability with data; its holders'
+bitsets grow to `0xD2` bits.
 
-**Recommended range for a new stateful ability today: `0xCD` (1 id)**, above
-everything registered and under the hard ceiling. This shrinks by one every time any feature —
-inside or outside this file — claims an id; re-measure, do not quote it even from this paragraph.
-Freeze the chosen id before shipping: ids are serialised into saves as bitset indices and every MP
+Freeze a chosen id before shipping: ids are serialised into saves as bitset indices and every MP
 peer must run byte-identical binaries.
 
 ### The tactical-AI / UI ceiling — a second, independent constraint
 
-This is unrelated to the `0xCD` save-tag ceiling above; it governs whether an id is *visible and
+This is a separate constraint; it governs whether an id is *visible and
 usable in tactical combat*, and it bit this project in-game on 2026-09-01.
 
 Vanilla's highest ability id was `0xA9`, so every "iterate ids 1..N, ask `GetAbilityEnabled`" loop
@@ -366,6 +375,9 @@ ability has to become offerable at level-up, which takes five steps:
 4. A column in `build_scripts/herodlg_cats.py`; without one it lands under Magic.
 5. `build_heroskill_race.py --apply` and `build_herodlg_columns.py --apply` (both bake into
    `AoWz.exe`), then rebuild the manual.
+6. For the editor's ability columns: `build_deved_abcolumns.py --apply` (its dry run reads OLDER TABLE
+   and names the id), then `build_zigeditor.py --apply`. Without it the editor lists the ability
+   under Magic (`08-editor.md` §19).
 
 Worked example: Razor Plate (`build_razorplate_pfs.py`).
 
@@ -1045,7 +1057,7 @@ against that ceiling, not truncated; and the record's trailing 4-byte CRC must b
 `build_scripts/build_caster_cost.py`. Each ability **cuts the initial casting cost of one spell
 family by 40%** (×0.6, `imul ebx,ebx,0x999A / shr ebx,16` = ⌊3x/5⌋ exactly for x < 32768;
 owner ruling 2026-09-25, was `shr ebx,1` = 50%; 🔨 APPLIED, UNTESTED — in-game: a 60-mana
-Conjurer spell costs 36, a 25-mana one 15) and does nothing else — no damage change, no upkeep change, no research-cost change, no
+Conjurer spell costs 36, a 25-mana one 15) and does nothing else (Ritualist also speeds altars since 2026-11-21: "Ritualist speeds altars" below) — no damage change, no upkeep change, no research-cost change, no
 icon, no level table, no per-owner data record (all four are plain bit-only passives).
 
 | ability | id | family (spell classes) | count | intended cost (cave) | **live cost** (`Ability.pfs` tag 6) |
@@ -1317,6 +1329,16 @@ the one layout definition.
   at runtime; the four `[res + tab*4 + 0x38]` lookups resolve tabs 4–6 to the option owners, so the
   same Edit button and Ability Editor work unchanged; six stat spinners beside the list; the Ability
   Editor's Add refuses a fourth distinct ability while it is open for a Heroic tab.
+- **Editor readout** (`build_deved_powerlevel.py`, 2026-12-13, the owner's request): on each Heroic
+  tab a label under the spinners, "Powerlevel: 4.25", the option's worth by
+  `14-ability-ratings.md` in whole twenty-fourths of a point, worked out again on every fill, on a
+  spinner change and on the Ability Editor's return. A readout only: nothing is saved with the unit
+  and the game does not read it. The script's table is read back against the ratings file on every
+  run, and `--apply` refuses while they differ. `08-editor.md` §26. 2026-12-14: the first build
+  raised C000001D on opening a unit (its hook had taken the tab fill's tail); fixed and the open
+  path proved in a hidden copy, and the readout seen working there the same day: right figures on
+  four units, the label hiding on None, the refresh on a spinner change and on the Ability Editor's
+  return. Its paint was not captured (no pixel capture in that harness).
 - **Unit state**: `TUnit +0x3F` (vanilla's dead byte) — option taken in bits 0–1, "announced" in
   bit 7 — saved as tag `0x24` from inside the vanilla `TUnit.ReadWrite` body.
 - **Rules** (`build_heroicchoice.py`, DLL): at the owner's `NewTurn` a pending unit with one option
@@ -1333,10 +1355,17 @@ the one layout definition.
 - **Window** (`build_heroicchoice.py`, exe): a clone of `TPartyJoinDlg` that keeps the donor's class
   name, so it loads the donor's own DFM — no resource added — with its own method table. The
   marked event is routed there by retargeting `TheMapExecuteEventLog`'s `call THeroUpgradeDlg.Setup`
-  at `0x0044F1F3`. Options are the memo lines; the buttons are the options in order (two options:
-  Left and Right); Close and Esc defer. ⚠ The donor's own painters call the event's `vmt+0x78`,
+  at `0x0044F1F3`. The buttons are the options in order (two options: Left and Right); Close and
+  Esc defer. Since 2026-11-01 (owner: icons and numbers for stats, words only for abilities, rows
+  like the level-up dialog's) each option is a column above its button, painted in the donor's
+  `U1PreDraw` on the unit-strip frames U1–U3: the level-up lists' striped texture (GenericT 19), one
+  ability name per 17-px row, then each non-zero delta as its stat icon and a signed number, three
+  to a row. The dialog is 303 high (vanilla 270), fixed, so a re-open while it is up never resizes
+  it; the memo and U4–U8 are hidden. ⚠ The donor's own painters call the event's `vmt+0x78`,
   which on `THeroUpgradeEventLog` is the class-name text: the clone's face painter joins the
-  donor's body after that call, its unit-strip handlers are no-ops.
+  donor's body after that call. ⚠ `TInterfaceIL.DrawILT` is not imported by the exe; the cave
+  reaches it from the `TInterfaceIL` class import plus the fixed distance between the two
+  `aowInt.dpl` exports (asserted by the script).
 - **Authored data — Spell Casting option** (`build_heroic_spellcasting.py`, `Unitres.pfs` only,
   owner's rule 2026-10-20): every unit type with Spell Casting has option 1 = Spell Casting one level
   above its own (32 types; the Charlatan's was the owner's). Left empty at the cap of 5: Yaka Avatar,
@@ -1346,7 +1375,118 @@ the one layout definition.
   for every race, applied race by race with `--only <ids>` when the owner says so. Humans (ids 1–10)
   applied 2026-10-30 and then edited by the owner, whose edits define the design standard
   (`13-heroic-options-standard.md`). Azracs (ids 18–30, 274) redrafted to that standard and applied
-  2026-10-30 for the owner to edit. The other races are drafted, not applied, and predate it. Only empty slots are filled; the owner's own options stay.
+  2026-10-30 for the owner to edit. Lizardmen (ids 54–66) redrafted and applied 2026-12-10 at his
+  word, with their gold-medal additions (below). The same day the Azrac Javelineer's option 3 went
+  from Parry + Shield to Assassin + Marksmanship 6 and the Lizardman Javelineer's from Poison
+  Strike + Parry (DEF +1) to Marksmanship 8 (owner: a javelin neither parries nor is a shield):
+  `--undo --only 28,66` with the old rows, then `--apply` with the new. Undead (ids 198–206, 220,
+  248, 249) redrafted and applied the same day; no Lucky for them (owner: too positive for the
+  already dead), Reforming Flesh carries "will not stay down". On 2026-12-11 the owner asked for
+  every remaining empty slot to be filled without per-race drafts: the Frostlings, Elves,
+  Halflings, Dwarves, Highmen, Dark Elves, Orcs and Goblins, the Independents, the war machines and
+  the ships were redrafted to the standard and applied (127 types, 339 slots), and the Gold and
+  Black Dragons got their Spell Casting 3 option 1, which they lacked because they gained Spell
+  Casting after that rule was applied. A machine or ship without Strike (Battering Ram, Plated
+  Ram, Drill, Builder, Supply Caravan, Cog) has two options, Razor Plate with DEF +2 MV −4 and
+  Lucky with MV +4, as the Turtle Ram; those 8 third slots, the two rams' included, are the only
+  empty ones left. Dispel Magic and Leadership are in no option: their sub-records use their own
+  data classes (`0x202CD`, `0x202CE`), which the script does not write. Only empty slots are filled;
+  the owner's own options stay.
+- **Rebalance against the ratings** (`build_heroic_rebalance.py`, `Unitres.pfs` only; the owner's
+  review from 2026-12-12, race by race at his word). `14-ability-ratings.md` is the weighing scales.
+  `build_heroic_options.py` fills empty slots only, so a change to a filled slot goes through this
+  script: its table holds, per slot, what it held at the owner's approval (BEFORE, the guard) and
+  what it is to hold (AFTER). The guard is by content — the (ability, level) set and the six deltas,
+  read back from the file — never by bytes: AoWzEd re-saves an owner that holds Mirror Image or
+  Thaumaturgy levels with the level record's tag above `0x7F` as a wide directory entry, where
+  `owner_bytes` writes it small (23 slots by 2026-12-13; the engine reads both). A slot edited since
+  the approval is reported and left alone. `--undo` is the same guard reversed, and byte exact: an
+  owner the editor had saved is restored in its form (`EDITOR_SAVED`). A new content passes
+  `build_heroic_options.py`'s writer rules first, and that script's `OPTIONS` rows are kept equal to
+  AFTER, so it reads a rebalanced slot as its own. **Goblins (ids 180–189), applied 2026-12-13:**
+  13 of the race's 30 options change, 17 stay. Spearman: Monster Slaying DAM +1 (HP +4 off); Parry
+  DEF +1 (was bare armour); Assassin + Fearless (Rally out — owner 2026-12-12: not appropriate,
+  "something like assassin instead"). Darter: Assassin + Marksmanship 5 (was 6; it reaches IV in its
+  Always set). Shaman: Smoky Haze + Thaumaturgy 3, DEF +1 (was Mantle of Gloom, RES +1); Rally +
+  Lucky without the RES. Wolf Rider: Poison Strike + Skirmisher. Troll: Lifestealing ATK +1;
+  Marksmanship 6 (was Extra Shots with its malus). Karagh: Lifestealing alone; Magic Protection +
+  Mental Discipline, DEF +1 (was RES +2). Big Beetle: Razor Plate, DEF +2, MV −4 (was bare armour).
+  Butcher: Cause Fear ATK +1. Every HP +4 and every RES delta of the race came off; Rally stays only
+  on the Shaman, the tribe's leader-figure. The same day the owner moved two ratings (Round Attack
+  4 → 3, Lifestealing 2.5 → 3.5; one point each, the step the session's). Found the same day, not
+  this change's: `build_thaumaturgy_holders.py`'s dry run ends `[ERR] an owner directory does not
+  rebuild byte for byte`, its byte-exact round-trip meeting the editor's wide form on the
+  Charlatan's and every shaman's rank owners. Unproven in game: the new contents in play (the
+  option grant itself is still unproven, above).
+  - **The same evening, at his word, on two rulings of his** (Skirmisher only for a unit with a
+    ranged attack; Entangle and Entangle Strike are Life-themed — `13-heroic-options-standard.md`,
+    "Rulings of 2026-12-13"): 20 options on 10 unit types, written 20:13. *Goblins, the two options
+    that broke the first ruling:* Wolf Rider 3 is back at its draft, Poison Strike ATK +1 — the row
+    keeps the content it held between the two as its fourth element (`EARLIER`), so a slot changed
+    twice is one row and `--undo` still means "before this script touched it"; Wyvern Rider 1 True
+    Seeing + Concealment, MV +4; Wyvern Rider 3 Poison Darts + Marksmanship 5 + Skirmisher, its
+    DEF +1 off. *Undead, the three options martial, rogue, magic where the type fits it:* Archer
+    Marksmanship 6 / Wall Climbing + Skirmisher / Reforming Flesh; Knight Unholy Champion, DAM +1 /
+    Mantle of Gloom + Concealment, MV +4 / Dread Aura; Swordsman Death Strike, ATK +1 / Assassin +
+    Concealment, MV +4 / Mental Discipline, RES +2; Hell Hound Charge, ATK +1 / Skirmisher, MV +4 /
+    Fire Breath + Marksmanship 3; Reaper Death Strike, ATK +1 / Invisibility, MV +2 / Thaumaturgy 3;
+    Bone Horror Round Attack, ATK +1 / Skirmisher, MV +4 / Smoky Haze + Thaumaturgy 2; Mummy Smoky
+    Haze, DEF +1 / Lifestealing / Reforming Flesh; Skull Thrower Marksmanship 6. The Doom Priest,
+    the Wraith and the Bone Ram stay as drafted, and the Demon is his own. Skirmisher after a breath
+    is by the engine's own table: Black Breath is attack category 5, and the Skirmisher hook keeps
+    the moves for every category but 0 and 4 (read from the live `AoWTCPCK.dpl`, `0x00469440`).
+    `Unitres.pfs` 192564 B (md5 `64c7dd87e6795ca741360f30129b707f`) → 192546 B
+    (`624dc5b875c57fcb64376fb95d625c30`); ten records differ, heroic tags only; `--undo` gives the
+    same bytes from the file before and after. Not tested in game.
+  - **The same evening, the ten options of other types that broke the Skirmisher ruling**, at his
+    word to change all ten at once: Frostling Sherpa 1 Forestry + Vision 5, MV +4; Swamp Wyvern 1
+    Night Vision + Concealment, MV +4; Unicorn 3 Invisibility, MV +2; Halfling Cockatrice Hussar 1
+    Vision 5, ATK +1, MV +4; Valkyrie 2 Magic Protection + Mental Discipline; Black Spider 1
+    Assassin + Concealment, MV +2; Water Elemental 3 Fearless + Magic Protection (its old Swimming
+    granted nothing: Liquid Body swims); Great Eagle 2 Night Vision + Vision 9, MV +4; Fairy Dragon
+    3 Thaumaturgy 3; Azrac Scorpion Man 2 Assassin + Concealment, MV +4. Two rulings came with his
+    word and changed three of the proposals: True Seeing is a magical ability, not mundane sight,
+    and the Fairy Dragon has Lucky from its base (`build_base_abilities.py`, next entry). The
+    Sherpa's and the Hussar's Vision options are `build_heroic_rebalance.py`'s, not
+    `build_vision_levels.py`'s. `Unitres.pfs` 192546 B (`624dc5b875c57fcb64376fb95d625c30`) →
+    192542 B (`cd00f1e3ab85c8fe928aa1fdfccefa48`); an audit of the file then finds 35 Skirmisher
+    options and none on a unit without a ranged attack. Still open at the end of the day: the Goblin
+    Wyvern Rider's option 1 holds True Seeing beside Concealment, written earlier that evening
+    before the ruling; four gold medals and the Dwarf Mole's option 2 carry First Strike. Not tested
+    in game.
+- **Authored data — base abilities** (`build_base_abilities.py`, `Unitres.pfs` only, from 2026-12-13;
+  the sibling of `build_gold_medals.py` for the base owner, tag `0x19`). A row adds single-level
+  abilities to what a unit has from the start, with `build_gold_medals.add_bits`: the bit is set
+  and the size grows to fit, every other tag of the owner kept. Refused: a levelled ability; one
+  the type already holds on base; one it gains on a medal or in its Always set; one a heroic option
+  grants. The guard is by content, as `build_heroic_rebalance.py`'s, and `--undo` restores the
+  original bytes. **Fairy Dragon: Lucky**, the owner's word the same day ("Fairy Dragon should get
+  Lucky at base"), on a heroic option of its that had been proposed with Lucky in it.
+  `Unitres.pfs` 192542 B (`cd00f1e3ab85c8fe928aa1fdfccefa48`) → 192549 B
+  (`5c09f2ba4c69034afd0d62029b1d4efc`); only its base owner changed, 56 → 63 B. Units already on
+  a map keep what they were created with. Not tested in game.
+- **Authored data — gold medals** (`build_gold_medals.py`, `Unitres.pfs` only, from 2026-12-10;
+  owner: many units' gold and heroic options were "empty or uninspired"). The gold owner (tag
+  `0x1F`) is a delta over base, Copper and Silver. The script only adds single-level abilities to
+  it, race by race with `--only`. It keeps every gold ability already there: the owner's racial
+  signatures (Razor Plate on Orcs, Magic Bolts on Elves and Dark Elves, Wall Crushing on Dwarves,
+  Cause Fear on Undead, True Seeing on Highmen, the terrain concealments) and the holder scripts'
+  abilities. Rule (proposed with the Lizardmen, whose draft the owner approved): where gold adds nothing, or
+  only a level step or a concealment, add one ability tied to the unit's role, smaller than a
+  heroic option; no option repeats what gold gives; never Shield. `ORIG_GOLD` embeds each changed
+  gold owner (`--capture`), so `--undo` is byte-exact and skips any record re-saved in the editor
+  since. Lizardmen 2026-12-10: Archer and Javelineer Monster Slaying, Lurker First Strike, Giant
+  Slug Fearless, the three turtles and the Basilisk Regeneration. Undead 2026-12-10: the melee
+  undead keep the owner's Cause Fear; the five whose attack cannot carry it (Archer, Doom Priest,
+  Reaper, Skull Thrower, Bone Ram) gain Mental Discipline, so from gold on Turn Undead, Possess and
+  the command abilities do not touch them (owner chose this over leaving their gold as it was);
+  Bone Horror Extra Strike, Wraith Cold Strike, Mummy Cause Fear. Unproven in game: Regeneration on
+  the Turtle Ram, whose unit type is machine (the Undead Bone Ram, also a machine, has it on its
+  base).
+- **Audit, 2026-12-10**: 418 of 537 option slots were empty; 37 types gained nothing at gold and 62
+  only a level step or a concealment. After the fill of 2026-12-11: 8 option slots empty (above);
+  gold is unchanged since the Undead: 33 types with nothing at gold and 50 with only a level step
+  or a concealment.
 - ⚠⚠ **Every load wiped every option until 2026-10-20 (fixed).** Right after each load,
   `TAoWEngine.TranslateEObjectFromFile` streams every resource through a
   `TTranslateStorageStream` (StorageMode `0x15`, no data, strings only). `cave_rw` took bit 0 as
@@ -1367,14 +1507,53 @@ the one layout definition.
   `RNG_SITE` stayed put; no draw. The manual lists it as "Heroic (always)" with the options.
 - **Authored data — Always** (`build_heroic_progressions.py`, owner's rule): one level past Gold of
   every multi-level ability except Spell Casting whose level rises over base → Copper → Silver →
-  Gold, within its cap; flat abilities (a Shaman's Marksmanship) are not progressed. 86 types: mostly
-  Marksmanship, also Vision (16), Dispel Magic (11), Turn Undead (4 below the cap) and one
-  Leadership (Human Archer 1 → 2). Records are copied from the unit's own highest rank, so Dispel
+  Gold, within its cap; flat abilities (a Shaman's Marksmanship) are not progressed. 84 types
+  (2026-11-05): Marksmanship (80), Vision (13), Dispel Magic (10), Turn Undead (3 below the cap) and
+  one Leadership (Human Archer 1 → 2). Records are copied from the unit's own highest rank, so Dispel
   Magic keeps its class (`0x202CD`, level in tag `0x0B`).
 - Proved: all three scripts round-trip byte-identically from vanilla on scratch copies; relocfix
   audit 0; RNG audit unchanged. Unproven: the Always tab and the in-game grant (not run).
+- **The Always set is gone** (owner, 2026-12-15: "the 'Always' levelup ... was a mistake ... it's
+  okay to get rid of it, so that guaranteed progression stops at gold. Instead, progression of
+  multi-level abilities will be one of the heroic options"; `13-heroic-options-standard.md`). The
+  two bullets above stay as that feature's record. The same day, at his word ("Go ahead an delete
+  'always'"):
+  - Game: the grant, the day-1 re-grant and the two wrappers left `build_heroicchoice.py`; its
+    NewDay / NewTurn hooks go to `cave_newday` / `cave_newturn` again and `0x558B16D0..0x558B17FF`
+    is free. The cave layout moved, and `build_voidsickness.py` holds two of its hook cells, so it
+    went down the chain and up: `build_thaumaturgy.py --undo`, `build_eldritch.py --undo`,
+    `build_voidsickness.py --undo`, `build_heroicchoice.py --undo` (old source), `--apply` (new),
+    then the three `--apply` in reverse, each INSTALLED after. AoWz.exe byte-identical; AoWEPACK.dpl
+    `95c0de8a…` → `3f02cbdc…`, 268 bytes (the Always block zeroed, the two cells). Relocfix audit 0;
+    RNG audit unchanged.
+  - Data (`build_heroic_always_off.py`, new): 87 sets off (84 ladder; 3 authored: the Human
+    Charlatan, the Kobold, the Demon) and 41 Marksmanship options on 41 types down one level, so
+    that none changed worth — each had been costed against the Always level. The Yaka Avatar's
+    options 2 and 3 stayed at VI, which its set already gave. `Unitres.pfs` 192549 → 187692 B, md5
+    `5c09f2ba…` → `7757629e…`; `--undo` gives the first back byte for byte (dry run on the live
+    file). `build_heroic_progressions.py` is retired (a forward run stops with RETIRED). Writers
+    that counted the set stopped: `held()` in `build_heroic_options.py` (37 of its rows went down
+    with the data), `build_heroic_rebalance.py`'s five rows, `build_vision_levels.py`,
+    `build_thaumaturgy_holders.py`, `build_gold_medals.py`, `build_base_abilities.py`,
+    `build_thunderstrike_units.py`. The data layer (`build_heroicchoice_data.py`) is unchanged: it
+    still creates, loads and saves the fourth owner, and 92 records carry an empty tag `0x36`.
+  - Editor: the Always tab left `build_deved_heroicchoice.py` (no caption is added; an index of 7
+    or more gets the vanilla read) and the Powerlevel readout (`build_deved_powerlevel.py`) counts
+    the four rank owners. Old `--undo`, new `--apply`, `build_zigeditor.py --apply`, for both.
+    `AoWDevEd.exe` `fd016ce8…` → `b11dee7c…` (2222 bytes in the tab script's window, 1228 in the
+    readout's, one displacement byte at each of ten hook sites); `AoWzEd.exe` `3cb1012d…` →
+    `e6c74322…`. The tab script's `kill_aow` ran `taskkill` on every system, and its `--apply`
+    stopped on Linux before writing (for about three minutes `AoWzEd.exe` was rebuilt from a source
+    without the Heroic tabs and the readout); fixed to close by pid there, as the readout's does.
+    The manual builder no longer makes a "Heroic (always)" line (republished with the next "update
+    the mod").
+  - Proved by launch only: `AoWz.exe` and `AoWzEd.exe` to the main window from a hidden copy.
+    Unproven in play: that a unit turning Heroic gets its option alone. An old save keeps what its
+    heroic units were granted (the owner: "a bit scuffed").
 
-⚠ **Undo order:** `build_heroicchoice.py` → `build_deved_heroicchoice.py` (then
+⚠ **Undo order:** `build_deved_powerlevel.py` while it is installed (2026-12-13: it grows the form
+at `build_deved_heroicchoice.py`'s H1 site, which that script then reads as foreign) →
+`build_heroicchoice.py` → `build_deved_heroicchoice.py` (then
 `build_zigeditor.py --apply`) → `build_heroicchoice_data.py`, all before touching
 `build_copper_medal.py`'s HEROIC, `build_haste_moves.py`, `build_spellcast_multiturn.py` or
 `build_medal_hpmv.py` (all four are chained or read). The DLL and exe halves of
@@ -1384,10 +1563,11 @@ under an unpatched exe opens the hero level-up dialog on a plain unit.
 **Proved:** both `--undo`/`--apply` round trips byte-identical; `build_relocfix.py --audit` 0;
 `rng_audit.py --owners` lists the draw as `ok`; the editor live-tested (seven tabs, per-option
 spinners, the three-ability cap with levelling still allowed, OK/reopen keeps every option,
-emptying them clears, Cancel discards); `AoWz.exe` starts and stays up. **Unproven — needs the game
-played:** the event raise, the window, the token and the grant; the AI draw; the day-1 re-grant.
-First suspects if it misbehaves: the clone's lazily created `TDataModule` (DFM cross-form references),
-and the event queue stalling if the window never fires the stored callback.
+emptying them clears, Cancel discards); `AoWz.exe` starts and stays up. The event and the window
+showed in the owner's game on 2026-11-01 (his screenshot of the text layout, which overflowed and
+was replaced that day by the columns). **Unproven — needs the game played:** the column layout,
+the token and the grant; the AI draw; the day-1 re-grant. First suspect if it misbehaves: the
+event queue stalling if the window never fires the stored callback.
 
 Driving the editor from a test (2026-10-20): `GetWindowText` on another process's edit returns a
 cached caption — send `WM_GETTEXT`; a raw `WM_SETTEXT` on a `TSpin` fires no `OnChange` (its edit is
@@ -1408,8 +1588,8 @@ project's history, to be a statement about a moment in time rather than a safe a
 | site | live behaviour |
 |---|---|
 | `SummonSpells.TSummonSpell.SetupSummonSpellTE @0x557E4484` | entirely replaced by `jmp 0x5580C500`; the cave makes summon unit id `0xE4` spawn `RandInt(5)+3` copies for one mana payment |
-| `0x557885EC` (reached from `TLeader.GetPowerGeneration @0x5578B461`) | the Spellcasting mana-income ladder, currently 10/20/40/60/90 (vanilla was level×5+5) |
-| `0x5580BF00` (reached from `THero.GetCastingPointsMax @0x55788639`) | the casting-points ladder, currently 10/20/40/60/90 (vanilla was level×10) |
+| `0x557885EC` (reached from `TLeader.GetPowerGeneration @0x5578B461`) | the Spellcasting mana-income ladder; owned since by `build_spellcast_manares.py` |
+| `0x5580BF00` (reached from `THero.GetCastingPointsMax @0x55788639`, now through Channeling's cave) | the casting-points ladder; owned by `build_spellcast_points.py` since 2026-12-13, back to vanilla's level × 10 |
 
 The summon multiplier is directly material to Conjurer: one summon spell already yields 3–7 units
 for a single (now-halved) mana payment, so the discount compounds with an existing multiplier that
@@ -1469,6 +1649,9 @@ Weakness: Embrittled `0xB2` already doubles physical damage.
   list kept, mask `7F 02`, no tag 6.
 - **Ceiling LADDERs:** `build_abilityid_ceilings.py` / `build_tcablist_ceiling.py` → `0xBA`.
 - **Names:** `re_tools/ability_names.py` `MODDED`.
+- **AoWx's weaknesses:** `build_aowx_weaknesses.py` (2026-12-11) loads AoWx's Lightning, Magic,
+  Poison and Death Weakness ids (`0x53`/`0x54`/`0x55`/`0x85`) as `0xB5`–`0xB8`. Undo it before this
+  script (`11-engine-internals.md`, "AoWx's weakness abilities").
 
 **MP:** no draw is added or moved; only amounts and thresholds change.
 
@@ -1602,7 +1785,8 @@ Unitres 256's base owner, "for now"), as vanilla gave that unit Shoot Black Jave
 - **Carrier record:** the base owner's set grows from 77 to 191 bits (10 → 24 bytes) to hold bit
   `0xBE`; byte-exact `--undo` from the embedded original record. Shredder Bolts already on a map keep
   Shoot Bolt.
-- **Record:** tag 5 "Fires a 14/11 javelin tainted with death magic at long range.", tag 6 = 4
+- **Record:** tag 5 "Fires a javelin tainted with death magic at long range." (numbers on the card's
+  generated line since 2026-11-21, `build_abilcard_lines.py`), tag 6 = 4
   (Shoot Bolt's), tag 7 Shoot Bolt's sounds (record 67), tag 8 the black-javelin frames and icon 123
   (record 68), tag 9 `0x03FF`.
 - **Hero level-up:** Ranged column (`herodlg_cats.py` 190), 0 % for every race in
@@ -1758,7 +1942,9 @@ Scripts `build_rally.py` (AoWEPACK.dpl + AoWTCPCK.dpl + AoWz.exe) and `build_ral
 (`Release/Ability.pfs` keys 204/205), applied 2026-10-21; the docstrings hold the addresses, caves,
 the AI rule and the `--undo`. Owner's design: fires when clicked, no targeting step, AoE around the
 user; once per round (it spends the action); every ally within 6 hexes, the user included, rolls
-50 % each to lose Panicked and gains Rallied, +30 morale for the rest of the battle.
+50 % each to lose Panicked and gains Rallied, +30 morale for the rest of the battle. **v2 (applied 2026-12-13)
+makes it once per battle and per unit**; the bullets below the launch line describe it, everything
+above them is v1.
 
 - **No vanilla ability fires from its button.** The precedent is `SelectSpell @0x00423270`: a combat
   spell whose `SpellTypes` kind is 9 / `0x17` / `0x1D` / `0x25` / `0x2C` is cast at once through
@@ -1794,6 +1980,38 @@ user; once per round (it spends the action); every ally within 6 hexes, the user
   Offers row); Rallied from Panicked's (mask 0, as Embrittled). LADDER `0xC4`.
 - Launch-proved 2026-10-21. Unproven without a battle: the click, the event's early exit, the AI
   move values (DV 1000/300 through `DVtoDEV`/`tcDVtoDEV`) against real alternatives.
+- **v2 — once per battle and per unit.** Owner 2026-12-13: "useable only once per battle - or per
+  Day if that's easier". A day's limit needs a saved per-unit flag like Healing's
+  (`THealingAbilityData` `+0xC`, re-armed by `NewTurn`; Healing and Dispel Magic are the only vanilla
+  once-a-day pair, `11-engine-internals.md`); a per-battle mark was free, so that is what v2 is.
+  - **The mark:** bit 3 (`RALLY_SPENT`) of byte 2 in the per-battle combat-unit slot
+    (`combatunit_slot.py`) — `+0x6A` on a `TTacticalCombatUnit`, `+0x66` on a `TFastCombatUnit`.
+    The slot is zero-filled when the object is built and is never saved, so the mark starts clear in
+    every battle. The byte's other users (Mirror Image's draw marks, bits 0–2) touch it only with
+    masks, and nothing clears bit 3. No instance size changed, no cave moved, the RNG sites are the
+    same two.
+  - **Three gates**, each the only way past for its callers:
+    * the pinned stubs `0x558B2400` (rally_effect) and `0x558B2408` (rally_value) now jump to
+      `rally_gate_effect` `0x558B2A10` and `rally_gate_value` `0x558B29F0`. The value gate returns
+      0 for a spent unit, so `cave_fcpre` offers no command and `cave_aiprop` proposes no move. The
+      effect gate sets the mark and runs `rally_effect`; a unit already marked gets nothing. EDX
+      names the class (0 auto-resolve, 1 tactical), as every caller already passed it, and the
+      object is the combat unit itself on every path — the command list's `+4` (its `Create` stores
+      its ECX argument there), the event's user, TCAI's unit — checked against the vanilla bytes.
+    * `rally_click`'s `HasAbility` call is `rally_gate_click` `0x0043BAA0`: holds Rally **and** has
+      not rallied. A spent unit's click does nothing, like any other refused click.
+  - **Per unit:** two Rally units in one army each keep their own. A unit that an ally's Rally
+    buffed is not marked, so it may still use its own.
+  - **Unchanged:** `rally_value`, `rally_effect`, `cave_te`, `cave_aiprop`, `cave_fcpre`,
+    `cave_fcexec` and the AI rule; a unit now simply holds its one Rally for the battle.
+  - **Card:** `build_rally_pfs.py` record 204 gains "Once per battle." A Rallied record already in
+    the file keeps its own sound and sprite tags (`KEEP_LIVE`): they were retuned there after the
+    first build (sprite at +14 against Panicked's +8), and a plain re-apply would have reset them.
+  - **Proved without the game:** `--emulate` (unicorn) runs the three gates on stub objects; the
+    apply changed only the two stub targets, four bytes of `rally_click` and the three gate caves.
+  - **Applied 2026-12-13**, under the owner's rule of that day (`CLAUDE.md`: applied is the default
+    when he names a change). Launch-proved the same day, game and editor. **Unproven:** the limit has
+    not been seen in a battle, and Rally itself has never been run in one, in either form.
 
 ## The combat-unit slot — one dword of per-battle state on every combat unit
 
@@ -1802,10 +2020,12 @@ leaf classes each grow by one dword at their old instance end — `TTacticalComb
 `0x00412B4C`) 0x68 → 0x6C, `TFastCombatUnit` (AoWEPACK, VMT `0x5571D4BC`) 0x64 → 0x68 — by rewriting
 `[VMT-0x1C]`. ClassCreate zero-fills the whole instance and combat objects are rebuilt for every
 battle, so the dword starts at 0 in each fight and is never saved. Byte 0 is Mirror Image's images
-used, byte 1 Skirmisher's "attacked this round", byte 2 the draw marks of Mirror Image's Show wrapper (bit 0 the copies, bit 1 a Stone Gaze statue),
-byte 3 Lucky's "spent this battle" (2026-10-22). The dword is full: the next feature needing
-per-battle unit state grows it again. Neither class has a subclass
-(scanned), so no inherited field can sit at the old end. Undo its users first.
+used, byte 1 Skirmisher's "attacked this round", byte 2 the draw marks of Mirror Image's Show wrapper (bit 0 the copies, bit 1 a Stone Gaze statue,
+bit 2 `build_unit_vfx.py`'s header; every access masked),
+byte 3 Lucky's "spent this battle" (2026-10-22). Byte 2's bit 3 is Rally v2's "has rallied this
+battle" (2026-12-13), which leaves bits 4–7 of that byte as the only free
+bits: the next feature needing a whole byte, or a per-round byte, grows the dword again. Neither
+class has a subclass (scanned), so no inherited field can sit at the old end. Undo its users first.
 
 ## Skirmisher — an attack costs 12 moves instead of the turn (`0xC4`)
 
@@ -1838,8 +2058,10 @@ Strike's ignite roll (widened from adjacent the same day, `RADIUS` in the script
   success, `ExecuteDamageEffects` (`+0x128`): Fire Immunity, Fire Protection and the live roll
   tuning come for free. Reach: hex distance 1–2 (`dHXtoHN < 19`) in manual combat; `TAbility.fcValidRoundDistance`
   (fast combat's melee reach) in auto-resolve.
-- RNG: the roll is HitRole (raw). Manual combat re-anchors `System.RandSeed` from a synced draw
-  before each roll (§4.4's bridge; site `0x558B3221`); auto-resolve is P2 raw.
+- RNG: the roll is HitRole, P2 COMBAT RAW in both combat systems. In manual combat the raw seed is
+  the turn-start anchor `build_replay_turnseed.py` draws and records (`01-combat-maths.md` §14), so
+  the battle replay rolls the same. The 24 B of `nop` at `0x558B3216` held a per-roll synced
+  re-anchor until 2026-11-05; they keep Thaumaturgy's site `0x558B3237` in place.
 - Record from Forestry's, cost 12, Melee column, 0 % Hero Offers.
 - Launch-proved with Skirmisher 2026-10-21. Unproven without a battle: the timing against
   Burning's own tick, and how often it catches.
@@ -1858,7 +2080,6 @@ from the Good-race round. It covers every damage source, spells and Burning incl
   Callers test "alive" after the call, so nothing treats the unit as dead first.
 - Hook `0x55726C8A` (10 B, the min) → `cave_clamp`: a lethal hit on a combat unit holding `0xC9`
   whose slot byte 3 is still 0 sets the byte and deals HP − 1. A unit already at 1 HP takes 0.
-  `build_panic_cleardamage.py` owns the function's entry, `0x55726C58`.
 - Self Destruct's own blast (`0x55768A05`, `call [ecx+0x124]` on the user) spends the luck first,
   so the blast still kills its user.
 - Not covered, being no damage: a unit destroyed with the object it is bound to
@@ -1877,7 +2098,7 @@ rolls Poison Strike's roll.
 - Rime Aura's script with effect mask `0x10`: `ExecuteDamageEffectsRole`'s poison branch (Poison
   Immunity `0xA` refuses, effect word `0x55781E18` = `0x10`); `ExecuteCombatDamageEffects` turns
   bit `0x10` into Poisoned (`0x60`).
-- RNG as the other auras: manual-combat re-anchor site `0x558B4D21`; auto-resolve P2 raw.
+- RNG as the other auras (padding at `0x558B4D16`).
 - Record from Forestry's, cost 12 (a placeholder), Melee column, 0 % Hero Offers. Heroic options:
   Spider Queen 3, Doom Bat 2, Goblin Shaman 2, Goblin Wyvern Rider 2, Undead Reaper 2, Bone Horror 3,
   Mummy 1 (`build_heroic_options.py`, not applied). Launch-proved 2026-10-22.
@@ -1893,7 +2114,7 @@ hexes rolls Cold Strike's roll.
   instead of 1. Mask 2 is `ExecuteDamageEffectsRole`'s cold branch (Cold Immunity `8` refuses, Cold
   Protection raises the resistance, effect word `0x55781E24` = 2); `ExecuteCombatDamageEffects`
   turns bit 2 into Frozen (`0x5F`) and removes Burning.
-- RNG as Searing Aura's: manual-combat re-anchor site `0x558B4521`; auto-resolve P2 raw.
+- RNG as Searing Aura's (padding at `0x558B4516`).
 - Record from Forestry's, cost 12 (Searing Aura's — a placeholder, the owner gave none), Melee
   column, 0 % Hero Offers. Heroic options: Yeti 3, Glacier Drake 2 (`build_heroic_options.py`,
   not applied). Launch-proved 2026-10-22.
@@ -1984,8 +2205,7 @@ trio), Possess or Turn Undead. No effect on fear: Fearless covers that (owner, 2
   of every hex within radius 6 for all six facings (756 hexes) agrees with the cone test with no
   mismatch; the hexes on an edge line are exactly 50 % inside and count.
 - **Roll.** A 50 % proc (`RandInt(2) == 0`), then `HitRole(8 − RES)` = 90 − 5·RES %, clamped 10–90.
-  RNG as the auras: manual-combat re-anchor `0x558B53C1`, proc `0x558B53D3`, HitRole call
-  `0x558B53F1`; auto-resolve P2 raw.
+  RNG as the auras: proc `0x558B53D3`, HitRole call `0x558B53F1`, padding at `0x558B53B6`.
 - **Petrified** is a second `TStunnedAbility` (mode 3, the whole battle) whose VMT copy's `+0x60`
   gives +8 DEF (Stunned's −4).
   - `TCombatUnit.GetLocked` (`0x55724BA4`) answers true for it, so in both combat systems the unit
@@ -2038,6 +2258,159 @@ fire get the same as a passive. The spell side is `04-spells-modded.md`, "Living
   Forestry's, cost 20, Resistances column, Hero Offers 0 % except Azracs 10 % (owner).
   Launch-proved 2026-10-22.
 
+## Thaumaturgy — +1 attack per level on every effect it inflicts (`0xCD`)
+
+`build_thaumaturgy.py` (AoWEPACK), `build_thaumaturgy_pfs.py` (key 215) and the shared site table
+`thaum_chain.py`, applied 2026-11-01; the script docstring lists every site. Owner's design: each
+level adds 1 to the attack of every special effect the holder inflicts (Holy Strike's Vertigo
+10 → 11 at I, 18 at VIII). Damage and to-hit are untouched.
+
+- **Mechanism (the owner's idea): a momentary RES penalty on the target.** The three strategic RES
+  getters (`TUnit`, `THero`/`TLeader`, `TAdjustableUnit`) are reached only through four VMT cells
+  (`+0xCC`; no direct caller in any module). The cells point at wrappers that subtract the BSS byte
+  `0x558FAED2` after the getter's clamp. A roll site that holds both attacker and target writes the
+  attacker's level there, makes the one RES read the roll needs, and writes 0.
+- **The attacker is not in the roll itself.** The six damage-effect rolls run in the target's
+  `ExecuteDamageEffectsRole`. Combat reaches it only as VMT `+0x118` from `TDamageCA.Generate` /
+  `GenerateEx`, so those two calls are the window for every strike, missile, breath and damaging
+  spell, in both combat systems.
+- **Covered:** the six damage effects, Cause Fear, Entangle Strike, touch attacks (the roll and both
+  AI odds functions), Slow, Entangle, Mind Decay, Terror, Curse of Lethe, Searing Aura, Rime Aura,
+  Smoky Haze, Static Shield's stun, Stone Gaze, Eldritch Strike (2026-11-02), Thousand Threads (2026-11-16), Dread Aura (2026-12-13). Not storms, Holy/Evil
+  Woods or poison plants: no attacking unit.
+- **A real debuff status would cost more:** `TUnit` caches its ability RES bonus at `+0x46`
+  (`TUnit.Changed`), so every roll would need two `Changed` calls, and a second stateful id.
+- ⚠ **Ten windows sit inside other features' caves** (`thaum_chain.SITES`). Each owner accepts the
+  call as applied and refuses `--undo` or a re-tune while it is there: undo `build_thaumaturgy.py`
+  first, then re-apply it after the owner.
+- Levels I–VIII at 6 points each (owner 2026-11-01: about Marksmanship's strength, far more with an
+  effect such as Cold Strike's). Record from Forestry's, Magic column. Hero Offers 25 % for Elves,
+  Dark Elves, High Men and Undead, 10 % for the other races (owner). LADDERs `0xCE`. The combat log prints RES − N, as it prints RES − 4
+  for Weakness. No RNG.
+- **Holders** (`build_thaumaturgy_holders.py`, `Unitres.pfs`, owner 2026-11-02): II on the base for
+  the Beholder, Spider Queen, the Frostling, Lizardman, Orc and Goblin Shamans, Elf Druidess, Frost
+  Queen and Leshy. The Human Charlatan has none on the base, I at Copper, II at Silver, III at Gold
+  (and IV heroic in its Always set until that left, 2026-12-15). The Beholder's base owner is also Stone Gaze's: `build_stonegaze_holders.py` reads it
+  "installed, re-saved since", and its `--undo` clears only its own bit.
+- The level records sit under tag `0xFF` as small directory entries. The engine writes a tag above
+  `0x7F` wide (`SaveToStream` `0x5550FD32`) but reads a small tag with `movzx` (`0x5550FCA9`), so
+  both forms load.
+- Launch-proved 2026-11-01. The wrapper and two windows were run under unicorn with stub objects.
+- Unproven risk: the byte is not keyed to a unit, so a window that read another unit's RES would
+  lower it too (every window was checked to read only its target's), and an exception inside a
+  window would leave every RES lowered until the next window clears it.
+
+## Void Sickness — −3 maximum HP and MV a level, each level 3 turns (`0x66`–`0x68`)
+
+`build_voidsickness.py` (AoWEPACK), `build_voidsickness_pfs.py` (keys 112–114) and two
+`build_pfs_typos.py` rows (`Spells.pfs` 44 Warp Party, 48 Town Gate), applied 2026-11-02; the
+docstring holds the addresses. Owner's design 2026-11-02: each level gives −3 maximum HP and −3
+maximum movement points, never below 1 HP or 5 movement, at most 10 levels, and each level keeps
+its own duration. Every unit Warp Party or Town Gate moves gains a level, and so does a target of
+Eldritch Strike. v1 (the same day) gave −1 Attack, Defence, Resistance and Damage instead; the
+owner switched it.
+
+- **One ability per turn left** (the owner's idea): `0x66` 1 turn, `0x67` 2, `0x68` 3, each a
+  `TMultiLevelAbility` (cap 10, every level costs 0) on one run-time VMT copy. A new level joins
+  `0x68`. The card reads "Void Sickness III (2 turns)". Mask 0, type byte 1: a status, offered and
+  assignable nowhere.
+- **The cap:** the three hold at most 10. A level gained at 10 takes one off `0x66`, else off `0x67`
+  (owner); when all ten are in `0x68` the new one is lost.
+- **The maxima:** the `GetHits`/`GetMoves` cells (VMT `+0xD0`/`+0xD4`) of `TUnit`, `THero`,
+  `TLeader` and `TAdjustableUnit` point at wrappers that call what the cell held and take 3 per level
+  of the three stacks together (one walk of `[unit+0x10]`): max(value − 3·levels, min(value,
+  floor)), so a value already under the floor is not raised. No module calls these methods directly;
+  combat units forward to them, so the card, the turn refill and heal, the HP and MV setters'
+  clamps, both combat systems and both AIs see the lowered figure.
+- **Current HP and MV are not touched** when a level arrives or fades (owner). A unit can show
+  more HP than its maximum until it is next healed or hurt (both clamp); the next turn's move
+  refill uses the new maximum.
+- The VMT copy's `+0x5C`..`+0x68` return 0 (v1's stat penalty).
+- **The tick:** VMT `+0xAC` NewTurn. `TPlayerControl.NewTurn` broadcasts message `0x20020002` with
+  the player's id; `TAbstractUnit.MsgProc` runs `TriggerNewTurn`, which visits the held ids in
+  ascending order. On the owner's own turn (`CL == [unit+0x24]`, `TAbstractUnit.NewTurn`'s test) a
+  stack is removed and its levels are written into the next lower id, which the same pass has
+  already emptied.
+- **Sources:** Warp Party at `TWarpPartyTE.Process`'s `MoveTo` call (the army's units, before the
+  move); Town Gate at `TTownGate.ExecuteTE`'s `ValidateSelection` call (the selected units, which
+  all three of its branches move). In battle, bit `0x8000` of a damage action's effect word
+  `[CA+0x13]` lands at the exit of `ExecuteCombatDamageEffects`; the word is rolled in `Generate`,
+  saved with the action and replayed as rolled. `add_void` is pinned at `0x558D0000` for another
+  source.
+- ⚠ **Coupled:** the `TUnit` cells held `build_heroicchoice.py`'s `cave_hits`/`cave_moves`, the
+  `THero`/`TLeader` move cells `build_haste_moves.py`'s `cave_hmoves`; their dry runs now read those
+  cells FOREIGN and refuse `--apply`/`--undo`. Undo this script first, re-apply it after them.
+- Emulated under unicorn (`--emulate`, 47 cases, the wrappers with their held targets stubbed).
+  Launch-proved 2026-11-02, game and editor; the registry and the eight cells read from the running
+  game (`AoWEPACK.dpl` rebased to `0x00E20000`).
+- Unproven in a game: the turn shift, both spells, the wrappers over the real targets, the card text.
+
+## Eldritch Strike — a strike that adds Void Sickness (`0x69`)
+
+`build_eldritch.py` (AoWEPACK), `build_eldritch_pfs.py` (key 115), `build_eldritch_holders.py`
+(`Unitres.pfs`), `build_zigail_eldritch.py` (`User/Zig.ail`) and the Valkyrie's row in
+`build_heroic_options.py`, applied 2026-11-02. Owner's design 2026-11-02: as Cold Strike, each hit
+that passes "a check of +10 resistance" (Vertigo's effect attack of 10, confirmed) adds one level
+of Void Sickness. Single level.
+
+- **The roll,** at `TStrikeCA.Generate`'s exit (`0x55766969`): the strike landed, the striker holds
+  `0x69` (item-aware), the target is a `TCombatUnit` without Magic Immunity → `HitRole(10 − RES)`,
+  100 − 5·RES %, clamped 10–90. A pass sets `VOID_BIT` in the effect word and
+  `build_voidsickness.py` lands the level. A blow Mistform or a Mirror Image takes carries none.
+- **Thaumaturgy:** the RES read is `thaum_chain.py`'s eighth site (`0x558D0891`, `res_ebx_esi`), so
+  build_eldritch.py refuses `--undo` while `build_thaumaturgy.py` holds it.
+- RNG: P2 COMBAT RAW (HitRole is in the RAW list; the host, `TStrikeCA.Generate`, makes vanilla's
+  Cause Fear and Entangle Strike rolls the same way). Every gate is replicated state.
+- **Data:** cost 16, mask `0x3FF`, Melee column; Hero Offers 10 % for Dark Elves and High Men, 0 for
+  the rest. Base set: Frostling Nordic Glow, Leprechaun, Incarnate, Undead Wraith. Items: Eldritch
+  Blade, Eldritch Trident, Blade of Erebus, Spectral Krisknife, Mind Flicker Blade. Heroic: the
+  Charlatan's option 3 (the owner's Swimming, HP +4, MV +4) gains it; the Valkyrie's empty slots
+  took option 1 Eldritch Strike, 2 Skirmisher MV +4, 3 Holy Champion ATK +2 (owner).
+- **Open, for the owner (2026-12-17):** the live `Ability.pfs` record 115 holds cost 4 (tag 6 =
+  `04 00 00 00`), not the 16 that this section, `build_eldritch_pfs.py` (`COST_POINTS = 16`),
+  `herodlg_cats.py` and `00-INDEX.md` state. No build script writes 4;
+  `build_eldritch_pfs.py`'s dry run reports the record as "PRESENT, differs", and its `--apply`
+  would write 16 again. Which cost is meant?
+- The combat log does not print the level: its effect loop reads bits 0..7.
+- Couplings: `--apply` needs `build_voidsickness.py`, whose `--undo` refuses while this is applied.
+- Emulated (26 cases, with and without the Thaumaturgy window); launch-proved, game and editor.
+- Unproven in a game: the roll in battle, the item grant, the two heroic picks.
+
+## Mentor — a capped unit trains a party member (`0x86`)
+
+`build_mentor.py` (AoWEPACK) and `build_mentor_pfs.py` (key 144), applied 2026-11-05. Owner's
+design 2026-11-05: a unit at the 200 XP cap may give another unit in its party 30 XP for 40 of its
+own; it loses Mentor when it does and regains it on reaching 200 again. No movement is needed or
+spent (owner, 2026-11-06: losing Mentor already limits it). The script's docstring holds the
+addresses, caves and `--undo`.
+
+- **Held exactly while XP = 200.** `TUnit.SetExperience`'s clamp (`0x557828C5`, live 200, vanilla
+  255) jumps to `cave_xp`, which sets the bit at ≥ 200 and clears it below. Every XP source passes
+  there and it runs on every peer, so gaining and losing need no event. `THero` has its own
+  setter: heroes and leaders never hold it. A unit already at 200 when this was applied gains it
+  at its next XP award.
+- **The click** (unit window or banner): `GetControlType` answers 1 only on the world map, for the
+  seat to move, with another `TUnit` below 200 in the party, and while the drop keeps
+  the unit heroic (tier × `HEROIC`; never binds at tiers 1–4). `Activate` is
+  `THealingAbility.Activate` minus the resource strings: Healing's generic picker ("Select unit
+  for Mentor"), whose rows our `CanSelectUnit` limits to valid pupils.
+- **The lesson is a `THealingTE`** with both owner bytes `| 0x40`; `cave_te` (on `Execute`'s
+  `TTokenEvent.Execute` call, `0x5576C701`) sends a flagged event to `mentor_exec`, which re-checks
+  everything, then mentor −40 (bit cleared), pupil +30 (clamped; at 200 it gains Mentor).
+  Reusing the vanilla class keeps the wire, PBEM and replay formats.
+- Mask 0, no cost: never offered, on items or in the editor. The AI never uses it, as it never uses
+  Healing on the world map. RNG: none.
+- Couplings: `THealingTE.Execute` also holds `build_abilityte_itemgrant.py`'s call at `0x5576C773`
+  and `SetExperience` `build_copper_medal.py`'s at `0x557828F4` (separate bytes). `HEROIC` is
+  baked from `build_copper_medal.py`'s `0x55813080`: after re-tuning it, re-run `--apply` here.
+  The caves sit at pinned addresses (`PINNED`), so a shrunk cave is rewritten under the hooks.
+- Hazard: the 2026-11-05 build zeroed the mentor's movement and refused one without movement.
+  Every peer runs the lesson, so both sides of a game need the same build.
+- Emulated (52 cases: the bit, the click gate, the picker, the event and its routing, the
+  registration's two VMT copies); launch-proved, game and editor.
+- Unproven in a game: the picker opening and closing, the event reaching other peers, the unit
+  window refreshing after the lesson.
+
 ## Reforming Flesh outside combat, and Cursed (`0xB1`, 2026-10-30)
 
 `build_reformingflesh.py` v5 (AoWEPACK), cards in `build_pfs_typos.py` (`Ability.pfs` 187 and
@@ -2069,15 +2442,262 @@ still deal their damage and can still kill. Cursed (`0x5D`, a 3-day status) swit
 Unproven: in game. The four caves were run under unicorn from their real hook sites
 (`--emulate`, 15 cases), and `--undo` round-trips byte-exact.
 
+## Thunderstrike — a lightning strike that lands near its aim (`0x21`)
+
+Scripts `build_thunderstrike.py` (AoWEPACK: registration, auto-combat), `build_thunderstrike_tc.py`
+(AoWTCPCK: manual combat), `build_thunderstrike_pfs.py` (`Ability.pfs` key 43) and
+`build_thunderstrike_units.py` (`Unitres.pfs`), applied 2026-11-20; the docstrings hold the
+addresses, caves and `--undo`. `build_scripts/thunderstrike_emulate.py` runs every cave under unicorn
+against a Python model. Owner's design 2026-11-20 (his rulings, three rounds of questions):
+
+- **Numbers:** ATK 13, DAM 10, 1 strike, range 12 (band 3), type word `0x0004` (Lightning). A
+  `TRangedAttackAbility` from the ranged ctor, registered at Call Flames' `call RegisterAbility`
+  `0x5576F725`. Id `0x21`, one of the two gap ids left (`0x6E` is the last); no ceiling bump.
+- **No flight:** `AbilTypes[0x21]` = 7, Call Flames' category: the strike is drawn on the target
+  hex and lands when its animation ends. `MakeAbilPath` gives it Call Flames' "no path" (the aiming
+  preview shows no line and no interception signs).
+- **Scatter (manual):** the aimed hex 10 %, each of its 6 neighbours 7 %, each of the 12 hexes two
+  away 4 %; a hex off the level, in column 0, on Border terrain or under the shooter gives its share
+  to the aimed hex. One synced draw in `NextStrike`'s kind-7 case (P1). Lightning is not blown off
+  course by Sand Storm (its deviation covers kinds 1–3).
+- **Splash (manual):** every standing unit on the 6 hexes next to where the strike lands, own units
+  and the shooter included, is struck at DAM 5 (the ability's damage byte halved around
+  `CreateRangedAttackCA`), ATK 13 against DEF, each after vanilla's synced reseed. An empty landing
+  hex still splashes. Walls are untouched.
+- **Aiming numbers:** the first click on a hex in range shows each landing chance on the vanilla
+  interception sign over the 19 hexes, the aimed hex's number including the invalid hexes' shares.
+- **Auto-combat** (no hexes; owner's rule): seven groups at 10, 7, 7, 7, 4, 4, 4 %. Each group makes
+  one full-damage check (group 1 on the target, then each on a different random unit not yet
+  checked) until one lands, then two half-damage checks, each on a random unit not yet struck.
+  Either side; never the shooter. P2 COMBAT RAW in the command, so the replay re-runs the logged
+  CAs. In 3961 emulated battles of 1–13 units: the full strike hit the target 9 % of the time (10 %
+  by construction), another unit 17 %, nothing at all 28 %; 0.84 half strikes per attack.
+- **AI (manual):** vanilla never scores Call Flames' category. Thunderstrike's value is the expected
+  strike over the 37 hexes within 3 of the aim: each hex weighs 2·p + the p of its six neighbours
+  (p = 10/7/4 by distance from the aim), times `TCAI.EvalHex` for the unit there, own units against.
+  It shoots from where it stands when that is positive. It aims only at units.
+- **Art and sound** (owner: "the same graphic and SFX the Lightning Storm uses"): slot 0 is the map
+  storm's bolt, `Effects\Lightn.ILB` frames 0–11 (its own flicker: a bolt at frames 0 and 5, the
+  big one at 8, drawn only where the library holds an image); the sound is `SFX\ATTACK\LIGHTNG.WAV`
+  (6.7 s, with its rumble). Auto-combat picture: Lightning Bolts' `Combat.ILB` 124.
+- **Card:** "Invokes a lightning strike at long range, that may land up to 2 hexes from where
+  it is aimed. Units next to where it lands take half damage." (13/10 on the card's generated line,
+  `build_abilcard_lines.py`, 2026-11-21.) Cost 16, mask `0x03FF`; Ranged
+  column (`herodlg_cats.py` 33), 0 % for every race in Hero Offers.
+- **Carriers:** Dark Elf Storm Priest (145) and Air Elemental (224) at Gold; Druid (238) at base
+  (both priests keep Lightning Bolts); Djinn (25) heroic option 3, which was Flying with DEF −2 and
+  MV −4, is now Thunderstrike + Marksmanship 5 with HP +4 and RES +2. Units already on a map keep
+  their abilities.
+- **Proved:** launched on a hidden display from a copy in a throwaway prefix, game and editor: no
+  error window, and the live registry holds `0x21` as `TRangedAttackAbility` "Thunderstrike", 13/10,
+  band 3, Lightning, cost 16, mask `0x03FF`. Every cave matches its model under unicorn with the
+  real hex geometry (`HSEPack`'s `CenterHNtoHX`, `dHXtoRad`, `HXtoHP`). `--undo` of all four scripts
+  round-trips byte-identically on a scratch tree.
+- Unproven, static checks cannot reach it: the bolt's placement and the numbers on screen, the strike
+  and splash in a battle, and how the AI's weighting plays.
+- Not a missile: `build_extrashots.py` and `build_sand_storm.py` list `0x21` in `NOT_MISSILES`
+  (their sets come from a scan of the ranged ctor's callers, which finds it), so it gets no extra
+  shots and Sand Storm never blows it off course.
+
+## Ritualist speeds altars (`0xAF`, 2026-11-21)
+
+`build_scripts/build_ritualist_altars.py`, applied 2026-11-21; the docstring holds the addresses,
+the cave and `--undo`. Owner's design 2026-11-21: "the Ritualist ability giving a 50% chance for an
+altar structure's cooldown to progress 2 turns instead of 1, if the remaining cooldown is long
+enough to accommodate it". His rulings the same day:
+
+- **Where:** a unit or hero with Ritualist in the army standing on the altar, and that army belongs
+  to the altar's owner. An altar has no garrison apart from the army on its hex. Item-granted
+  Ritualist counts (`GetAbilityEnabled`, VMT `+0x148`, as the casting discount uses).
+- **How many:** one roll a day however many Ritualists stand there.
+- **Which:** all six altars (Fire, Ice, Lightning, Life, Death, Pestilence). They share
+  `TAltar.NewDay`; the Blood Shrine that Imbue Altar places has no recharge.
+- **When:** at the day tick, while the altar is recharging and at least 2 days remain (counter
+  `[altar+0x41]` against `GetRechargeDays`, live 5). With 1 day left the day is a plain +1 and
+  nothing is rolled. A charged altar is untouched.
+
+It replaces AoWx 1.37.420's rule (a Dispel Magic unit on an altar cuts the recharge by its Dispel
+level, and boosts nodes); nothing of that was ported.
+
+Hook `0x557CF1F4` (`TAltar.NewDay`'s `cmp al,[ebx+0x41] / je`, 5 B) → cave `0x558E6400` (160 B), which
+returns to vanilla's `inc` or skip. P1 SYNCED DRAW through `build_rng_lockstep.py`'s `rng_sync`
+(`0x558E642F`): the host draws nothing, and `City.TCity.NewDay`, in the same VMT slot and the same day
+message, is in the SYNC list.
+
+- ⭐ **The day message reaches a structure through its own field.** `TStructure.NewDay` is a bare
+  `ret`; message `0x20020001` goes through `TStructure.MsgProc` to slot `+0x174`, and an altar whose
+  `[+4]` was pointed at another field in a test got no tick at all. To test anything that reads the
+  army on a structure, move an army onto it.
+- Proved: unicorn against a model (`--emulate`); the cave run on a snapshot of a running test game
+  with the real field, army and units (+2 on roll 0, +1 on roll 1, one draw; no draw with 1 day left,
+  without a Ritualist, for another owner); 20 test days in a hidden copy with the four altars ticking
+  through the cave; `--undo` byte-identical on a scratch copy.
+- Unproven: the roll's synced draw inside a live day pass; no army of an altar's owner stood on an
+  altar in the test games. The same pass makes vanilla's synced draws on day 1.
+
+## Liberated — the freed thrall's status (`0x6E`, 2026-11-27)
+
+Owner's request after the Hamardis PBEM report, where Dark Elves attacked their own Giant and Dwarf
+Mole after both changed sides when their Spider Queen masters died (`build_command_bond.py`'s rule
+DT): an icon like the charm amulet and the dominate eyeball, for the rest of the battle, in manual
+and fast combat; the picture is a chain snapped in the middle with whole links to each side (owner's
+choice of four candidates, then "unbroken links to each side for the sake of clarity").
+
+- **Status:** a second `TPanickedAbility` instance, id `0x6E`, name "Liberated", registered at
+  `0x557BCB59` (`build_liberated.py`), as Rallied (`0xC3`). Mode 3, so `TDurationAbility.CombatDone`
+  removes it at battle end; every Panic effect keys on `0x6C`, so it carries none. Card text (record
+  120, `build_liberated_pfs.py`): "Its master died in this battle, so it broke free and changed sides."
+- **Grant:** `build_combatlog_breakfree.py`'s `bf_note`, which `c_death` calls after each side change:
+  strategic unit vmt `+0x94` with `0x6E`, when registered and missing. `c_death` runs in manual
+  combat, auto-resolve and replays, so each view marks the same unit.
+- **Picture:** `Combat.ILB` / `_Combat.ILB` 150–153 (`build_liberated_art.py`, drawn by the script,
+  64 and 32 px cells). Redrawn 2026-12-10 (owner: the first chain, 55 × 30 px, was too large): on a
+  diagonal, two whole links facing the viewer and the snapped link between them turned 90° to them,
+  rendered from a 3D model; 30 × 26 px (16 × 14 in the half set), still (the four frames are
+  identical; no spark, no bright break colour), its snap point at the cell's centre. Record 120's
+  slot 0 is mode 4, placed as the charm amulet (dx −32, dy −52). Its `f20` byte is a start phase that an editor resource save re-randomises
+  (2026-11-28: 5 → 2), after which `build_liberated_pfs.py` reads "PRESENT, differs"; harmless.
+- **Manual combat:** `build_ankh_battlefield.py`'s overhead-status list (17th id).
+- **Auto-combat window and unit panel:** `TAbstractUnit.ShowEx`'s hard-coded status chain (see "If a
+  new ability should draw a persistent overhead status icon" above): `build_liberated.py` turns the
+  head of Turned Undead's block (`0x5578196F`, `mov edx,0x22`) into a `call` to a `0x6E` block with
+  the chain's own arguments. Seen 2026-11-29 in a hidden copy's replay of the Hamardis battle: the
+  log line, and the chain on the Giant and the Dwarf Mole once their Spider Queens die. ⚠ The first
+  build (2026-11-27) wrapped `TCombatViewer.ShowObject` on the false belief that the window draws no
+  statuses; it drew nothing (owner) and was removed — the section above already said ShowEx.
+- Where the cell lands relative to the unit: `ShowEx` draws the unit at its anchor + (`0x10`, `0x14`)
+  and this block's cell at anchor + (`0x20`, `0x28`) − (32, 52), so the cell's centre is 30 px above
+  the feet (measured on the replay); `TTacticalCombatUnitHS.Show` draws statuses at the unit's anchor
+  + (15, 10) (`0x00422848`..`0x00422876`), 10 px higher relative to the unit, beside the health bar
+  and shield, as every vanilla marker. In the auto-combat window the 30-px chain stays in its unit's
+  slot but covers part of a rank medal, which sits at the same height.
+- Unproven: the icon on the manual-combat battlefield, and the half-size set when zoomed out.
+
+## Channeling — +10 casting points per level (`0xCE`)
+
+`build_channeling.py` (AoWEPACK) and `build_channeling_pfs.py` (key 216), applied 2026-12-13. Owner's
+design: levels I–IV add 10/20/30/40 casting points, 4 points a level; Hero Offers 10 % for every race,
+25 % for High Men and Undead, 60 % for Elves and Dark Elves. Magic column. Held by no unit.
+
+- **Effect:** `THero.GetCastingPointsMax @0x55788614` is the one getter (VMT `+0x128` of `TUnit`,
+  `THero`, `TLeader` and `TAdjustableUnit`). It returns 0 without Spell Casting; with it, its call to
+  the ladder `0x5580BF00` at `0x55788639` now goes to `cave_cpmax 0x558AE000`: the ladder (level × 10,
+  `build_spellcast_points.py`), plus 10 × the item-aware Channeling level (`+0x148`/`+0x144`, clamped
+  to 4), clamped to 127 because current points are the signed byte `[unit+0x80]`.
+- **Registration:** `0x557BCB42` (TEntangledAbility's `call RegisterAbility`) → `cave_reg 0x558AE200`,
+  Thaumaturgy's recipe: `TMultiLevelAbility`, mask `0x03FF`, cap 4, `Put(level, 4)`, a VMT copy whose
+  `GetLevelName` gives "Channeling I"–"IV".
+- Not gated on Spell Casting: a hero without it can be offered Channeling, which does nothing until
+  Spell Casting arrives (as the Caster Cost abilities behave).
+- No RNG. Launch-proved 2026-12-13, game and editor.
+
+## Dread Aura — enemies within 3 hexes may panic each turn (`0xCF`)
+
+`build_dreadaura.py` (AoWEPACK), `build_dreadaura_pfs.py` (key 217) and `build_dreadaura_holders.py`,
+applied 2026-12-13. Owner's design: at the holder's turn start, every enemy rolls against Panic at
+attack 8 when adjacent, 6 at 2 hexes and 4 at 3 hexes.
+
+- Smoky Haze's machinery (a VMT copy whose NewCombatTurn is `cave_aura 0x558AE400`), radius 3:
+  `dHXtoHN` 1–6 → 8, 7–18 → 6, 19–36 → 4. Auto-resolve has no hex positions, so an enemy in melee
+  reach (`fcValidRoundDistance`) rolls at 8.
+- Skips an enemy already Panicked (`0x6C`) and one the Fearless helper `0x5582C000` clears (Fearless,
+  or Leadership IV in its army; `build_leadership_fearless.py`), as Cause Fear does.
+- The roll is Cause Fear's log entry `0x5589B000` (`build_combatlog_strikes.py`): HitRole(attack −
+  RES) and the "panicked N% vs res R" line in a manual battle. A landed roll applies Panicked through
+  the strategic unit's `ExpandAbility` (VMT `+0x94`, which calls `Changed`). Panicked has no timer;
+  `build_panic_cleardamage.py` gives the recovery roll at each of the victim's own turn starts.
+- RNG: P2 COMBAT RAW, anchored as Smoky Haze's roll (`build_replay_turnseed.py`).
+- Thaumaturgy's tenth window: the RES read at `0x558AE56B` (`res_ebx_esi`).
+- ⚠ Couplings: undo this script before `build_combatlog_strikes.py` (its `--undo` refuses while the
+  cave calls its entry table); undo `build_thaumaturgy.py` first, then this script, then re-apply it.
+- Card from Forestry's, cost 12 (a placeholder: the owner gave none), Melee column, 0 % Hero Offers.
+- **Holders** (as proposed, base owner `0x19`): Shadow, Undead Reaper, Black Dragon, Minotaur. The
+  Shadow and Black Dragon keep Cause Fear.
+- Launch-proved 2026-12-13, game and editor. Unproven: the rings and the auto-resolve reach in a
+  real battle.
+
+## Horror Shriek — a breath that panics and deals no damage (`0xD0`)
+
+`build_horrorshriek.py` (AoWEPACK + AoWTCPCK) and `build_horrorshriek_pfs.py` (key 218), applied
+2026-12-13. Owner's design: a breath weapon like the other breaths; it affects anything except
+Fearless units, machines, structures and units that have Horror Shriek themselves; a successful roll
+of 15 against RES applies Panicked; level-up cost 8; offers 0 % except Undead 25 %; the Ranged
+column with Magic Bolts. Holders are the owner's to place in the editor; none yet.
+
+- The breaths' machinery, untouched: a sixth `TBreathAbility` is registered at Gas Breath's
+  `RegisterAbility` (`cave_reg 0x558AE880`: the breath ctor, then figures 15 / 0 / no damage type,
+  then a run-time copy of the class VMT with five valuation slots repointed). Cone, range band 4,
+  aiming path and sound are the breaths' own; the art is its own (below). With no damage type vanilla's code strikes nobody.
+- The strike, at `CreateRangedAttackCA 0x5576EB54` (`cave_gen 0x558AE980`): an eligible target rolls
+  one HitRole at 15 − RES through Cause Fear's log entry `0x5589B000` ("panicked N% vs res R"); on
+  success the action's landings word takes bit `0x200`. `TDamageCA.Execute 0x55729D5F`
+  (`cave_exec 0x558AEA00`) sees that bit alone and applies Panicked through the strategic unit's
+  `ExpandAbility`, as Dread Aura does. No to-hit roll, no damage roll.
+- Eligible (`cave_ok 0x558AE800`): a living TCombatUnit (so no wall or structure) that is not
+  Panicked, not cleared by the Fearless helper `0x5582C000`, not a holder of `0xD0`, and not a
+  machine (unit type 2).
+- Auto-resolve: the breath's candidate filter (`0x5576F122`, `cave_filter 0x558AEA80`) takes
+  `cave_ok` instead of the immunity test, so the 1–2 random units beside the aim are eligible ones.
+- RNG: P2 COMBAT RAW, one HitRole per eligible unit in the cone. ReadWrite logs the landings word,
+  so a replayed battle lands what the first one did.
+- Thaumaturgy's eleventh window: the RES read at `0x558AE9B7` (`res_ebx_esi`), so a holder's level
+  raises the 15, as it raises Cause Fear's and Dread Aura's rolls.
+- ⚠ Couplings: undo `build_thaumaturgy.py` first, then this script, then re-apply it; undo this
+  script before `build_combatlog_strikes.py`. Tactical `cave_vis` sits between `build_threads_tc.py`'s
+  hook and `build_flamingskull.py`'s and needs neither applied.
+- Tactical (`0x00466800`): `AbilTypes[0xD0]` = 5 (the breaths' kind) and four rungs, each to the
+  breaths' own exit: `MakeAbilPath`, `TCAI.CheckUnit`, `CalculateRangedPath` and the landing-effect
+  ladder at `0x40C71B`. Without the last a manual battle strikes and shows nothing.
+- LADDERs `0xD1` (`build_abilityid_ceilings.py`, `build_tcablist_ceiling.py`). Card from Black
+  Breath's (its sound, `DBREATH.WAV`), cost 8. Ranged column (`herodlg_cats.py`
+  208), 0 % offers and Undead 25 % (`heroskill_races.json` 208). The card shows 15 attack, 0 damage.
+- The AIs weigh it as a 14/11 fire breath: the VMT copy returns `TBreathAbility`'s own figures for a
+  target `cave_ok` accepts and 0 for one it rejects. A 0-damage attack is worth 0 to vanilla's
+  arithmetic, so this proxy is a choice.
+- **Art** (owner, 2026-12-16: "a sonic wave graphic … very understated and mostly transparent,
+  maybe … just a rippling visual distortion"): `build_horrorshriek_fx.py` writes
+  `Images\TCombat\Objects\Shriek.ILB` (new), and key 218's tag 8 plays its frames 0–7 with the
+  breaths' sequence header (mode 4, offset −32 / −33) on every hex of the cone. Each frame is a
+  64 × 64 composite: a multiply layer (`0x402`, the trough, at most 36 % darker) under an additive
+  one (`0x302`, the crest, at most +72), so a ring spreads from the hex centre, flattened to the
+  48 × 32 hexes, with a weaker echo two frames behind, and fades out; nothing else is drawn. It
+  replaced Black Breath's dark puff (`BOLTS.ILB` 80–87). Couplings: the record script refuses
+  `--apply` while the file is missing or stale, and the art script's `--undo` refuses while the
+  record points at it. Judged on `--preview` renders over the battle hex tiles.
+- Launch-proved 2026-12-13, game and editor, and again 2026-12-16 with the art. Unproven: nothing of
+  it has run in a battle (20 no-damage strikes as an animation, the ripple's strength over real
+  terrain, the panic icon, how the AIs weigh it, auto-resolve's neighbours).
+
+## Ideas recorded for later (not built)
+
+The owner asked on 2026-12-13 to keep the first three for later; Soul Guide was added on
+2026-12-17 with its design still to come.
+
+- **Pathfinder.** On the world map, every unit in its stack crosses forest, mountains and caves as
+  cheaply as the Pathfinder does. Units: Frostling Sherpa, Elf Ranger, Dwarf Miner. Work: medium; a
+  new hook in the movement-type query, which the move predictor and the AI's path search also call,
+  so it must stay fast and give the same result on every machine.
+- **Knockback.** A melee strike that lands pushes the target one hex straight back, under Shock
+  Wave's push rules (no push into walls, units or terrain the target cannot enter). Manual combat
+  only. Units: Giant, Titan, Elephant, Mammoth Rider, Earth Elemental, Minotaur, Troll. Work: large;
+  a new routine in the battle module that reuses Shock Wave's push code.
+- **Reanimation** (proposed as Raise Dead). Each living enemy unit the holder kills in battle has a
+  50 % chance to join its army after the battle as an Undead Swordsman, if the army has room. Units:
+  Necromancer, Undead Doom Priest. Work: large; creating units after the battle, with a
+  multiplayer-synced roll.
+- **Soul Guide** (owner, 2026-12-17, design pending). A Life/Air enchantment: when a unit carrying
+  it dies, its XP is passed on somehow. The owner will design the recipient and rule later; nothing
+  is built.
+
 ## Open items
 
 - **Every `🔨 APPLIED, UNTESTED` row in the status table** needs the user's in-game pass before it
   can move to confirmed — see each feature's own section for what specifically to check. Magebane
   and its description are the oldest untested pair in this file (first applied 2026-07-30).
-- **The bit-only-passive band above the `0xCD` save-tag ceiling (`0xCE`–`0xFF`) is unverified in
-  either direction.** Nothing in this project has shipped an ability up there yet. A full save/load
-  round trip (and an MP sync test, if relevant) with a bit-only ability registered at, say, `0xD0`
-  would settle it either way and is a cheap, self-contained experiment.
+- **Ids above `0xCD` are unproven in a saved game.** Channeling (`0xCE`, multi-level, wide data tag
+  `0x100`) and Dread Aura (`0xCF`, bit-only) are the first; the format reads both, but no save holding
+  either has been loaded back in game. Horror Shriek (`0xD0`, bit-only) has no holder yet (the
+  owner's edit).
 - **Whether the engine tolerates a registered ability with no `Ability.pfs` record at all**, on the
   very first launch after `--apply` and before any DevEd round trip, is asserted safe only by
   precedent (Path of Sand, Assassin, Magebane, Drillmaster and the four Caster Cost abilities all
@@ -2087,9 +2707,7 @@ Unproven: in game. The four caves were run under unicorn from their real hook si
   never yet in a real battle.
 - **Caster Cost's non-blocking follow-up** (Enchanter and Ritualist reading a live cost of 30
   instead of the intended 40) remains an open DevEd edit.
-- **The spellcasting-economy caves above are unowned.** Claiming them with a real script (address,
-  `--undo`, a doc row) is worth doing before either ladder is next retuned, so the change has a
-  revert path.
+- **The summon-multiplier cave above (`0x5580C500`) is unowned.** Both ladders have owners now.
 - **Whether the tactical AI actually *scores* a battle correctly with a high-id ability enabled**,
   post-`AbilTypes`-relocation, has not been explicitly re-confirmed in a real battle — only that the
   visual symptom that first found the gap (Shield missing from a popup) no longer reproduces. A

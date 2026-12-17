@@ -92,6 +92,18 @@ DATA FILES (Ziggurat/Images)
   vanilla never requests (20, 26, 27).
 
 COUPLINGS (forward hazards)
+  * build_sky_waterfalls.py (2026-11-26) sits on hook sites this script installs or chains behind
+    and appends after our images in the ILBs: undo it before undoing or re-tuning this script, and
+    re-apply it after.  While it is in, Water and Ice sides toward a void draw its brinks and falls.
+  * build_aowx_sky_edges.py (2026-11-19) chains in front of HOOK W (0x5579AE30 -> its `shore` ->
+    CAVE W) and of CAVE R's hook 0x5579AA92, and appends after our images in all six ILBs.  Undo it
+    before undoing or re-tuning this script; re-apply it after.  While it is in, Water hexes beside a
+    void draw its wedges, not our Waterhex fades; Ice still draws ours.
+  * The dry run follows that chain (later_chain(); 2026-11-29): hook W may hold
+    build_aowx_sky_edges.py's `jmp SHORE` or build_sky_waterfalls.py's `jmp SHORE2`, and the VMT slot
+    waterfalls' SHOWCW, when each link still branches to the one before it and so to CAVE W / CAVE S.
+    Their images, and build_stygia_tint.py's twins of our fades (Waterhex 224-307, just after ours),
+    are stripped in memory before ours are compared.  --apply and --undo refuse while any is in.
   * CAVE R belongs to build_chasm_sky_transitions.py.  Undo THIS script before running that one
     (it would abort on the longer cave anyway).  --undo restores its v2 bytes exactly.
   * The shore code dereferences ImageLib.Get without a nil check: never restore Waterhex/IceHex
@@ -110,6 +122,8 @@ RLE runs) on a map with many water hexes beside Sky.
 --undo: restores HOOK W, CALL P, CAVE R (v2 bytes), the VMT slot, zeroes the claim, strips our
 images from all six ILBs.
 Dry run by default; --apply writes; --preview OUT.png renders a test field (current vs new).
+2026-11-19: the first Sky tile is AoWx's picture (build_aowx_sky_art.py); this script was re-applied
+after it (build_stygia_tint.py undone around it).  Re-run the same way whenever that script changes direction.
 """
 import argparse, math, os, shutil, struct, sys
 
@@ -117,6 +131,7 @@ GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 sys.path.insert(0, os.path.join(GAME, "Modding Resources", "re_tools"))
 import hexfield as hf  # noqa: E402
+from aowepack_patch import write_atomic
 
 DLL = os.path.join(GAME, "AoWEPACK.dpl")
 HSS = os.path.join(GAME, "Release", "Release.hss")
@@ -984,6 +999,48 @@ def va2off(secs, va):
     raise ValueError("VA %08X not mapped" % va)
 
 
+LATER_FIRST = ("ABORT: %s sit on our sites or follow our images -- undo them first (newest first: "
+               "build_sky_waterfalls.py, build_aowx_sky_edges.py, build_stygia_tint.py), re-apply them after")
+
+
+def later_chain():
+    """The later scripts chained over our sites (COUPLINGS): -> (sites, ilbs).
+    sites: {va: [(their bytes, owner, [(cave, end, the earlier link it must branch to)])]};
+    ilbs: {key: [(owner, ids)]}, newest first (the reverse of the order their images follow ours)."""
+    import build_aowx_sky_edges as AE
+    import build_sky_waterfalls as WF
+    hk = {va: (old, new) for va, old, new in WF.hooks()}
+    l_shore = (AE.SHORE, AE.WEDGE, CAVE_W)
+    l_shore2 = (WF.SHORE2, WF.FVOID, AE.SHORE)
+    sites = {HOOK_W: [(hk[HOOK_W][0], "build_aowx_sky_edges.py", [l_shore]),
+                      (hk[HOOK_W][1], "build_sky_waterfalls.py", [l_shore2, l_shore])],
+             VMT_SHOW: [(hk[VMT_SHOW][1], "build_sky_waterfalls.py", [(WF.SHOWCW, WF.SHOWCW_TBL, CAVE_S)])]}
+    assert hk[VMT_SHOW][0] == struct.pack("<I", CAVE_S)
+    import build_stygia_tint as ST
+    ilbs = {k: [("build_sky_waterfalls.py", WF.STRIP[k]), ("build_aowx_sky_edges.py", a)]
+            for k, a in (("water", AE.WATER_IDS), ("ice", AE.ICE_IDS), ("hextrans", AE.HEXTRANS_IDS))}
+    ilbs["water"].append(("build_stygia_tint.py", ST.OUR_IDS))   # images only: no hook on our sites
+    return sites, ilbs
+
+
+def chained_owners(rd, va, cur, sites):
+    """-> the owners whose chain at `va` holds `cur` and leads back to our cave, or None"""
+    from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+    cs = Cs(CS_ARCH_X86, CS_MODE_32)
+    for want, owner, links in sites.get(va, []):
+        if cur != want:
+            continue
+        for at, end, target in links:
+            hits = [i for i in cs.disasm(rd(at, end - at), at)
+                    if (i.mnemonic == "call" or i.mnemonic.startswith("j")) and i.op_str == hex(target)]
+            if not hits:
+                raise SystemExit(f"ABORT: {va:#x} holds {owner}'s jump, but {at:#x} no longer branches "
+                                 f"to {target:#x}")
+        return {owner} | ({"build_aowx_sky_edges.py"} if owner == "build_sky_waterfalls.py" and va == HOOK_W
+                          else set())
+    return None
+
+
 def dll_plan(data, art, undo):
     """-> list of (va, old, new, label) after verifying every site is in a known state."""
     secs = load_sections(data)
@@ -1003,10 +1060,17 @@ def dll_plan(data, art, undo):
     plan.append((SITE_P, cur, call_orig if undo else call_new, "call P (parent shore pass)"))
     hook_w = b"\xE9" + struct.pack("<i", CAVE_W - (HOOK_W + 5)) + b"\x90" * 3
 
+    sites, _ilbs = later_chain()
+    chained = set()
     cur = rd(HOOK_W, 8)
-    if cur not in (HOOK_W_ORIG, hook_w):
-        raise SystemExit(f"ABORT: hook W bytes unexpected: {cur.hex()}")
-    plan.append((HOOK_W, cur, HOOK_W_ORIG if undo else hook_w, "hook W (water shore base)"))
+    if cur in (HOOK_W_ORIG, hook_w):
+        plan.append((HOOK_W, cur, HOOK_W_ORIG if undo else hook_w, "hook W (water shore base)"))
+    else:
+        who = chained_owners(rd, HOOK_W, cur, sites)
+        if who is None:
+            raise SystemExit(f"ABORT: hook W bytes unexpected: {cur.hex()}")
+        chained |= who
+        plan.append((HOOK_W, cur, cur, "hook W (water shore base), chained under " + ", ".join(sorted(who))))
 
     cur = rd(CAVE_R, CAVE_R_LIMIT - CAVE_R)
     v2 = CAVE_R_V2 + b"\x00" * (CAVE_R_LIMIT - CAVE_R - len(CAVE_R_V2))
@@ -1019,9 +1083,16 @@ def dll_plan(data, art, undo):
 
     cur = rd(VMT_SHOW, 4)
     want_old, want_new = struct.pack("<I", THUNK_SHOW), struct.pack("<I", CAVE_S)
-    if cur not in (want_old, want_new):
-        raise SystemExit(f"ABORT: TAoWHexagon VMT +0xA8 unexpected: {cur.hex()}")
-    plan.append((VMT_SHOW, cur, want_old if undo else want_new, "VMT TAoWHexagon.Show +0xA8"))
+    if cur in (want_old, want_new):
+        plan.append((VMT_SHOW, cur, want_old if undo else want_new, "VMT TAoWHexagon.Show +0xA8"))
+    else:
+        who = chained_owners(rd, VMT_SHOW, cur, sites)
+        if who is None:
+            raise SystemExit(f"ABORT: TAoWHexagon VMT +0xA8 unexpected: {cur.hex()}")
+        chained |= who
+        plan.append((VMT_SHOW, cur, cur, "VMT TAoWHexagon.Show +0xA8, chained under " + ", ".join(sorted(who))))
+    if chained and undo:
+        raise SystemExit(LATER_FIRST % ", ".join(sorted(chained)))
 
     cur = rd(CAVE_W, CAVE_END - CAVE_W)
     body = bytearray(CAVE_END - CAVE_W)
@@ -1030,11 +1101,11 @@ def dll_plan(data, art, undo):
         body[CAVE_S - CAVE_W:CAVE_S - CAVE_W + len(s)] = s
         body[CAVE_S_TBL - CAVE_W:CAVE_S_TBL - CAVE_W + len(tbl)] = tbl
         body[CAVE_P - CAVE_W:CAVE_P - CAVE_W + len(p)] = p
-    ours = rd(HOOK_W, 8) == hook_w or rd(VMT_SHOW, 4) == want_new or rd(SITE_P, 5) == call_new
+    ours = rd(HOOK_W, 8) == hook_w or rd(VMT_SHOW, 4) == want_new or rd(SITE_P, 5) == call_new or chained
     if any(cur) and not ours:
         raise SystemExit("ABORT: 0x5581A000..0x5581A3FF holds bytes this script did not write")
     plan.append((CAVE_W, cur, bytes(body), "caves W + S + P + slice table"))
-    return plan, secs, (w, r, s, tbl, p)
+    return plan, secs, (w, r, s, tbl, p), chained
 
 
 def reloc_covered(data, secs, va):
@@ -1077,15 +1148,32 @@ def halve(im):
     return out
 
 
-def ilb_plan(art, undo):
+def ilb_plan(art, undo, chained=()):
+    """chained: owners from dll_plan.  Their images, and build_stygia_tint.py's (no hook of ours), are
+    stripped first, in memory, so `old` is then the file as it would be with them undone.
+    -> ([(path, old, new)], the owners whose images were stripped)"""
     ids = our_ids()
+    later = later_chain()[1]
+    peeled = set()
     out = []
     files = []
     for key, path in (('hextrans', HEXTRANS), ('water', WATERHEX), ('ice', ICEHEX)):
         files += [(key, path, False), (key, os.path.join(IMG, "_" + os.path.basename(path)), True)]
     for key, path, half in files:
         d = open(path, "rb").read()
-        base = hf.ilb_strip(d, ids[key])
+        for owner, their in later.get(key, []):
+            if owner in chained or owner == "build_stygia_tint.py":
+                try:
+                    d2 = hf.ilb_strip(d, their)
+                except ValueError as e:
+                    raise SystemExit(f"ABORT: {os.path.basename(path)}: {owner}'s images: {e}")
+                if d2 != d:
+                    peeled.add(owner)
+                d = d2
+        try:
+            base = hf.ilb_strip(d, ids[key])
+        except ValueError as e:
+            raise SystemExit(f"ABORT: {os.path.basename(path)}: {e}")
         R = hf.read_records(base)
         clash = [r['id'] for r in R['recs'] if r['id'] in ids[key]]
         if clash:
@@ -1116,7 +1204,7 @@ def ilb_plan(art, undo):
                 mask = lambda i: bytes(v > 0 for v in i.getchannel("A").tobytes())
                 assert mask(im) == mask(a), "image %#x did not round-trip" % iid
         out.append((path, d, new))
-    return out
+    return out, peeled
 
 
 # ================================================================= preview
@@ -1214,7 +1302,7 @@ def main():
         preview(args.preview, art, tiles)
 
     data = bytearray(open(DLL, "rb").read())
-    plan, secs, (w, r, s, tbl, p) = dll_plan(data, art, args.undo)
+    plan, secs, (w, r, s, tbl, p), chained = dll_plan(data, art, args.undo)
     assert VMT_SHOW in reloc_covered(data, secs, VMT_SHOW), "VMT slot lost its .reloc entry"
     from capstone import Cs, CS_ARCH_X86, CS_MODE_32
     cs = Cs(CS_ARCH_X86, CS_MODE_32)
@@ -1226,14 +1314,19 @@ def main():
             assert n == len(code), f"{name}: disassembly stops at +{n:#x}"
         print(f"  slice table {CAVE_S_TBL:#x} ({len(tbl)} B)")
     changed = [(va, old, new, lab) for va, old, new, lab in plan if old != new]
-    ilbs = ilb_plan(art, args.undo)
+    ilbs, peeled = ilb_plan(art, args.undo, chained)
+    chained = chained | peeled
     ilb_changed = [(p, old, new) for p, old, new in ilbs if old != new]
     for va, old, new, lab in plan:
         print(f"  {'CHANGE' if old != new else 'same  '} {va:#x} {lab}")
     for p, old, new in ilbs:
-        print(f"  {'CHANGE' if old != new else 'same  '} {os.path.basename(p)} {len(old)} -> {len(new)} bytes")
+        print(f"  {'CHANGE' if old != new else 'same  '} {os.path.basename(p)} {len(old)} -> {len(new)} bytes"
+              + (" (later scripts' images left out)" if chained else ""))
     if not changed and not ilb_changed:
-        print("nothing to do -- already in the requested state"); return 0
+        print("nothing to do -- already in the requested state"
+              + (" (under " + ", ".join(sorted(chained)) + ")" if chained else "")); return 0
+    if chained:
+        raise SystemExit(LATER_FIRST % ", ".join(sorted(chained)))
     if not args.apply:
         print("dry run -- re-run with --apply (or --undo --apply) to write"); return 0
 
@@ -1241,7 +1334,7 @@ def main():
         o = va2off(secs, va)
         data[o:o + len(new)] = new
     try:
-        open(DLL, "wb").write(data)
+        write_atomic(DLL, data)
         for p, old, new in ilb_changed:
             open(p, "wb").write(new)
     except PermissionError:

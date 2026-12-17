@@ -1,5 +1,14 @@
 r"""Editor Level Up / Level Down follow the DISPLAY order of a 4- or 5-level map.
 
+v4 (2026-11-01, the shared numbering: Inioch/Shared_Level_Numbering.md): both buttons call
+AoWEPACK's twin_strict (build_maplevel4.py v6), so they walk Firmament 3 -> Surface 0 -> Caverns
+1 -> Depths 2 -> Abyss 4 -> Dungeon I..XXIV 6..29, skipping missing slots and slots disabled in
+the dword mask.  The cave reaches the DLL as [0x0043289C] + (0x55844100 - 0x558FA040), the
+build_levelset.py idiom; --apply refuses unless that walk is installed.  The ORDER / RORDER
+tables below stay in the cave but are no longer read.  Same hooks, same cave window; --apply
+re-tunes v1..v3 in place.  The page flips need no change: every level but 0 and 3 gets the
+underground page.
+
 Companion to `build_skylevel_ui.py` (the game's World Map level strip).  A 4th map level is
 STORED at index 3 and DISPLAYED ABOVE Surface, captioned "Firmament"; since v2 (2026-09-27) a
 5th is STORED at index 4 and DISPLAYED BELOW Depths, the Abyss:
@@ -181,6 +190,7 @@ sys.path.insert(0, os.path.join(GAME, "Modding Resources", "re_tools"))
 
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 
 IB = 0x400000
 SEC_NAME = b".lvn"
@@ -194,10 +204,12 @@ BACKUP_SUFFIX = ".pre-levelnav"
 class Layout:
     """One build's table layout and flip predicates.  `order` / `rorder` are offsets from the
     cave start; the code follows at `code`."""
-    def __init__(self, name, order_vals, rorder_vals, order, rorder, code, flips, skip=False):
+    def __init__(self, name, order_vals, rorder_vals, order, rorder, code, flips, skip=False,
+                 shared=False):
         self.name, self.order_vals, self.rorder_vals = name, order_vals, rorder_vals
         self.order, self.rorder, self.code, self.flips = order, rorder, code, flips
         self.skip = skip                  # v3: step over levels disabled in [map+0x41C]
+        self.shared = shared              # v4: build_maplevel4.py v6's walk does the stepping
         self.maxidx = len(order_vals) - 1
         require(order + 4 * len(order_vals) <= rorder
                 and rorder + 4 * len(rorder_vals) <= code, "%s: table layout overlaps" % name)
@@ -214,12 +226,20 @@ def require(cond, msg):
 # v3 (2026-09-27, same day): Level Up / Level Down step over a level DISABLED in the map's mask
 # ([map+0x41C], build_maplevel4.py v4 / build_levelset.py) -- a disabled placeholder is never
 # shown.  Same tables and offsets as v2; only the two step blocks grow.
-LAY = Layout("v3", (3, 0, 1, 2, 4), (1, 2, 3, 0, 4), 0x00, 0x14, 0x28, "v2", skip=True)
+# v4 (2026-11-01, the shared numbering): Level Up / Level Down call AoWEPACK's twin_strict
+# (build_maplevel4.py v6: 3 -> 0 -> 1 -> 2 -> 4 -> 6 .. 29, missing and masked slots skipped,
+# the dword mask), reached as [0x0043289C] (the run-time address of AoWEPACK's map global) +
+# (twin_strict - 0x558FA040), build_levelset.py's idiom.  The tables stay where they were and
+# are no longer read; the page flips are v2's (Surface page for 0 or 3, so every Dungeon gets
+# the underground page).
+LAY = Layout("v4", (3, 0, 1, 2, 4), (1, 2, 3, 0, 4), 0x00, 0x14, 0x28, "v2", shared=True)
 # superseded -- kept ONLY to recognise an installed build and re-tune it in place.
+LAY_V3 = Layout("v3", (3, 0, 1, 2, 4), (1, 2, 3, 0, 4), 0x00, 0x14, 0x28, "v2", skip=True)
 LAY_V2 = Layout("v2", (3, 0, 1, 2, 4), (1, 2, 3, 0, 4), 0x00, 0x14, 0x28, "v2")
 LAY_V1 = Layout("v1", (3, 0, 1, 2), (1, 2, 3, 0), 0x00, 0x10, 0x20, "v1")
-OLD_LAYS = (LAY_V2, LAY_V1)
+OLD_LAYS = (LAY_V3, LAY_V2, LAY_V1)
 MASK_OFF = 0x41C
+TWIN_STRICT, DLL_MAPGLOBAL = 0x55844100, 0x558FA040
 
 ORDER_VALS = LAY.order_vals               # slot  -> level
 RORDER_VALS = LAY.rorder_vals             # level -> slot
@@ -325,8 +345,7 @@ class Image:
         return struct.unpack_from("<I", self.d, self.opt + 56)[0]
 
     def save(self):
-        with open(self.path, "wb") as f:
-            f.write(self.d)
+        write_atomic(self.path, self.d)
 
 
 # ---------------------------------------------------------------- cave source
@@ -456,6 +475,26 @@ Dskip:
 Dnoop:
         jmp  {cfg['dn_noop']:#x}
 """
+    if lay.shared:
+        def walk(tag, down, resume, noop):
+            return f"""
+        /* entry: eax = THSMEdit, map already known loaded.  ecx/edx are scratch. */
+        push eax
+        movsx eax, byte ptr [eax+0x21d]                 /* current level */
+        mov  ecx, dword ptr [{cfg['mapglob']:#x}]
+        add  ecx, {(TWIN_STRICT - DLL_MAPGLOBAL) & 0xFFFFFFFF:#x}       /* -> twin_strict */
+        mov  dl, {1 if down else 0}
+        call ecx                                        /* eax = the next open level, or -1 */
+        mov  edx, eax
+        pop  eax
+        test edx, edx
+        js   {tag}noop
+        jmp  {resume:#x}
+{tag}noop:
+        jmp  {noop:#x}
+"""
+        src_up = walk("U", False, cfg["up_resume"], cfg["up_noop"])
+        src_dn = walk("D", True, cfg["dn_resume"], cfg["dn_noop"])
     if lay.flips == "v1":
         src_fl = f"""
         /* entry: eax = THSMEdit (just reloaded), edx dead.  Surface page for level 0 or 3. */
@@ -896,6 +935,8 @@ def main():
         run(undo=True)
         return
     if "--apply" in args:
+        import aowepack_patch
+        aowepack_patch.require_shared_walk(["--apply"])
         run(apply_=True)
         return
     run()

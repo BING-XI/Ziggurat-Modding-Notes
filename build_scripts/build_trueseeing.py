@@ -34,6 +34,7 @@ three cave bodies in place, so check which version is installed before touching 
 import shutil, sys, struct, os
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
@@ -180,7 +181,7 @@ def process(path, base, suffix=".pre-trueseeing"):
     if not os.path.exists(bp): shutil.copy2(path, bp); print(f"[bak] {bp}")
     for va, orig, new, desc in patches:
         o = va2off(secs, va); data[o:o+len(new)] = new; print(f"[w ] {va:08X} {desc}")
-    try: open(path, "wb").write(data)
+    try: write_atomic(path, data)
     except PermissionError: print("[x] LOCKED -- close AoW binaries"); return False
     return True
 

@@ -1,18 +1,33 @@
 #!/usr/bin/env python3
 r"""
-UNIT PROPERTIES GETS THREE "HEROIC" TABS AND AN "ALWAYS" TAB   (AoWDevEd.exe -> AoWzEd.exe)
+UNIT PROPERTIES GETS THREE "HEROIC" TABS   (AoWDevEd.exe -> AoWzEd.exe)
 
 Owner's design 2026-10-20: a unit type's heroic-medal choices are edited exactly like its medal
-ability grants.  Unit Properties > Statistics > Rank Abilities gains four tabs after
-None / Copper / Silver / Gold -- "Heroic 1", "Heroic 2", "Heroic 3", "Always".  Each Heroic tab
+ability grants.  Unit Properties > Statistics > Rank Abilities gains three tabs after
+None / Copper / Silver / Gold -- "Heroic 1", "Heroic 2", "Heroic 3".  Each Heroic tab
 is an option: the same list and the same Edit button open the same Ability Editor on that
 option's ability set, and six spinners beside the list hold the option's stat deltas (Attack,
 Defense, Resistance, Damage, Hits, Moves; -10..+10).  An option holds at most three distinct
 abilities: the Ability Editor's Add refuses a fourth on a Heroic tab, while adding an ability
-the option already has still raises its level.  "Always" (tab G.ALWAYS_TAB) is the set every
-heroic unit of the type gains besides its option: a plain ability list like a medal tab, no
-spinners, no cap.  The data lives in TUnitResource (build_heroicchoice_data.py, which this
-script requires) and is saved with Unitres.pfs.
+the option already has still raises its level.  The data lives in TUnitResource
+(build_heroicchoice_data.py, which this script requires) and is saved with Unitres.pfs.
+
+THE "ALWAYS" TAB IS GONE (owner, 2026-12-15: the Always level-up "was a mistake").  From 2026-10-20
+to that day the strip had an eighth tab, "Always", a plain ability list like a medal tab, on the
+set every heroic unit of the type gained besides its option.  The owner at +0x74 is still created,
+loaded and saved by the data layer and an empty tag 0x36 remains on many records, but nothing
+shows, edits or grants it: the tab is not added, no tab has index 7, and r_owner hands any index
+from 7 up to the vanilla read.  The sets came off the data with build_heroic_always_off.py.
+Applied 2026-12-15.  The layout moved (the "Always" literal gone, so every routine below it 16
+bytes lower; 2443 B of the 3584 used): the old --undo first, then this --apply, then
+build_deved_powerlevel.py --apply, then build_zigeditor.py --apply; rehearsed on a copy first.
+AoWDevEd.exe went from md5 fd016ce859180990fede60ab126b82b9 to b11dee7c1f621c78f5be827631f92ccf:
+2222 bytes in this window, 1228 in the readout's, and one displacement byte at each of the ten hook
+sites, nothing else; AoWzEd.exe from 3cb1012d08465dc4a887a938c33e34d7 to
+e6c7432209c7e44638278670b99da068.  The first live --apply stopped before it wrote -- kill_aow ran
+taskkill on Linux (FileNotFoundError) -- so that step was rebuilt for a few minutes from a source
+without this script and the readout; it now closes a running editor by pid there, as the readout's
+does.  Tested by launch only (AoWzEd.exe to the AoWEd window).
 
     target   Ziggurat\AoWDevEd.exe          (then build_zigeditor.py --apply -> AoWzEd.exe)
     code     0x0050D200 .. 0x0050DFFF       `.mtb`, inside the DEAD TMAINFORM DFM master
@@ -46,10 +61,10 @@ HOOKS                                          (ImageBase 0x400000, fixed; absol
                    Editor while it is modal for a Heroic tab, 0 again the moment it returns
                    (OK or Cancel), so the cap can never key on a freed dialog.
     S1 0x00410F5F  \  the four `mov r,[form+0x214] / mov r,[res+idx*4+0x38]` pairs (10 B
-    S2 0x00410FD1   | each) -> `call r<n>` + 5 nop.  Tabs 0-3 still read +0x38+4*idx;
-    S3 0x00410FFB   | tabs 4-6 read the option owners at +0x54/+0x58/+0x5C, tab 7 the
-    S4 0x0041101F  /  Always owner at +0x74.  S1 is the list fill, S2-S4 the Edit button
-                      (dialog source, assign-back, refresh).  The cap (H4) is tabs 4-6 only.
+    S2 0x00410FD1   | each) -> `call r<n>` + 5 nop.  Tabs 0-3 still read +0x38+4*idx and
+    S3 0x00410FFB   | tabs 4-6 the option owners at +0x54/+0x58/+0x5C (an index of 7 or more,
+    S4 0x0041101F  /  which no tab has, gets the vanilla read).  S1 is the list fill, S2-S4 the
+                      Edit button (dialog source, assign-back, refresh).  The cap (H4) is tabs 4-6 only.
     H9 0x004106AE  TAbilitySelectionDlg.AddBtnClick's ExpandAbility call (16 B) -> `call
                    cave_add` + 11 nop: unless this dialog is G_CAPDLG and the owner already
                    holds MAX_ABILITIES abilities without this one, ExpandAbility as before.
@@ -70,6 +85,9 @@ VCL (all already imported; nothing added to .idata)
 Couplings: requires build_heroicchoice_data.py (asserted: TUnitResource instance size 0x74).
 build_copper_medal.py owns the DFM's Tabs.Strings (None/Copper/Silver/Gold); this adds its
 three tabs at runtime and edits no DFM byte.  Undo this before build_heroicchoice_data.py.
+build_deved_powerlevel.py grows the instance again at H1 (0x30C -> 0x310) and re-points cave_spin at
+run time: while it is installed this script's H1 reads FOREIGN and --apply and --undo refuse.  Undo
+that first.
 
     python build_scripts/build_deved_heroicchoice.py            dry run + state
     python build_scripts/build_deved_heroicchoice.py --apply    then: build_zigeditor.py --apply
@@ -83,6 +101,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import zigexe                       # noqa: E402
 import heroicchoice as G              # noqa: E402
+from aowepack_patch import write_atomic    # noqa: E402
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(os.path.join(HERE, "..", ".."))
 TARGET = os.path.join(GAME, zigexe.SRC_EDITOR)
@@ -147,7 +166,7 @@ COLS = ((192, 254), (306, 355))            # (label x, spin x)
 # display order -> (column, row, caption, delta field index in heroicchoice.STAT_FIELDS)
 CONTROLS = [(0, 0, "Attack:", 0), (0, 1, "Defense:", 1), (0, 2, "Resistance:", 5),
             (1, 0, "Damage:", 2), (1, 1, "Hits:", 3), (1, 2, "Moves:", 4)]
-TAB_CAPTIONS = ("Heroic 1", "Heroic 2", "Heroic 3", "Always")    # tabs 4..6, then G.ALWAYS_TAB
+TAB_CAPTIONS = ("Heroic 1", "Heroic 2", "Heroic 3")    # tabs 4..6 (the "Always" tab left 2026-12-15)
 
 HOOKS = {   # name: (va, original bytes as read off the binary)
     "H1": (INSTSIZE_VA, struct.pack("<I", INST_OLD)),
@@ -208,21 +227,20 @@ def build():
     fieldmap = L.sym["fieldmap"]
 
     # ---- r_owner: ECX = form, EDX = tab index -> EAX = that tab's owner -----------------
+    # tabs 0-3 the rank owners, 4-6 the option owners; 7 or more is no tab (since the Always
+    # tab left, 2026-12-15) and gets the vanilla read, +0x38 + 4*idx
     L.add("r_owner", asm("""
         mov  eax, dword ptr [ecx + %d]
         cmp  edx, 4
-        jae  opt
-        mov  eax, dword ptr [eax + edx*4 + 0x38]
-        ret
-    opt:
-        cmp  edx, %d
-        jae  always
+        jb   rank
+        cmp  edx, 7
+        jae  rank
         mov  eax, dword ptr [eax + edx*4 + %d]
         ret
-    always:
-        mov  eax, dword ptr [eax + %d]
+    rank:
+        mov  eax, dword ptr [eax + edx*4 + 0x38]
         ret
-    """ % (F_RES, G.ALWAYS_TAB, G.OWNER_OFFS[0] - 16, G.ALWAYS_OFF), L.va))
+    """ % (F_RES, G.OWNER_OFFS[0] - 16), L.va))
     r_owner = L.sym["r_owner"]
     # S1: form ESI, idx EDI -> EAX.   S2: form EBX, idx EAX -> ECX.   S3/S4: -> EAX.
     L.add("r1", asm(f"mov ecx, esi\nmov edx, edi\njmp {r_owner:#x}", L.va))
@@ -432,9 +450,8 @@ def build():
     L.add("cave_modal", asm(f"""
         movzx ecx, byte ptr [ebx + {F_CURTAB:#x}]
         and  ecx, 0x7f
-        cmp  ecx, 4
-        jb   plain
-        cmp  ecx, {G.ALWAYS_TAB}
+        sub  ecx, 4
+        cmp  ecx, 3
         jae  plain
         mov  dword ptr [{G_CAPDLG:#x}], eax
         jmp  show
@@ -586,6 +603,10 @@ def kill_aow():
     # ⚠ SCRATCH GUARD: AOW_GAME_DIR set => not the real install; never kill the user's game.
     if os.environ.get("AOW_GAME_DIR"):
         return
+    if os.name != "nt":             # Linux: by pid, leaving test copies under /tmp alone.  (Until
+        import aowepack_patch       # 2026-12-15 this ran taskkill on every system, and --apply
+        aowepack_patch.kill_aow()   # stopped on Linux before it wrote: FileNotFoundError.)
+        return
     for n in zigexe.LOCKING_PROCESSES:
         subprocess.run(["taskkill", "/F", "/IM", n + ".exe"], capture_output=True)
 
@@ -680,12 +701,13 @@ def main():
         print("\nalready vanilla -- nothing to do")
         return
     kill_aow()
-    with open(TARGET, "r+b") as f:
-        f.seek(CAVE_FILE)
-        f.write(L.blob() + orig[len(L.blob()):] if a.apply else orig)
-        for k, (va, o) in HOOKS.items():
-            f.seek(pe.off(va))
-            f.write(new[k] if a.apply else o)
+    win = L.blob() + orig[len(L.blob()):] if a.apply else orig
+    pe.d[CAVE_FILE:CAVE_FILE + len(win)] = win
+    for k, (va, o) in HOOKS.items():
+        h = new[k] if a.apply else o
+        po = pe.off(va)
+        pe.d[po:po + len(h)] = h
+    write_atomic(TARGET, pe.d)
     pe2 = PE(TARGET)
     c2, h2, _ = state(pe2, L, new)
     want = "installed" if a.apply else "vanilla"

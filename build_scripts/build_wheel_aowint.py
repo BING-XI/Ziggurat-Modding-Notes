@@ -105,6 +105,7 @@ import sys
 
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32, x86
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -757,7 +758,7 @@ def main(argv):
         mod.write(OWN_CODE_LO, bytes(OWN_CODE_HI - OWN_CODE_LO))
         mod.write(OWN_DATA_LO, bytes(OWN_DATA_HI - OWN_DATA_LO))
         try:
-            open(INT, "wb").write(bytes(mod.d))
+            write_atomic(INT, bytes(mod.d))
         except PermissionError:
             sys.exit("ABORT: " + KILL_HINT)
         chk = Module(INT, IMAGE_BASE)
@@ -822,7 +823,7 @@ def main(argv):
                 assert cur == orig, "verify-before-write: site %08X changed" % va
         mod.write(va, new)
     try:
-        open(INT, "wb").write(bytes(mod.d))
+        write_atomic(INT, bytes(mod.d))
     except PermissionError:
         sys.exit("ABORT: " + KILL_HINT)
     chk = Module(INT, IMAGE_BASE)

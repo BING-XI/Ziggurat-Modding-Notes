@@ -6,7 +6,13 @@ turn-start grant, the unit tier gate and the Mastery cost for two spheres.
 Owner's rules (2026-10-24/25, 05-spells-added.md "Dual-sphere spells" and "Death/Fire -- the first
 pair"): dual tiers 1-3, never researched; a pair's tier N is GRANTED, at a player's turn start, once
 tier N of BOTH its spheres is known; the event log names the spell; units (not heroes) need
-Spellcasting tier+1; both spheres' Mastery modifiers apply and multiply.
+Spellcasting tier+1; both spheres' Mastery modifiers apply and multiply.  Earth/Air and Fire/Water
+cannot reach tier 3: those spheres share at most 4 picks (TLeader.CanAddSphere 0x5578B1F8), and
+tier N needs N picks in each, so a tier-3 row for them is never granted (owner, 2026-12-05).
+2026-12-15: any of the six spheres may pair with Cosmos (sphere 0).  The grant grid counts all
+seven spheres; a dual entry may name 0-6; the Mastery step treats Cosmos as having no opposite, as
+the single-sphere mastery cave already does.  The grant grid is now 7 x 4 counters (28 B total +
+28 B known), the layout cave_catchup already uses.
 
 HOW A DUAL SPELL IS STORED
   sphere byte [spell+0x20] = 7 (Secret) and tier [spell+0x21] = its dual tier 1-3.  Ziggurat has no
@@ -30,15 +36,17 @@ SITES (all rel32 retargets; nothing displaced)
   Both chained scripts accept this retarget as their applied state and refuse --undo while it is
   in place.  ⚠ Undo THIS script before undoing either of them.
 
-cave_grant: one registry pass counts, per (sphere 1-6, tier 1-4), the spells a tier grant would
-  give (category <= 2, vmt+0x64 enabled; the filter of build_tierresearch_dll.py's cave_grant) and
-  how many of them the player knows.  "Tier N of S known" = count > 0 and all known.  Then each TABLE
+cave_grant: one registry pass counts, per (sphere 0-6, tier 1-4; Cosmos is 0), the spells a tier
+  grant would give (category <= 2, vmt+0x64 enabled; the filter of build_tierresearch_dll.py's
+  cave_grant) and how many of them the player knows.  "Tier N of S known" = count > 0 and all known.
+  Then each TABLE
   entry not yet known, registered and enabled, whose spheres both have its tier known, is added with
   ExecuteSpellResearched and a TLocationTextEventLog "Spell learned: <name>" goes to that player's
   logbook (history only, no popup).  Skips player id 0.
   Tower-bought spells count as known, so buying the last missing spell of a tier completes it.
 cave_catchup (owner, 2026-10-26: a spell Ziggurat adds to a tier comes with that tier): called first
-  by cave_grant.  A spell ADDED to a single-sphere tier (ids 79-99 and 109) is granted, with the same
+  by cave_grant.  A spell ADDED to a single-sphere tier (ids 79-99, 109 and 131-511; Cosmos tiers
+  included since 2026-11-03, when Reborn Dragon joined Cosmos IV) is granted, with the same
   "Spell learned" line, to a player who knows every vanilla member of its (sphere, tier) group, with
   the same filter.  It reaches games whose tier was completed before the spell existed (Regeneration
   was missing from every Water I granted before 2026-10-22; such a player saw it as a lone "Water I"
@@ -95,6 +103,19 @@ DUALS = [
     (124, EARTH, WATER),    # Ooze            (vanilla; moved from Water, build_dual_moves_pfs.py)
     (104, DEATH, AIR),      # Disease Cloud   (vanilla; moved from Death, build_dual_moves_pfs.py)
     (9, DEATH, AIR),        # Pestilence      (vanilla; moved from Death, build_dual_moves_pfs.py)
+    (99, DEATH, EARTH),     # Cracks Call          (build_cracks_call.py)
+    (55, LIFE, WATER),      # Healing Water   (vanilla; moved from Water, build_dual_moves_pfs.py)
+    (131, EARTH, WATER),    # Insult Jormungandr   (build_insult_jormungandr.py)
+    (132, LIFE, AIR),       # Inspiration          (build_inspiration.py)
+    (133, DEATH, EARTH),    # Thousand Threads     (build_threads.py)
+    (134, FIRE, WATER),     # Acid Storm           (build_acid_storm.py)
+    (135, AIR, FIRE),       # Spontaneous Combustion (build_combustion.py)
+    (136, LIFE, FIRE),      # Martyr's Flame             (build_martyrs_flame.py)
+    (137, EARTH, AIR),      # Sand Storm           (build_sand_storm.py)
+    (140, AIR, FIRE),       # Sulphur Haze         (build_sulphur_haze.py)
+    (143, LIFE, 0),         # Spirit Sight         (build_spirit_sight.py) -- Cosmos is sphere 0
+    (141, FIRE, WATER),     # Steam Veil           (build_steam_veil.py)
+    (142, LIFE, WATER),      # Sanctify Rivers      (build_sanctify_rivers.py)
 ]
 DUAL_SPHERE = 7             # the sphere byte every dual spell carries
 MAX_DUALS = 63
@@ -106,14 +127,18 @@ CAVE_GRANT = 0x558B6140
 CAVE_GATE = 0x558B6340
 CAVE_MASTERY = 0x558B63A0
 CAVE_CATCHUP = 0x558B6400
-ADDED = ((79, 99), (109, 109))   # spell ids Ziggurat added to single-sphere tiers (79 Regeneration,
-                                 # 91 Weight of the World, 109 Embrittle; dual ids are skipped by sphere)
+ADDED = ((79, 99), (109, 109), (131, 511))   # spell ids Ziggurat added to single-sphere tiers (79
+                                 # Regeneration, 91 Weight of the World, 98 Reborn Dragon, 109 Embrittle;
+                                 # 131-511 since build_spelltypes_relocate.py; dual ids skipped by sphere)
+                                 # ⚠ cave_catchup now fills 0x558B6400-0x558B657F exactly: another
+                                 # range needs CAVE_RSTEP moved first (run() aborts on the overlap)
 CAVE_RSTEP = 0x558B6580
 H_RSTEP = 0x5577CD68                 # NewTurn's research step: `call GetNetPowerToResearch`
 NETPOWER, VALID_RESEARCH = 0x5577CF80, 0x5577CFF0
-MOVED = ((111, 3, 2), (73, 6, 1), (124, 6, 1), (104, 2, 2), (9, 2, 3))
+MOVED = ((111, 3, 2), (73, 6, 1), (124, 6, 1), (104, 2, 2), (9, 2, 3), (55, 6, 3))
 # (spell, its old sphere, its old tier): Entangle was Earth tier 2; 2026-10-29 Healing Showers and
-# Ooze Water tier 1, Disease Cloud Death tier 2, Pestilence Death tier 3
+# Ooze Water tier 1, Disease Cloud Death tier 2, Pestilence Death tier 3; 2026-11-03 Healing Water
+# Water tier 3
 
 AOWHSSET = 0x558FA044       # [.] = AoWHSSet; [+0x84] = TSpellControl
 GETCOUNT, GETSPELL = 0x55779AC0, 0x55779AC8
@@ -162,11 +187,12 @@ def cave_find():
 
 
 def cave_grant():
-    # Stack while the grid is live: [esp+0x00..0x17] total[sphere-1][tier-1], [esp+0x18..0x2F] known.
+    # Stack while the grid is live: [esp+0x00..0x1B] total[sphere*4 + tier-1] (spheres 0-6, Cosmos
+    # = 0), [esp+0x1C..0x37] known.  cave_catchup already uses the same 7-sphere layout.
     # ebp = magic control, esi = spell control, ebx = anchor, edi = loop index / table entry.
     src = f"""
         pushad
-        sub  esp, 0x30
+        sub  esp, 0x38
         mov  ebp, eax
         mov  eax, dword ptr [ebp + 0x10]
         cmp  byte ptr [eax + 0xa6], 0
@@ -175,7 +201,7 @@ def cave_grant():
         call {CAVE_CATCHUP:#x}
         mov  edi, esp
         xor  eax, eax
-        mov  ecx, 12
+        mov  ecx, 14
         cld
         rep stosd
         {{ANC}}
@@ -193,8 +219,7 @@ def cave_grant():
         test eax, eax
         je   Lgrid
         movzx ecx, byte ptr [eax + 0x20]
-        dec  ecx
-        cmp  ecx, 5
+        cmp  ecx, 6
         ja   Lgrid
         movzx edx, byte ptr [eax + 0x21]
         dec  edx
@@ -217,7 +242,7 @@ def cave_grant():
         pop  ecx
         inc  eax
         je   Lgrid
-        inc  byte ptr [esp + ecx + 0x18]
+        inc  byte ptr [esp + ecx + 0x1c]
         jmp  Lgrid
     Lgriddone:
         lea  edi, [ebx + {{TABLE}}]
@@ -245,24 +270,22 @@ def cave_grant():
         test al, al
         je   Lnext
         movzx ecx, byte ptr [edi + 2]
-        dec  ecx
-        cmp  ecx, 5
+        cmp  ecx, 6
         ja   Lnext
         lea  ecx, [ecx*4 + edx]
         mov  al, byte ptr [esp + ecx]
         test al, al
         je   Lnext
-        cmp  al, byte ptr [esp + ecx + 0x18]
+        cmp  al, byte ptr [esp + ecx + 0x1c]
         jne  Lnext
         movzx ecx, byte ptr [edi + 3]
-        dec  ecx
-        cmp  ecx, 5
+        cmp  ecx, 6
         ja   Lnext
         lea  ecx, [ecx*4 + edx]
         mov  al, byte ptr [esp + ecx]
         test al, al
         je   Lnext
-        cmp  al, byte ptr [esp + ecx + 0x18]
+        cmp  al, byte ptr [esp + ecx + 0x1c]
         jne  Lnext
         mov  eax, ebp
         movzx edx, word ptr [edi]
@@ -294,7 +317,7 @@ def cave_grant():
         add  edi, 4
         jmp  Ldual
     Ldone:
-        add  esp, 0x30
+        add  esp, 0x38
         popad
         jmp  {UPDATE:#x}
     """
@@ -304,8 +327,9 @@ def cave_grant():
 
 
 def cave_catchup():
-    """eax = magic control; all registers kept.  Grid on the stack: [esp+0x00..0x17] the vanilla
-    members of each (sphere-1)*4 + tier-1 group (the spells ADDED excluded), [esp+0x18..0x2F] how
+    """eax = magic control; all registers kept.  Grid on the stack: [esp+0x00..0x1B] the vanilla
+    members of each sphere*4 + tier-1 group, Cosmos (sphere 0) included (the spells ADDED excluded),
+    [esp+0x1C..0x37] how
     many of them the player knows.  ebp = magic control, esi = spell control, ebx = anchor, edi = id.
     Lgroup: edi -> CF clear and ecx = the group index for a spell a tier grant would give."""
     skip = "".join(f"""
@@ -325,11 +349,11 @@ def cave_catchup():
     Lae{k}:""" for k, (lo, hi) in enumerate(ADDED))
     src = f"""
         pushad
-        sub  esp, 0x30
+        sub  esp, 0x38
         mov  ebp, eax
         mov  edi, esp
         xor  eax, eax
-        mov  ecx, 12
+        mov  ecx, 14
         cld
         rep stosd
         {{ANC}}
@@ -352,11 +376,11 @@ def cave_catchup():
         pop  ecx
         inc  eax
         je   Lgrid
-        inc  byte ptr [esp + ecx + 0x18]
+        inc  byte ptr [esp + ecx + 0x1c]
         jmp  Lgrid
     Lgriddone:
         {grants}
-        add  esp, 0x30
+        add  esp, 0x38
         popad
         ret
 
@@ -371,7 +395,7 @@ def cave_catchup():
         mov  al, byte ptr [esp + ecx + 4]
         test al, al
         je   Lret
-        cmp  al, byte ptr [esp + ecx + 0x1c]
+        cmp  al, byte ptr [esp + ecx + 0x20]
         jne  Lret
         mov  eax, ebp
         mov  edx, edi
@@ -409,8 +433,7 @@ def cave_catchup():
         test eax, eax
         je   Lno
         movzx ecx, byte ptr [eax + 0x20]
-        dec  ecx
-        cmp  ecx, 5
+        cmp  ecx, 6
         ja   Lno
         movzx edx, byte ptr [eax + 0x21]
         dec  edx
@@ -546,6 +569,8 @@ def cave_mastery():
     Lstep:
         cmp  dword ptr [eax + ecx*4 + 0x18], 0
         jne  Lopposed
+        test ecx, ecx
+        jz   Lret
         dec  ecx
         xor  ecx, 1
         inc  ecx

@@ -46,6 +46,7 @@ import shutil
 import struct
 import subprocess
 import sys
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -132,7 +133,7 @@ def main():
             shutil.copyfile(path, BACKUP)
             print("  backup -> backups\\%s" % os.path.basename(BACKUP))
     n = sum(rewrite(d, off, to_new) for off, _ in SITES)
-    open(path, "wb").write(d)
+    write_atomic(path, d)
     print("  %d constant(s) rewritten" % n)
 
     d2 = read(path)

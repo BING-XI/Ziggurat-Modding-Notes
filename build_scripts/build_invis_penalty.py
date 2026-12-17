@@ -74,6 +74,7 @@ never needs a restore.
 import shutil, sys, struct, os
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
@@ -372,7 +373,7 @@ def process(path, base, suffix=".pre-invispenalty"):
         pad = max(0, len(V1[cva])-len(cbytes))            # blank any v1 tail we did not overwrite
         data[o:o+len(cbytes)+pad] = cbytes + b"\x00"*pad
         print(f"[w ] {cva:08X} {label:<10} {desc}")
-    try: open(path, "wb").write(data)
+    try: write_atomic(path, data)
     except PermissionError: print("[x] LOCKED -- close AoW binaries"); return False
     return True
 

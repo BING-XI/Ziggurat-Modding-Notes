@@ -110,6 +110,7 @@ from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
 import zigexe
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -352,7 +353,7 @@ def main():
         assert bytes(d[o:o + len(new)]) == orig, "verify-before-write failed at %08X" % va
         d[o:o + len(new)] = new
         print("  [w ] %08X  %s" % (va, desc))
-    open(DLL, "wb").write(bytes(d))
+    write_atomic(DLL, bytes(d))
     chk = open(DLL, "rb").read()
     for va, o, orig, new, desc in plan:
         assert chk[o:o + len(new)] == new, "readback mismatch at %08X" % va

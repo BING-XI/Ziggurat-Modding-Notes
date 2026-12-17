@@ -10,6 +10,9 @@ Rallied (0xC3, key 205), which build_rally.py registers at package init.
               the Magic column (herodlg_cats.py).
     Rallied   built from Panicked's record (0x6C, key 118): tag 5 new text, tags 7/8 the donor's,
               tag 9 mask 0 -- a status, never offered or assignable, as Embrittled (key 188).
+              Only at the first write: Rallied's sound and effect sprite were retuned in the file
+              afterwards (its SEFFECT sprite sits at +14 against Panicked's +8 on 2026-12-13), so a
+              record already in the file keeps its own tags 7 and 8 (KEEP_LIVE).
 
 Keys 204 and 205 are the highest, so both are appended after 203 (Extra Shots).  Splice machinery is
 build_commandedundead_pfs.py's, imported.  Every record that is not ours is proved byte-identical
@@ -30,12 +33,17 @@ from aowepack_patch import kill_aow                              # noqa: E402
 ABILS = C.ABILS
 RECORDS = {   # key: (donor key, description, cost or None, mask)
     0xC2 + 10: (0x03 + 10,
-                "Activates when clicked, using the unit's action. Every ally within 6 hexes, the unit "
-                "included: a panicked one has a 50% chance to recover, and each gains +30 morale for "
-                "the rest of the battle.", 12, 0x03FF),
+                "Activates when clicked, using the unit's action. Once per battle. Every ally within 6 "
+                "hexes, the unit included: a panicked one has a 50% chance to recover, and each gains "
+                "+30 morale for the rest of the battle.", 12, 0x03FF),   # v2 2026-12-13: once per battle
+    # 2026-12-17: no "Rallied: " at the start -- the card's header prints the name
+    # (build_card_texts_2026_12_17.py wrote the live text; this constant carries the same).
     0xC3 + 10: (0x6C + 10,
-                "Rallied: +30 morale for the rest of the battle.", None, 0x0000),
+                "+30 morale for the rest of the battle.", None, 0x0000),
 }
+
+
+KEEP_LIVE = {0xC3 + 10: ("sfx", "img")}      # Rallied: tags 7 and 8 stay what the file already holds
 
 
 def build(d):
@@ -49,6 +57,13 @@ def build(d):
                C.TAG_MASK: struct.pack("<H", mask)}
         if cost is not None:
             rec[C.TAG_COST] = struct.pack("<I", cost)
+        if key in span:
+            live = dict(C.fields_of(C.body_of(d, base, span, key)))
+            for t in KEEP_LIVE.get(key, ()):
+                if t == "sfx":
+                    rec[C.TAG_SFX] = live[C.TAG_SFX]
+                else:
+                    rec[C.TAG_IMG] = live[C.TAG_IMG]
         out[key] = C.reserialise(rec)
     return out
 

@@ -37,8 +37,10 @@ ABIL_ID, DONOR = 0xC4, 0x03
 KEY = ABIL_ID + 10
 MASK = struct.pack("<H", 0x03FF)
 COST = struct.pack("<I", 12)
+# 2026-12-17: "Only in battles fought by hand." for "Manual combat only."
+# (build_card_texts_2026_12_17.py wrote the live text; this constant carries the same).
 DESC = ("Attacking costs 12 movement points instead of ending the turn, and the unit keeps "
-        "the rest, but it cannot attack again that round. Manual combat only.")
+        "the rest, but it cannot attack again that round. Only in battles fought by hand.")
 
 
 def build(d):

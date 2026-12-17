@@ -45,21 +45,49 @@ So:
   * TH   0x413A8D00 owner thread: SetWindowsHookExA(WH_MOUSE_LL=14, LL, hMod = delta+0x41300000, 0)
         then WaitMessage / PeekMessageA(PM_REMOVE) forever. Idle cost ~0.
 
+v2 (2026-11-22, spellbook paging; exe half build_spellbook_paging.py): the tilt and the book wheel
+become key presses.  <git-name>'s rulings: the tilt is the Left/Right arrow key in the whole game (as in
+Inioch's AoWx 1.37.420, whose vcl30 chord layer does the same); while the spellbook is open the
+vertical wheel turns its pages, up = previous (VK_LEFT), down = next (VK_RIGHT).
+  * The game exe opts in with a 16-byte WHEEL-KEYS BLOCK at exe base + 0x22BE80 (AoWz.exe VA
+    0x0062BE80): dd 'ZWKB', dd VA of the var holding the paging form, dd its Dlg field, dd Dlg's
+    Visible byte.  KRES resolves it once into G_EXEBLK (-1 = absent) after checking the exe's
+    SizeOfImage covers it, so the editors (SizeOfImage 0x1FF000) and vanilla exes read nothing
+    past their image and get none of v2.  The only exe address this module knows is that RVA.
+  * PUMP G1: the owner thread is also created, on the first message, when the block is present --
+    the tilt must work before anything has been hovered.  Editors keep the lazy latch rule.
+  * LL: before the wheel gates, WM_MOUSEHWHEEL (0x20E) goes to KTILT and WM_MOUSEWHEEL first to
+    KBOOK; either returning 1 swallows the event, else the v1 path runs unchanged.
+  * KTILT: block present, foreground and cursor windows ours (KGATE, the same two tests as G2) ->
+    one key per event, as AoWx (positive delta = tilt right = VK_RIGHT), swallow.
+  * KBOOK: block present, [[blk+4]] -> [+blk[8]] -> byte [+blk[0xC]] non-zero (the book's Dlg is
+    Visible), KGATE -> add the delta to G_VACC, send |n| = whole notches (toward zero, at most 8)
+    keys, keep the remainder, swallow.  The book is read from this thread without a lock: the form
+    lives for the whole process and only a pointer chain and one byte are read.
+  * KSEND: keybd_event(vk, MapVirtualKeyA(vk,0), KEYEVENTF_EXTENDEDKEY [| KEYUP], 0), a down/up
+    pair, as AoWx; keybd_event is resolved once by name from user32 into G_KEYBD (-1 = failed,
+    feature off).  The keys then take the normal keyboard path: the book's DlgKeyDown pages and eats
+    them; elsewhere MapWindowKeyDown scrolls the map 32 px, and a focused text box moves its caret.
+  * KEYS cave 0x413A8D80..0x413A9000, sub-functions at fixed offsets (KRES +0, KTILT +0x50,
+    KBOOK +0xB0, KGATE +0x150, KSEND +0x1D0, strings +0x250).
+
 Globals (.idata slack 0x413E713C..0x413E7200, RW, raw-backed; DATA's 44 B is left for others):
     G_PENDING 0x413E7140  G_HWND 0x413E7144  G_THREADED 0x413E7148  G_PID 0x413E714C
-    G_AOWBASE 0x413E7150  G_HHOOK 0x413E7154  (0x413E7158..0x413E717F spare)
+    G_AOWBASE 0x413E7150  G_HHOOK 0x413E7154  G_EXEBLK 0x413E7158  G_KEYBD 0x413E715C
+    G_VACC 0x413E7160  (0x413E7164..0x413E717F spare)
     --diag counters 0x413E7180.. (16 dwords), read live with re_tools/wheel_probe.py.
 IAT slots (all already imported, resolved by name 2026-09-02; reached as `call [delta+slot]`):
     GetModuleHandleA 0x413E43BC  CreateThread 0x413E41E8  GetCurrentProcessId 0x413E43EC
     SetWindowsHookExA 0x413E463C  CallNextHookEx 0x413E4894  PostMessageA 0x413E46C8
     PeekMessageA 0x413E46CC  WaitMessage 0x413E4604  GetForegroundWindow 0x413E47C0
     GetWindowThreadProcessId 0x413E4744  GetCursorPos 0x413E47DC  WindowFromPoint 0x413E45FC
-Every cave is position-independent (`call $+5; pop; sub reg,<VA>` delta); the only string is the
-NUL-preceded leaf "aowInt.dpl" in the pump cave. CODE file = VA - 0x41300C00, DATA - 0x41301200,
-.idata - 0x41302A00 (section-aware va2off below). Caves 0x413A8A00..0x413A8D80 in the CODE zero tail
-(content ends 0x413A8306): PUMP 0x413A8A00 (0x180), LL 0x413A8B80 (0x180), TH 0x413A8D00 (0x80) --
-the spec's 0x100-each plan did not hold the pump (see PUMP_BUDGET). 0x413A8400..0x413A8A00 belongs
-to build_wheel_editor.py.
+    v2: GetProcAddress 0x413E43B4  MapVirtualKeyA 0x413E46EC
+Every cave is position-independent (`call $+5; pop; sub reg,<VA>` delta); the strings are the
+NUL-preceded leaves "aowInt.dpl" in the pump cave and "user32.dll", "keybd_event" in KEYS. CODE
+file = VA - 0x41300C00, DATA - 0x41301200, .idata - 0x41302A00 (section-aware va2off below). Caves
+0x413A8A00..0x413A9000 in the CODE zero tail (content ends 0x413A8306): PUMP 0x413A8A00 (0x180),
+LL 0x413A8B80 (0x180), TH 0x413A8D00 (0x80), KEYS 0x413A8D80 (0x280) -- the spec's 0x100-each plan
+did not hold the pump (see PUMP_BUDGET). 0x413A8400..0x413A8A00 belongs to build_wheel_editor.py.
 
 Processes that load vcl30.dpl: AoW.exe, AoWCompat.exe, AoWDevEd.exe, AoWEd.exe -- exactly the
 standing kill list. No exe is patched, so there is no AoWCompat lockstep step.
@@ -69,6 +97,8 @@ Usage
   python build_scripts/build_wheel_vclpump.py --apply    patch (backup vcl30.dpl.pre-wheelpump, once,
                                                          only from a proven-unpatched file)
   python build_scripts/build_wheel_vclpump.py --undo     surgical: restore H5, zero caves + globals
+                                                         (v2 alone: build_spellbook_paging.py --undo
+                                                         removes the exe block, which makes KEYS inert)
   python build_scripts/build_wheel_vclpump.py --dis      disassemble every cave (read it!)
   --diag   build with live counters; re-apply rewrites the caves in place
 Apply order: build_wheel_aowint.py first, then this. Undo order: this first, then aowint.
@@ -81,6 +111,7 @@ import sys
 
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32, x86
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -101,17 +132,27 @@ MOD_LO, MOD_HI = 0x41300000, 0x41440000
 PUMP_VA, PUMP_BUDGET = 0x413A8A00, 0x180
 LL_VA, LL_BUDGET = 0x413A8B80, 0x180
 TH_VA, TH_BUDGET = 0x413A8D00, 0x80
-OWN_CODE_LO, OWN_CODE_HI = 0x413A8A00, 0x413A8D80
+KEYS_VA, KEYS_BUDGET = 0x413A8D80, 0x280                       # v2
+OWN_CODE_LO, OWN_CODE_HI = 0x413A8A00, 0x413A9000
+V1_CODE_HI = 0x413A8D80              # v1's end: a re-tune must find KEYS zero or ours before writing
+# KEYS sub-functions at fixed offsets (each assembled on its own, asserted to fit)
+K_RES, K_TILT, K_BOOK, K_GATE, K_SEND, K_STR = (KEYS_VA + o for o in (0, 0x50, 0xB0, 0x150, 0x1D0, 0x250))
 
 G_PENDING, G_HWND, G_THREADED = 0x413E7140, 0x413E7144, 0x413E7148
 G_PID, G_AOWBASE, G_HHOOK = 0x413E714C, 0x413E7150, 0x413E7154
+G_EXEBLK, G_KEYBD, G_VACC = 0x413E7158, 0x413E715C, 0x413E7160   # v2
 CNT = 0x413E7180                                   # --diag counters, 16 dwords
 OWN_DATA_LO, OWN_DATA_HI = 0x413E7140, 0x413E7200
 
 IAT = dict(GetModuleHandleA=0x413E43BC, CreateThread=0x413E41E8, GetCurrentProcessId=0x413E43EC,
            SetWindowsHookExA=0x413E463C, CallNextHookEx=0x413E4894, PostMessageA=0x413E46C8,
            PeekMessageA=0x413E46CC, WaitMessage=0x413E4604, GetForegroundWindow=0x413E47C0,
-           GetWindowThreadProcessId=0x413E4744, GetCursorPos=0x413E47DC, WindowFromPoint=0x413E45FC)
+           GetWindowThreadProcessId=0x413E4744, GetCursorPos=0x413E47DC, WindowFromPoint=0x413E45FC,
+           GetProcAddress=0x413E43B4, MapVirtualKeyA=0x413E46EC)
+
+# ---- v2: the game exe's wheel-keys block (written by build_spellbook_paging.py)
+EXE_BLK_RVA, EXE_BLK_MAGIC, EXE_BLK_LEN = 0x22BE80, 0x424B575A, 0x10    # AoWz.exe VA 0x0062BE80, 'ZWKB'
+WM_MOUSEHWHEEL, VK_LEFT, VK_RIGHT, MAX_KEYS = 0x20E, 0x25, 0x27, 8
 
 H5_SITE, H5_ORIG = 0x4133BA6D, bytes.fromhex("837c240812")   # cmp dword [esp+8], WM_QUIT
 PUMP_TAIL = bytes.fromhex("837c240c12c3")                     # cmp dword [esp+0xC],0x12 ; ret
@@ -308,11 +349,17 @@ def src_pump():
         "or eax, [edi+ecx*4-4]",
         "dec ecx",
         "jnz Lor",
-        # ---- G1: the hook-owner thread exists only once something has been hovered
-        "test eax, eax",
-        "jz Ldrain",
+        # ---- G1: the hook-owner thread exists once something has been hovered -- or at once in a
+        #      game exe that carries the wheel-keys block (v2: the tilt needs no hover)
         "cmp dword ptr [ebx+%#x], 0" % G_THREADED,
         "jne Ldrain",
+        "mov edi, eax",                                              # latches (edi is free here)
+        "call %#x" % K_RES,                                          # eax = G_EXEBLK, -1 = absent;
+        "test edi, edi",                                             # resolved before the thread
+        "jnz Lmkthread",                                             # exists, even when a hover
+        "cmp eax, -1",                                               # creates it
+        "je Ldrain",
+        "Lmkthread:",
         "mov dword ptr [ebx+%#x], 1" % G_THREADED,
         "call dword ptr [ebx+%#x]" % IAT["GetCurrentProcessId"],
         "mov [ebx+%#x], eax" % G_PID,                                # before CreateThread
@@ -400,8 +447,21 @@ def src_ll():
         cnt(6),
         "cmp dword ptr [ebp+8], 0",                                  # nCode == HC_ACTION
         "jne Ltail",
+        # ---- v2: the tilt is an arrow key; the wheel turns an open spellbook's pages
+        "cmp dword ptr [ebp+0xC], %#x" % WM_MOUSEHWHEEL,
+        "jne Lnotilt",
+        "push dword ptr [ebp+0x10]",
+        "call %#x" % K_TILT,                                         # stdcall(MSLLHOOKSTRUCT*)
+        "test eax, eax",
+        "jnz Lswallow",
+        "jmp Ltail",
+        "Lnotilt:",
         "cmp dword ptr [ebp+0xC], %#x" % WM_MOUSEWHEEL,
         "jne Ltail",
+        "push dword ptr [ebp+0x10]",
+        "call %#x" % K_BOOK,                                         # 1 = sent as page keys
+        "test eax, eax",
+        "jnz Lswallow",
         cnt(7),
         "mov esi, [ebx+%#x]" % G_AOWBASE,
         "test esi, esi",
@@ -512,6 +572,239 @@ def src_thread():
     ])
 
 
+def delta(label):
+    return ["call %s" % label, "%s:" % label, "pop ebx", "sub ebx, %s" % label]
+
+
+def src_kres():
+    """KRES: eax = G_EXEBLK, resolving it once (-1 = this exe carries no wheel-keys block).
+    Preserves everything but eax/ecx/edx (the pump relies on ebx/esi/edi)."""
+    return "\n".join(["push ebx"] + delta("Lp") + [
+        "mov eax, [ebx+%#x]" % G_EXEBLK,
+        "test eax, eax",
+        "jnz Ldone",
+        "push 0",
+        "call dword ptr [ebx+%#x]" % IAT["GetModuleHandleA"],        # the exe's own base
+        "test eax, eax",
+        "jz Labsent",
+        "mov ecx, [eax+0x3C]",                                       # e_lfanew
+        "cmp dword ptr [eax+ecx+0x50], %#x" % (EXE_BLK_RVA + EXE_BLK_LEN),   # SizeOfImage
+        "jb Labsent",
+        "cmp dword ptr [eax+%#x], %#x" % (EXE_BLK_RVA, EXE_BLK_MAGIC),
+        "jne Labsent",
+        "add eax, %#x" % EXE_BLK_RVA,
+        "jmp Lstore",
+        "Labsent:",
+        "or eax, -1",
+        "Lstore:",
+        "mov [ebx+%#x], eax" % G_EXEBLK,
+        "Ldone:",
+        "pop ebx",
+        "ret",
+    ])
+
+
+def src_ktilt():
+    """KTILT(MSLLHOOKSTRUCT*) stdcall: one arrow key per tilt event; eax = 1 swallow, 0 pass."""
+    return "\n".join(["push ebx"] + delta("Lp") + [
+        "mov eax, [ebx+%#x]" % G_EXEBLK,
+        "test eax, eax",
+        "jz Lpass",
+        "cmp eax, -1",
+        "je Lpass",
+        "call %#x" % K_GATE,
+        "test eax, eax",
+        "jz Lpass",
+        "mov eax, [esp+8]",                                          # lParam (ebx, ret)
+        "mov eax, [eax+8]",                                          # mouseData
+        "sar eax, 16",                                               # signed; > 0 = tilt right
+        "test eax, eax",
+        "jz Leat",
+        "mov ecx, %#x" % VK_RIGHT,
+        "jg Lsend",
+        "mov ecx, %#x" % VK_LEFT,
+        "Lsend:",
+        "call %#x" % K_SEND,
+        "Leat:",
+        "mov eax, 1",
+        "jmp Lout",
+        "Lpass:",
+        "xor eax, eax",
+        "Lout:",
+        "pop ebx",
+        "ret 4",
+    ])
+
+
+def src_kbook():
+    """KBOOK(MSLLHOOKSTRUCT*) stdcall: while the exe's paging window is visible, whole wheel notches
+    become VK_LEFT (up, previous page) / VK_RIGHT (down, next page); eax = 1 swallow, 0 = v1 path."""
+    return "\n".join(["push ebx", "push esi", "push edi"] + delta("Lp") + [
+        "mov esi, [ebx+%#x]" % G_EXEBLK,
+        "test esi, esi",
+        "jz Lpass",
+        "cmp esi, -1",
+        "je Lpass",
+        "mov eax, [esi+4]",                                          # VA of the form var
+        "mov eax, [eax]",                                            # the form
+        "test eax, eax",
+        "jz Lpass",
+        "mov ecx, [esi+8]",
+        "mov eax, [eax+ecx]",                                        # its Dlg window
+        "test eax, eax",
+        "jz Lpass",
+        "mov ecx, [esi+0xC]",
+        "cmp byte ptr [eax+ecx], 0",                                 # Dlg.Visible
+        "je Lpass",
+        "call %#x" % K_GATE,
+        "test eax, eax",
+        "jz Lpass",
+        "mov eax, [esp+0x10]",                                       # lParam (3 pushes, ret)
+        "mov eax, [eax+8]",
+        "sar eax, 16",
+        "add eax, [ebx+%#x]" % G_VACC,
+        "cdq",
+        "mov ecx, %d" % NOTCH,
+        "idiv ecx",                                                  # toward zero; edx = remainder
+        "mov [ebx+%#x], edx" % G_VACC,
+        "test eax, eax",
+        "jz Leat",
+        "mov esi, %#x" % VK_LEFT,                                    # flags still from test
+        "jg Lcount",
+        "neg eax",
+        "mov esi, %#x" % VK_RIGHT,
+        "Lcount:",
+        "cmp eax, %d" % MAX_KEYS,
+        "jbe Lclamped",
+        "mov eax, %d" % MAX_KEYS,
+        "Lclamped:",
+        "mov edi, eax",
+        "Lloop:",
+        "mov ecx, esi",
+        "call %#x" % K_SEND,
+        "dec edi",
+        "jnz Lloop",
+        "Leat:",
+        "mov eax, 1",
+        "jmp Lout",
+        "Lpass:",
+        "xor eax, eax",
+        "Lout:",
+        "pop edi", "pop esi", "pop ebx",
+        "ret 4",
+    ])
+
+
+def src_kgate():
+    """KGATE: eax = 1 when the foreground window and the window under the cursor are this
+    process's (the LL proc's G2 tests). Preserves ebx/esi/edi."""
+    return "\n".join([
+        "push ebp", "mov ebp, esp",
+        "sub esp, 0xC",                                              # -4 pid, -0xC POINT
+        "push ebx",
+    ] + delta("Lp") + [
+        "call dword ptr [ebx+%#x]" % IAT["GetForegroundWindow"],
+        "test eax, eax",
+        "jz Lno",
+        "lea ecx, [ebp-4]",
+        "push ecx",
+        "push eax",
+        "call dword ptr [ebx+%#x]" % IAT["GetWindowThreadProcessId"],
+        "mov eax, [ebp-4]",
+        "cmp eax, [ebx+%#x]" % G_PID,
+        "jne Lno",
+        "lea eax, [ebp-0xC]",
+        "push eax",
+        "call dword ptr [ebx+%#x]" % IAT["GetCursorPos"],
+        "push dword ptr [ebp-8]",
+        "push dword ptr [ebp-0xC]",
+        "call dword ptr [ebx+%#x]" % IAT["WindowFromPoint"],
+        "test eax, eax",
+        "jz Lno",
+        "lea ecx, [ebp-4]",
+        "push ecx",
+        "push eax",
+        "call dword ptr [ebx+%#x]" % IAT["GetWindowThreadProcessId"],
+        "mov eax, [ebp-4]",
+        "cmp eax, [ebx+%#x]" % G_PID,
+        "jne Lno",
+        "mov eax, 1",
+        "jmp Lout",
+        "Lno:",
+        "xor eax, eax",
+        "Lout:",
+        "pop ebx",
+        "mov esp, ebp", "pop ebp",
+        "ret",
+    ])
+
+
+def src_ksend():
+    """KSEND(ecx = vk): an extended-key down/up pair through keybd_event, resolved once by name
+    (G_KEYBD: 0 unresolved, -1 unavailable = no keys). Preserves ebx/esi/edi."""
+    return "\n".join(["push ebx", "push esi"] + delta("Lp") + [
+        "mov esi, ecx",
+        "mov eax, [ebx+%#x]" % G_KEYBD,
+        "test eax, eax",
+        "jnz Lhave",
+        "lea eax, [ebx+%#x]" % (K_STR + 1),                          # "user32.dll"
+        "push eax",
+        "call dword ptr [ebx+%#x]" % IAT["GetModuleHandleA"],
+        "test eax, eax",
+        "jz Lnone",
+        "lea ecx, [ebx+%#x]" % (K_STR + 1 + len(b"user32.dll\0")),   # "keybd_event"
+        "push ecx",
+        "push eax",
+        "call dword ptr [ebx+%#x]" % IAT["GetProcAddress"],
+        "test eax, eax",
+        "jnz Lstore",
+        "Lnone:",
+        "or eax, -1",
+        "Lstore:",
+        "mov [ebx+%#x], eax" % G_KEYBD,
+        "Lhave:",
+        "cmp eax, -1",
+        "je Lout",
+        "push 0",                                                    # MAPVK_VK_TO_VSC
+        "push esi",
+        "call dword ptr [ebx+%#x]" % IAT["MapVirtualKeyA"],
+        "push eax",                                                  # keep the scan code
+        "push 0",                                                    # dwExtraInfo
+        "push 1",                                                    # KEYEVENTF_EXTENDEDKEY
+        "push eax",
+        "push esi",
+        "call dword ptr [ebx+%#x]" % G_KEYBD,
+        "pop eax",
+        "push 0",
+        "push 3",                                                    # EXTENDEDKEY | KEYUP
+        "push eax",
+        "push esi",
+        "call dword ptr [ebx+%#x]" % G_KEYBD,
+        "Lout:",
+        "pop esi", "pop ebx",
+        "ret",
+    ])
+
+
+KEYS_STRINGS = b"\0user32.dll\0keybd_event\0"
+
+
+def build_keys():
+    """The KEYS cave: each routine assembled at its fixed offset, strings last.
+    Returns (blob, code_len)."""
+    parts = [(K_RES, src_kres()), (K_TILT, src_ktilt()), (K_BOOK, src_kbook()),
+             (K_GATE, src_kgate()), (K_SEND, src_ksend())]
+    ends = [va for va, _ in parts[1:]] + [K_STR]
+    blob = bytearray()
+    for (va, src), end in zip(parts, ends):
+        code = asm(src, va)
+        assert va + len(code) <= end, "KEYS routine at %08X is %d B, runs past %08X" % (va, len(code), end)
+        blob += bytes(va - KEYS_VA - len(blob)) + code
+    blob += bytes(K_STR - KEYS_VA - len(blob)) + KEYS_STRINGS
+    assert len(blob) <= KEYS_BUDGET
+    return bytes(blob), K_STR - KEYS_VA
+
+
 def build_caves():
     pump = asm(src_pump(), PUMP_VA)
     data = b"\0aowInt.dpl\0"
@@ -522,6 +815,7 @@ def build_caves():
         "PUMP": (PUMP_VA, PUMP_BUDGET, pump, pump_code),
         "LL": (LL_VA, LL_BUDGET, asm(src_ll(), LL_VA), None),
         "TH": (TH_VA, TH_BUDGET, asm(src_thread(), TH_VA), None),
+        "KEYS": (KEYS_VA, KEYS_BUDGET) + build_keys(),
     }
     ll = caves["LL"][2]
     assert ll.endswith(b"\xC2\x0C\x00"), "LL proc must end with ret 0xC"
@@ -645,7 +939,7 @@ def main(argv):
         mod.write(OWN_CODE_LO, bytes(OWN_CODE_HI - OWN_CODE_LO))
         mod.write(OWN_DATA_LO, bytes(OWN_DATA_HI - OWN_DATA_LO))
         try:
-            open(VCL, "wb").write(bytes(mod.d))
+            write_atomic(VCL, bytes(mod.d))
         except PermissionError:
             sys.exit("ABORT: " + KILL_HINT)
         chk = Module(VCL, IMAGE_BASE)
@@ -667,6 +961,12 @@ def main(argv):
             plan.append((va, pad(blob, budget, name), "cave %s (%d B + zero pad)" % (name, len(blob))))
         plan.append((H5_SITE, hook_bytes(), "H5 call -> PUMP"))
     else:
+        # v2 grew the zone past v1's end: that part must be zero or one of our own builds
+        grown = mod.read(V1_CODE_HI, OWN_CODE_HI - V1_CODE_HI)
+        ours_grown = [pad(v["KEYS"][2], KEYS_BUDGET, "KEYS") for v in variants.values()]
+        if set(grown) > {0} and grown not in ours_grown:
+            sys.exit("ABORT: %08X..%08X is neither zero nor our KEYS cave -- someone else owns it."
+                     % (V1_CODE_HI, OWN_CODE_HI))
         for name, (va, budget, blob, code_len) in caves.items():
             if mod.read(va, budget) != pad(blob, budget, name):
                 plan.append((va, pad(blob, budget, name), "cave %s (rewrite in place)" % name))
@@ -699,14 +999,14 @@ def main(argv):
                 assert set(cur) <= {0}, "verify-before-write: zone at %08X changed" % va
         mod.write(va, new)
     try:
-        open(VCL, "wb").write(bytes(mod.d))
+        write_atomic(VCL, bytes(mod.d))
     except PermissionError:
         sys.exit("ABORT: " + KILL_HINT)
     chk = Module(VCL, IMAGE_BASE)
     for va, new, desc in plan:
         assert chk.read(va, len(new)) == new, "read-back mismatch at %08X" % va
     print("written and read back: %d region(s)." % len(plan))
-    print("\napplied, UNTESTED -- needs the user's in-game test (spec IN-GAME section).")
+    print("\napplied -- the only test is a launch to the main menu (CLAUDE.md, Testing).")
     return 0
 
 

@@ -38,6 +38,10 @@ THE SWAP  TAoWHSMap's VMT (0x5570E874; the battle map, TAoWCombatMap, has its ow
 RNG: none.  Drawing only; no game state changes, so every peer stays in step.
 Slot 0x558BE000-0x558BE3FF, exclusive.  PIC.  Surgical --undo (code first, then the images).
 Couplings
+  * build_aowx_sky_edges.py (2026-11-19) appends after our images in Waterhex/_Waterhex.ILB (its
+    wedges at 320-607): undo it before undoing or re-tuning this script, re-apply it after.
+  * build_sky_waterfalls.py (2026-11-26) appends after those in Waterhex/_Waterhex.ILB (608-1055):
+    undo it first, re-apply it after.  Its brinks and falls are not tinted.
   * build_skychasm_edges.py owns the ids just below ours: its ilb_strip refuses while ours follow
     its tail.  Undo this script before undoing or re-tuning it, and re-apply this one after.
   * build_blessing_stygia.py provides STY_ANY; without it the water is never tinted.

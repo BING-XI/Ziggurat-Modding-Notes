@@ -51,6 +51,16 @@ Width is fixed by design rather than fitted: 800 (since 2026-10-04; was 960, whi
 the Magic column off an 800x600 screen). At 640 wide the fifth column (Magic) and Cancel are still
 outside the clamped dialog; Done is not.
 
+## The two pools' readouts (owner's layout, 2026-12-17)
+
+Box B's header row has five 135 px slots, evenly spaced: Remove, Add, AttrPts, Done, Cancel.
+AttrPts (field +0x240, instance 0x240 -> 0x244) is a byte-clone of the TAOWEdit "Alignment", the
+stonework bar under the portrait block, at Priority 100 so it draws over the MCelt band.
+"Alignment" keeps its place and reads "Skill Points c/o"; AttrPts reads "Attribute Points a/b";
+SkillPointsLbl moves under the header (header y 22, it y 54) for "N experience points to next
+level"; SkillPoints is hidden.  The texts are build_attrpool_labels.py's (07-ui.md §2.8d); the form
+carries "Skill Points", "Attribute Points" and an empty line until that routine runs.
+
 ## How it works
 
 The layout is a Delphi DFM in RCDATA `THEROUPGRADEDLG`. Column 0 reuses the existing
@@ -138,7 +148,7 @@ one: the sync is the ONLY code difference, and `mov dword [activecol],0` is pres
 and an ability that passed for level II still passes for level III.
 
 ⚠ **`.hcol` HAS FIVE OTHER TENANTS**, the lowest being `build_heroskill_race.py` at `0x00628000`.
-This layout allocates upward from `SEC_VA 0x612000` and currently tops out at `0x00624250`, so
+This layout allocates upward from `SEC_VA 0x612000` and currently tops out at `0x006244B0`, so
 there is ~16 KB of headroom -- and `plan()`'s `assert D["code"] + len(code) < SQUATTER_FLOOR`
 (not the section end, which would not catch a squatter collision) is what enforces it. Full list
 at `SQUATTER_FLOOR` below. `add_section()` returns early when `.hcol` exists, so an ordinary
@@ -201,15 +211,14 @@ import argparse
 import os
 import struct
 import shutil
-import subprocess
 import sys
-import time
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 sys.path.insert(0, os.path.join(GAME, "Modding Resources", "re_tools"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dfm_edit
+from aowepack_patch import write_atomic
 import zigexe                                      # mod binary names
 import herodlg_cats as CATS
 import build_herodlg_tall as TALL
@@ -232,7 +241,7 @@ SEC_SIZE = 0x1C000                # 112 KB: grown DFM (~72 KB) + field table + c
 #   0x0062D000  build_unitwin_ability.py
 #   0x0062D020  build_savedate_format.py       (ends 0x0062D079)
 #   0x0062D100  build_powerleech_ui.py         (0x200)
-# Measured 2026-10-02: our blob ends at 0x00624250, so this leaves ~15.4 KB of headroom.
+# Measured 2026-12-17: our blob ends at 0x006244B0, so this leaves ~14.8 KB of headroom.
 # Canonical list: Zig notes/12-re-toolchain.md §6.2. Raise this only after moving the squatters.
 SQUATTER_FLOOR = 0x00628000
 # 800 wide (2026-10-04, player report: Done/Cancel off screen below 1920x1080). An 800x600 screen
@@ -302,11 +311,21 @@ VMT_INSTSIZE = VMT - 0x1C
 ORIG_INSTSIZE = 480
 ORIG_FIELDTABLE = 0x4458F0
 ORIG_FIELDCOUNT = 96
-NEW_INSTSIZE = 0x240              # 576 = 480 + 20 column fields + StatePnl + 3 knotwork bands
+NEW_INSTSIZE = 0x244              # 580 = 480 + 20 column fields + StatePnl + 3 knotwork bands
+                                  # + AttrPts
 STATEPNL_OFF = 0x230              # box A's panel (referenced only by its children's AOWWindow,
                                   # but given a real field so the binding is not left to chance)
 # purely decorative, referenced by nothing; given fields anyway so they bind like everything else
 BAND_FIELDS = [("BCelt", 0x234, "TCelt"), ("MCeltL", 0x238, "TCeltL"), ("MCelt", 0x23C, "TCelt")]
+# The attribute-points bar (2026-12-17, owner): a clone of the TAOWEdit "Alignment" (the stonework
+# bar that read "Assign Skill Points"), the third of five slots in box B's header row.
+# build_attrpool_labels.py writes its text, and only into an instance at least NEW_INSTSIZE long.
+ATTRPTS_OFF = 0x240
+# box A's info panel: the header ("<hero> made a level!") and, under it, SkillPointsLbl, which
+# build_attrpool_labels.py fills with "N experience points to next level" (empty at the top level).
+# SkillPoints, the figure label under the old "Points left to spend", is hidden: the skill figure
+# is in the "Alignment" bar and the attribute figure in AttrPts.
+INFO_HDR_Y, INFO_XP_Y = 22, 54
 
 DLG_OFF = 0x44                    # published field: the dialog's own AOW window
 UPGRADEPNL_OFF = 0x74             # box B
@@ -398,6 +417,7 @@ class Exe:
     def __init__(self, path):
         self.path = path
         self.d = bytearray(open(path, "rb").read())
+        self.orig = bytes(self.d)
         self.pe = struct.unpack_from("<I", self.d, 0x3C)[0]
         self.optsize = struct.unpack_from("<H", self.d, self.pe + 20)[0]
         self.opt = self.pe + 24
@@ -595,11 +615,10 @@ def layout(width, height):
     # and FURNITURE_H is not updated with it, this fires instead of silently drifting.
     assert L["list_h"] == height - FURNITURE_H + LIST_BORDER, \
         "FURNITURE_H (%d) no longer matches the box constants" % FURNITURE_H
-    # --- box B header buttons: Remove/Add at the left, Done/Cancel at the right
-    L["btn_x"] = {"RemoveBtn": B_PAD,
-                  "AddAbilityBtn": B_PAD + B_BTN_W + 10,
-                  "Done": L["box_w"] - B_PAD - 2 * B_BTN_W - 10,
-                  "CancelBtn": L["box_w"] - B_PAD - B_BTN_W}
+    # --- box B header: Remove, Add, the attribute-points bar, Done, Cancel, evenly spaced
+    slots = ("RemoveBtn", "AddAbilityBtn", "AttrPts", "Done", "CancelBtn")
+    span = L["box_w"] - 2 * B_PAD - B_BTN_W
+    L["btn_x"] = {c: B_PAD + round(i * span / (len(slots) - 1)) for i, c in enumerate(slots)}
     # --- box A: Current Abilities fills everything right of the portrait/stats stack
     L["a_cost_x"] = L["box_w"] - A_PAD - A_CURAB_COST_W
     L["a_name_w"] = L["a_cost_x"] + 3 - A_CURAB_X
@@ -611,7 +630,8 @@ def layout(width, height):
     assert last <= inner + B_PAD, (
         "%d columns need %d px but the box is only %d -- raise --width"
         % (NCOL, last, inner + B_PAD))
-    assert L["btn_x"]["AddAbilityBtn"] + B_BTN_W < L["btn_x"]["Done"], \
+    xs = sorted(L["btn_x"].values())
+    assert all(a + B_BTN_W < b for a, b in zip(xs, xs[1:])), \
         "header buttons overlap -- raise --width"
     assert L["a_name_w"] > 150, "Current Abilities column too narrow -- raise --width"
     # ⚠ This used to be `rows >= max(CATS.counts())`, i.e. "every ability in the tallest category
@@ -753,6 +773,14 @@ def build_dfm(pristine, width, height):
     setp("SelectedAbilitiesSB", "WinHeight", enc_int("WinHeight", L["a_list_h"]))
     setp("SelectedAbilitiesSB", "AOWWindow", enc_ident("AOWWindow", "StatePnl"))
 
+    # ---- the two pools' readouts (2026-12-17, owner) -------------------------------------
+    setp("Alignment", "Text", enc_str("Text", "Skill Points"))
+    setp("SkillPoints", "Visible", enc_bool("Visible", False))
+    setp("SkillPointsLbl", "Text", enc_str("Text", ""))
+    for comp, y in (("HeaderLbl", INFO_HDR_Y), ("SkillPointsLbl", INFO_XP_Y)):
+        setp(comp, "WinTop", enc_int("WinTop", y))
+        setp(comp, "Alignment.TopOffset", enc_int("Alignment.TopOffset", y))
+
     body = TALL.apply_edits(pristine[:w.consumed], list(edits.values()))
 
     # ---- appended clones: box A's panel, then columns 1..4 --------------------------------
@@ -807,6 +835,20 @@ def build_dfm(pristine, width, height):
         # higher Priority draws on top (vanilla: Done=250 sits over CeltM=100 over BCeltL=0).
         # TCelt's inherited 100 would TIE with RemoveBtn's 100, so drop the band below them all.
         "Priority": enc_int("Priority", 1),
+    })
+    # AttrPts: the "Alignment" stonework bar again, button-sized, in the header row's third slot.
+    # Its image is 27 px tall, as the Done/Cancel buttons'.  Priority 100 puts it over MCelt (1);
+    # the donor's 0 would draw under the band.  Not editable (the donor's Editable is False).
+    ax = L["btn_x"]["AttrPts"]
+    clones += clone(pristine, spans["Alignment"], props["Alignment"], "AttrPts", {
+        "AOWWindow": enc_ident("AOWWindow", "UpgradePnl"),
+        "WinLeft": enc_int("WinLeft", ax),
+        "WinTop": enc_int("WinTop", B_BTN_Y),
+        "WinWidth": enc_int("WinWidth", B_BTN_W),
+        "Alignment.LeftOffset": enc_int("Alignment.LeftOffset", ax),
+        "Alignment.TopOffset": enc_int("Alignment.TopOffset", B_BTN_Y),
+        "Text": enc_str("Text", "Attribute Points"),
+        "Priority": enc_int("Priority", 100),
     })
 
     for c in range(1, NCOL):
@@ -864,6 +906,7 @@ def build_dfm(pristine, width, height):
     assert w2.consumed == len(out), "DFM desync: consumed %d of %d" % (w2.consumed, len(out))
     got = comp_spans(w2)
     assert "StatePnl" in got, "box A panel missing"
+    assert "AttrPts" in got, "attribute-points bar missing"
     for c in range(1, NCOL):
         for pre in ("AvailAb", "AvailCost", "AvailSB", "AvailSort", "AvailCSort"):
             assert "%s%d" % (pre, c + 1) in got, "clone %s%d missing" % (pre, c + 1)
@@ -912,7 +955,8 @@ def build_field_table(exe):
     new += struct.pack("<IH", STATEPNL_OFF, donor["UpgradePnl"]) + dfm_edit.shortstr("StatePnl")
     for nm, off_, src in BAND_FIELDS:
         new += struct.pack("<IH", off_, donor[src]) + dfm_edit.shortstr(nm)
-    return struct.pack("<HI", cnt + 21 + len(BAND_FIELDS), classtab) + orig[6:] + new
+    new += struct.pack("<IH", ATTRPTS_OFF, donor["Alignment"]) + dfm_edit.shortstr("AttrPts")
+    return struct.pack("<HI", cnt + 21 + len(BAND_FIELDS) + 1, classtab) + orig[6:] + new
 
 
 # =================================================================== caves
@@ -1575,23 +1619,10 @@ def state_of(exe):
     return "unknown"
 
 
-def kill_game():
-    # ⚠ mod exes renamed AoWz*/AoWzEd 2026-09-09; list lives in zigexe.LOCKING_PROCESSES.
-    for p in (n + ".exe" for n in zigexe.LOCKING_PROCESSES):
-        subprocess.run(["taskkill", "/F", "/IM", p],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-
 def save(exe):
-    try:
-        f = open(exe.path, "wb")
-    except PermissionError:
-        print("    locked -> killing AoW processes and retrying")
-        kill_game()
-        time.sleep(1.0)
-        f = open(exe.path, "wb")
-    with f:
-        f.write(exe.d)
+    """Whole-file write by rename (aowepack_patch.write_atomic): a running game keeps the exe it
+    started with.  Refuses if the file changed since Exe() read it."""
+    write_atomic(exe.path, exe.d, expect=exe.orig)
 
 
 def apply_to(exe, width, height, verbose=True):
@@ -1627,7 +1658,7 @@ def apply_to(exe, width, height, verbose=True):
     #
     # Bounded at SQUATTER_FLOOR and never beyond: every byte from there up belongs to one of the
     # five other tenants listed at the top of this file. [SEC_VA, SQUATTER_FLOOR) is ours alone
-    # (verified 2026-10-02: the live blob ends at 0x00624250).
+    # (verified 2026-12-17: the live blob ends at 0x006244B0).
     assert SEC_VA < SQUATTER_FLOOR <= SEC_VA + SEC_SIZE
     exe.wr(SEC_VA, b"\0" * (SQUATTER_FLOOR - SEC_VA))
 

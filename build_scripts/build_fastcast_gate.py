@@ -47,6 +47,7 @@ reversible either way. Idempotent, verify-before-write, dry-run by default.
 """
 import os, struct, sys
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -136,7 +137,7 @@ def main():
         data[off:off + 5] = want
         print("  [w ] %08X %s" % (va, desc))
     try:
-        open(DLL, "wb").write(bytes(data))
+        write_atomic(DLL, bytes(data))
     except PermissionError:
         sys.exit("[x] AoWEPACK.dpl is LOCKED -- close AoW.exe / AoWCompat.exe / AoWDevEd.exe.")
 

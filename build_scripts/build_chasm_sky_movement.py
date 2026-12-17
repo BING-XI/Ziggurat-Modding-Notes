@@ -41,6 +41,7 @@ Surgically restore the sites below instead -- they are plain data + 2 code bytes
 Any snapshot this script mints goes to <game dir>\backups\.
 """
 import shutil, sys, struct, os
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -187,7 +188,7 @@ def main():
         print(f"Backup -> {os.path.basename(BACKUP)}")
     for off, new, label, cur in todo:
         data[off:off+len(new)] = new
-    open(DLL, "wb").write(data)
+    write_atomic(DLL, data)
     print(f"Applied {len(todo)} patch site(s). Close/reopen the game to take effect.")
     return 0
 

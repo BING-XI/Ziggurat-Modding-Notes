@@ -96,9 +96,12 @@ FIXES = [
      'Infuses melee strikes with holy energy which can inflict vertigo (10 ATK vs RES).\r\n',
      "record 29 (doubling + 2026-08-24 re-grade, full-text row)"),
     ("Ability.pfs",  34,   5,
-     'Launches a massive rock (4/6) at a long-ranged wall or unit.\r\n',
-     'Launches a massive rock (8/13) at a long-ranged wall or unit.\r\n',
-     "record 34 (doubling + 2026-08-24 re-grade, full-text row)"),
+     (
+      'Launches a massive rock (4/6) at a long-ranged wall or unit.\r\n',
+      'Launches a massive rock (8/13) at a long-ranged wall or unit.\r\n',
+     ),
+     'Launches a massive rock at a long-ranged wall or unit.\r\n',
+     'record 34 (doubling + 2026-08-24 re-grade, full-text row) -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
     ("Ability.pfs",  11,   5,
      'Permits the unit to fly across terrain and walls, unreachable by melee ground-based units. Flight costs 4 movement points, except mountains (6) and underground (5).\r\n',
      'Permits the unit to fly across terrain and walls, unreachable by melee ground-based units. Flight costs 4 movement points, except mountains (6) and underground (5). Click to fly one map level up or down (needs 4 MP, spends all).\r\n',
@@ -109,10 +112,14 @@ FIXES = [
      "Shrouds the land within 6 hexes: enemies see through it at half range, and the unit's wake is forgotten.\r\n",
      "record 36, Trail of Darkness -> Mantle of Gloom (build_los_terrain.py v4; name via "
      "build_resstr_names.py). Owner's wording 2026-09-26"),
+    # RE-TUNED 2026-11-15 (owner): the Defense figure matches Webbed's live -4 (record 107 below).
+    # `old` is a tuple: [0] vanilla text, [1] the 14-Atk text with the stale -2 this field held from
+    # 2026-08-24 until today.
     ("Ability.pfs",  37,   5,
-     'Allows the unit to ensnare their target (7 Atk vs Res) in a thick, gooey web that restricts all movement and also lowers its Defense (-2). \r\n',
-     'Allows the unit to ensnare their target (14 Atk vs Res) in a thick, gooey web that restricts all movement and also lowers its Defense (-2). \r\n',
-     "record 37 (doubling + 2026-08-24 re-grade, full-text row)"),
+     ('Allows the unit to ensnare their target (7 Atk vs Res) in a thick, gooey web that restricts all movement and also lowers its Defense (-2). \r\n',
+      'Allows the unit to ensnare their target (14 Atk vs Res) in a thick, gooey web that restricts all movement and also lowers its Defense (-2). \r\n'),
+     'Allows the unit to ensnare their target (14 Atk vs Res) in a thick, gooey web that restricts all movement and also lowers its Defense (-4). \r\n',
+     "record 37 (doubling + 2026-08-24 re-grade, full-text row; Defense -2 -> -4 2026-11-15)"),
     # ⚠ 12 WAS WRONG and this row aborted every Ability.pfs write until 2026-08-29. The text was
     # stale BEFORE the doubling: vanilla code returned 6 (Ghidra) but Ziggurat had hand-edited it to
     # 5, and the doubling pass doubled the CODE 5 -> 10 (`FivePct_Doubled_Sources_Inventory.md`
@@ -132,9 +139,12 @@ FIXES = [
      'Lets the unit attempt to warmly entice a target to follow them.\r\n(Res vs Res)\r\n',
      "record 39 Seduce: the roll is the commander's RES since build_command_resroll.py (2026-09-25)"),
     ("Ability.pfs",  40,   5,
-     'Afflicts enemies in a conical area with (7/2) lightning, bane curse and poison.\r\n',
-     'Afflicts enemies in a conical area with (14/4) lightning, bane curse and poison.\r\n',
-     "record 40 (doubling + 2026-08-24 re-grade, full-text row)"),
+     (
+      'Afflicts enemies in a conical area with (7/2) lightning, bane curse and poison.\r\n',
+      'Afflicts enemies in a conical area with (14/4) lightning, bane curse and poison.\r\n',
+     ),
+     'Afflicts enemies in a conical area with lightning, bane curse and poison.\r\n',
+     'record 40 (doubling + 2026-08-24 re-grade, full-text row) -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
     # RE-TUNED 2026-08-29 (user ruling): the ATK bonus is rescaled 2 -> 1 per level, by
     # `build_marksmanship_atk2.py --undo` (which removes the inserted `add al,al` at the head of
     # cave 0x5580C240, so the bonus is `add bl,al` = ATK += level again). DAM is UNCHANGED at
@@ -155,21 +165,30 @@ FIXES = [
      'Allows the unit to ensnare a target by summoning grasping tentacles (14 Atk vs Res), which restrict all movement and also lower Defense (-2). \r\n',
      "record 50 (doubling + 2026-08-24 re-grade, full-text row)"),
     ("Ability.pfs",  54,   5,
-     'Blasts walls or units across long ranges with powerful munitions. (4 Atk 12 Dam).\r\n',
-     'Blasts walls or units across long ranges with powerful munitions. (8 Atk 25 Dam).\r\n',
-     "record 54 (doubling + 2026-08-24 re-grade, full-text row)"),
+     (
+      'Blasts walls or units across long ranges with powerful munitions. (4 Atk 12 Dam).\r\n',
+      'Blasts walls or units across long ranges with powerful munitions. (8 Atk 25 Dam).\r\n',
+     ),
+     'Blasts walls or units across long ranges with powerful munitions.\r\n',
+     'record 54 (doubling + 2026-08-24 re-grade, full-text row) -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
     # RE-TUNED 2026-09-16 by build_leadership_others.py: Leadership no longer buffs its own
     # holder -- a unit's bonus is the best Leadership level among the OTHER units in its party.
     # `old` is a tuple: [0] vanilla text (what --undo restores), [1] the 4-level text this field
-    # held between 2026-08-24 and 2026-09-16, [2] the others-only text held until 2026-09-27.
+    # held between 2026-08-24 and 2026-09-16, [2] the others-only text held until 2026-09-27,
+    # [3] the short others-only text held until 2026-12-16, [4] the "in the stack" text held until
+    # 2026-12-17, when build_card_texts_2026_12_17.py wrote "party" (its row carries the same `new`).
     ("Ability.pfs",  56,   5,
      ('Gives all units in party +2 Attack and +1 Defense.\r\n',
       'Gives all units in party +1 Attack and +1 Defense per level.\r\n',
       'Gives every OTHER unit in the party +1 Attack and +1 Defense per level. A leader gains '
-      'nothing from its own Leadership, only from other leaders beside it.\r\n'),
-     'Gives every other unit in the party +1 Attack and +1 Defense per level.\r\n',
+      'nothing from its own Leadership, only from other leaders beside it.\r\n',
+      'Gives every other unit in the party +1 Attack and +1 Defense per level.\r\n',
+      'Other units in the stack gain +1 Attack and +1 Defense per level. The hero also gains 25% '
+      "of their side's battle XP per Leadership level.\r\n"),
+     'Other units in the party gain +1 Attack and +1 Defense per level. The hero also gains 25% '
+     "of their side's battle XP per Leadership level.\r\n",
      "record 56 (doubling + 2026-08-24 re-grade; others-only rework 2026-09-16; "
-     "second sentence dropped 2026-09-27)"),
+     "second sentence dropped 2026-09-27; battle-XP sentence 2026-12-16; 'party' 2026-12-17)"),
     ("Ability.pfs",  57,   5,
      'Restores life to the injured (+5 HitPoints). Can be performed only once a day.\r\n',
      'Restores life to the injured (+10 HitPoints). Can be performed only once a day.\r\n',
@@ -179,53 +198,92 @@ FIXES = [
      'Self-induced destruction of the unit, resulting in massive damage to all nearby. (16/12, fire and wall damage)\r\n',
      "record 75 (doubling + 2026-08-24 re-grade, full-text row)"),
     ("Ability.pfs",  96,   5,
-     'Releases a short-ranged blast of (7/5) fire. \r\n',
-     'Releases a short-ranged blast of (14/11) fire. \r\n',
-     "record 96 (doubling + 2026-08-24 re-grade, full-text row)"),
+     (
+      'Releases a short-ranged blast of (7/5) fire. \r\n',
+      'Releases a short-ranged blast of (14/11) fire. \r\n',
+     ),
+     'Releases a short-ranged blast of fire. \r\n',
+     'record 96 (doubling + 2026-08-24 re-grade, full-text row) -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
     ("Ability.pfs",  97,   5,
-     'Blasts a short-ranged area with extreme cold (7/5). \r\n',
-     'Blasts a short-ranged area with extreme cold (14/11). \r\n',
-     "record 97 (doubling + 2026-08-24 re-grade, full-text row)"),
+     (
+      'Blasts a short-ranged area with extreme cold (7/5). \r\n',
+      'Blasts a short-ranged area with extreme cold (14/11). \r\n',
+     ),
+     'Blasts a short-ranged area with extreme cold. \r\n',
+     'record 97 (doubling + 2026-08-24 re-grade, full-text row) -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
     ("Ability.pfs",  99,   5,
-     'Releases a short-ranged blast of (7/5) holy energy. \r\n',
-     'Releases a short-ranged blast of (14/11) holy energy. \r\n',
-     "record 99 (doubling + 2026-08-24 re-grade, full-text row)"),
+     (
+      'Releases a short-ranged blast of (7/5) holy energy. \r\n',
+      'Releases a short-ranged blast of (14/11) holy energy. \r\n',
+     ),
+     'Releases a short-ranged blast of holy energy. \r\n',
+     'record 99 (doubling + 2026-08-24 re-grade, full-text row) -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
     ("Ability.pfs", 100,   5,
-     'Delivers a blast of (7/5) poisonous fumes over a short range.\r\n',
-     'Delivers a blast of (14/11) poisonous fumes over a short range.\r\n',
-     "record 100 (doubling + 2026-08-24 re-grade, full-text row)"),
+     (
+      'Delivers a blast of (7/5) poisonous fumes over a short range.\r\n',
+      'Delivers a blast of (14/11) poisonous fumes over a short range.\r\n',
+     ),
+     'Delivers a blast of poisonous fumes over a short range.\r\n',
+     'record 100 (doubling + 2026-08-24 re-grade, full-text row) -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
     ("Ability.pfs", 102,   5,
-     'The unit is dazed. It cannot perform actions, which also lowers its Defense (-2). \r\n',
-     'The unit is dazed. It cannot perform actions, which also lowers its Defense (-4). \r\n',
-     "Stunned (doubling + 2026-08-24 re-grade, full-text row)"),
+     (
+      'The unit is dazed. It cannot perform actions, which also lowers its Defense (-2). \r\n',
+      'The unit is dazed. It cannot perform actions, which also lowers its Defense (-4). \r\n',
+     ),
+     'The unit is dazed. It cannot perform actions, which also lowers its Defense. \r\n',
+     'Stunned (doubling + 2026-08-24 re-grade, full-text row) -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
     # 2026-10-30: names what Cursed stops (vanilla NewTurn skips every turn heal for a cursed unit;
     # build_reformingflesh.py v5 gates Reforming Flesh on it). The author's `Def/Res` case kept.
     ("Ability.pfs", 103,   5,
-     ('Inflicts -2 DEF/RES and prevents the unit from healing normally.\r\n',
+     (
+      'Inflicts -2 DEF/RES and prevents the unit from healing normally.\r\n',
       'Inflicts -4 DEF/RES and prevents the unit from healing normally.\r\n',
-      'Inflicts -4 Def/Res and prevents the unit from healing normally.\r\n'),
-     'Inflicts -4 Def/Res and stops natural healing, Regeneration and Reforming Flesh.\r\n',
-     "Cursed (doubling + 2026-08-24 re-grade; what it stops, 2026-10-30)"),
+      'Inflicts -4 Def/Res and prevents the unit from healing normally.\r\n',
+      'Inflicts -4 Def/Res and stops natural healing, Regeneration and Reforming Flesh.\r\n',
+     ),
+     'Lowers Def/Res and stops natural healing, Regeneration and Reforming Flesh.\r\n',
+     'Cursed (doubling + 2026-08-24 re-grade; what it stops, 2026-10-30) -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
     ("Ability.pfs", 104,   5,
-     'The unit is trapped in grasping weeds. It cannot perform actions, which also lowers its Defense (-2). \r\n',
-     'The unit is trapped in grasping weeds. It cannot perform actions, which also lowers its Defense (-4). \r\n',
-     "Entangled (doubling + 2026-08-24 re-grade, full-text row)"),
+     (
+      'The unit is trapped in grasping weeds. It cannot perform actions, which also lowers its Defense (-2). \r\n',
+      'The unit is trapped in grasping weeds. It cannot perform actions, which also lowers its Defense (-4). \r\n',
+     ),
+     'The unit is trapped in grasping weeds. It cannot perform actions, which also lowers its Defense. \r\n',
+     'Entangled (doubling + 2026-08-24 re-grade, full-text row) -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
+    # 2026-12-17: "3 rounds" (combat turns: GetDurationMode 0x557BA0A0 = 2, GetTotalDuration
+    # 0x557BA0A4 = 3); build_card_texts_2026_12_17.py's row carries the same `new`.
     ("Ability.pfs", 105,   5,
-     'Unit is frozen in place for 3 turns, but the ice boosts Defense (+2). \r\n',
-     'Unit is frozen in place for 3 turns, but the ice boosts Defense (+3). \r\n',
-     "Frozen (doubling + 2026-08-24 re-grade, full-text row)"),
+     (
+      'Unit is frozen in place for 3 turns, but the ice boosts Defense (+2). \r\n',
+      'Unit is frozen in place for 3 turns, but the ice boosts Defense (+3). \r\n',
+      'Unit is frozen in place for 3 turns, but the ice boosts Defense. \r\n',
+     ),
+     'Unit is frozen in place for 3 rounds, but the ice boosts Defense.\r\n',
+     'Frozen (doubling + 2026-08-24 re-grade, full-text row) -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py); 2026-12-17: rounds'),
     ("Ability.pfs", 106,   5,
-     'Poisoned units struggle to wield melee weapons, losing 2 Atk and Dam.\r\n',
-     'Poisoned units struggle to wield melee weapons, losing 3 Atk and Dam.\r\n',
-     "Poisoned (doubling + 2026-08-24 re-grade, full-text row)"),
+     (
+      'Poisoned units struggle to wield melee weapons, losing 2 Atk and Dam.\r\n',
+      'Poisoned units struggle to wield melee weapons, losing 3 Atk and Dam.\r\n',
+     ),
+     'Poisoned units struggle to wield melee weapons, losing Atk and Dam.\r\n',
+     'Poisoned (doubling + 2026-08-24 re-grade, full-text row) -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
     ("Ability.pfs", 107,   5,
-     'The unit is trapped in a Web. It cannot perform actions, which also lowers its Defense (-2). \r\n',
-     'The unit is trapped in a Web. It cannot perform actions, which also lowers its Defense (-4). \r\n',
-     "Webbed (doubling + 2026-08-24 re-grade, full-text row)"),
+     (
+      'The unit is trapped in a Web. It cannot perform actions, which also lowers its Defense (-2). \r\n',
+      'The unit is trapped in a Web. It cannot perform actions, which also lowers its Defense (-4). \r\n',
+     ),
+     'The unit is trapped in a Web. It cannot perform actions, which also lowers its Defense. \r\n',
+     'Webbed (doubling + 2026-08-24 re-grade, full-text row) -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
+    # 2026-12-17: "for 3 turns" (duration mode 1, GetTotalDuration `mov eax,3` at 0x557BAC54, as
+    # in vanilla); build_card_texts_2026_12_17.py's row carries the same `new`.
     ("Ability.pfs", 108,   5,
-     'Renders the unit less able to Attack (-2) or Defend (-2) for an entire day.\r\n',
-     'Renders the unit less able to Attack (-3) or Defend (-3) for an entire day.\r\n',
-     "Vertigo (doubling + 2026-08-24 re-grade, full-text row)"),
+     (
+      'Renders the unit less able to Attack (-2) or Defend (-2) for an entire day.\r\n',
+      'Renders the unit less able to Attack (-3) or Defend (-3) for an entire day.\r\n',
+      'Renders the unit less able to Attack or Defend for an entire day.\r\n',
+     ),
+     'Renders the unit less able to Attack or Defend for 3 turns.\r\n',
+     'Vertigo (doubling + 2026-08-24 re-grade, full-text row) -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py); 2026-12-17: 3 turns'),
     ("Ability.pfs", 109,   5,
      "Increases the unit's Defense (+1) and Resistance (+1).\r\n",
      "Increases the unit's Defense (+1) and Resistance (+3).\r\n",
@@ -245,10 +303,12 @@ FIXES = [
       'Allows the unit to enter a target, and take over their body. (16 Atk vs Res)\r\n'),
      'Allows the unit to enter a target, and take over their body. (14 Atk vs Res)\r\n',
      "record 116 (doubling + 2026-08-24 re-grade, full-text row)"),
+    # Charge raised +5 -> +8 on 2026-11-05 (build_buff_regrade.py).
     ("Ability.pfs", 121,   5,
-     "When attacking, increases the Damage (+3) of the unit's first melee strike.\r\n",
-     "When attacking, increases the Damage (+5) of the unit's first melee strike.\r\n",
-     "Charge (doubling + 2026-08-24 re-grade, full-text row)"),
+     ("When attacking, increases the Damage (+3) of the unit's first melee strike.\r\n",
+      "When attacking, increases the Damage (+5) of the unit's first melee strike.\r\n"),
+     "When attacking, increases the Damage (+8) of the unit's first melee strike.\r\n",
+     "Charge (doubling + 2026-08-24 re-grade + 2026-11-05 +8, full-text row)"),
     # Reworked 2026-09-26 (build_monster_slaying.py / monsterslay.py): the ATK bonus became DEF.
     # Melee re-tuned +4/+4 -> +5/+5 on 2026-09-28.
     ("Ability.pfs", 122,   5,
@@ -265,30 +325,42 @@ FIXES = [
      'When defending during melee, the unit takes the initial strike.\r\n',
      'The unit strikes first when defending, and negates enemy Charge.\r\n',
      "First Strike (doubling + 2026-08-24 re-grade, full-text row)"),
+    # 2026-12-17: "hit points" (build_card_texts_2026_12_17.py, whose row carries the same `new`).
     ("Ability.pfs", 128,   5,
-     'Attacking strikes now absorb 2 Hitpoints.\r\n',
-     'Attacking strikes now absorb 4 Hitpoints.\r\n',
-     "record 128 (doubling + 2026-08-24 re-grade, full-text row)"),
+     ('Attacking strikes now absorb 2 Hitpoints.\r\n',
+      'Attacking strikes now absorb 4 Hitpoints.\r\n'),
+     'Attacking strikes now absorb 4 hit points.\r\n',
+     "record 128 (doubling + 2026-08-24 re-grade, full-text row; 'hit points' 2026-12-17)"),
     ("Ability.pfs", 129,   5,
      'Infuses melee strikes with the power (7 Atk vs Res) to ensnare the target in grasping vines.\r\n',
      'Infuses melee strikes with the power (14 Atk vs Res) to ensnare the target in grasping vines.\r\n',
      "record 129 (doubling + 2026-08-24 re-grade, full-text row)"),
+    # RE-TUNED 2026-12-17 (manual review): the tick rolls HitRole(20 - RES) for 4 damage
+    # (`mov eax,0x14` @0x557BA463, `mov edx,4` @0x557BA474); the 16 was the 8 doubled as text.
+    # build_card_texts_2026_12_17.py's row for this record carries the same `new`: keep the two
+    # tables in step.  `old` [1] is the 16-Atk text this field held from 2026-08-24 until then.
     ("Ability.pfs", 137,   5,
-     'For 2 rounds, the burning unit may be further injured by the flames (8 Atk 2 Dam).\r\n',
-     'For 2 rounds, the burning unit may be further injured by the flames (16 Atk 4 Dam).\r\n',
-     "record 137 (doubling + 2026-08-24 re-grade, full-text row)"),
+     ('For 2 rounds, the burning unit may be further injured by the flames (8 Atk 2 Dam).\r\n',
+      'For 2 rounds, the burning unit may be further injured by the flames (16 Atk 4 Dam).\r\n'),
+     'For 2 rounds, the burning unit may be further injured by the flames (20 Atk vs Res, 4 Dam).\r\n',
+     "record 137 Burning (doubling + 2026-08-24 re-grade; 20 Atk vs Res 2026-12-17, full-text row)"),
     ("Ability.pfs", 141,   5,
      'Eats away at the unit from within, clouding their mind, and inflicting Damage (1) each turn until they perish.\r\n',
      'Eats away at the unit from within, clouding their mind, and inflicting Damage (2) each turn until they perish.\r\n',
      "record 141 (doubling + 2026-08-24 re-grade, full-text row)"),
+    # 2026-12-17, records 156, 157, 170, 171: the +2 / +2 at range (build_ranged_slayers.py) is
+    # on the card; build_card_texts_2026_12_17.py's rows carry the same `new`.  `old` [1] is the
+    # melee-only text these fields held from 2026-08-24 until then.
     ("Ability.pfs", 156,   5,
-     'Increases Attack (+2) and Damage (+2) of strikes against the forces of evil.\r\n',
-     'Increases Attack (+5) and Damage (+5) of strikes against the forces of evil.\r\n',
-     "record 156 (doubling + 2026-08-24 re-grade, full-text row)"),
+     ('Increases Attack (+2) and Damage (+2) of strikes against the forces of evil.\r\n',
+      'Increases Attack (+5) and Damage (+5) of strikes against the forces of evil.\r\n'),
+     'Increases Attack and Damage against the forces of evil: +5 each in melee, +2 each at range.\r\n',
+     "record 156 (doubling + 2026-08-24 re-grade; range 2026-12-17, full-text row)"),
     ("Ability.pfs", 157,   5,
-     'Increases Attack (+2) and Damage (+2) of strikes against the forces of good.\r\n',
-     'Increases Attack (+5) and Damage (+5) of strikes against the forces of good.\r\n',
-     "record 157 (doubling + 2026-08-24 re-grade, full-text row)"),
+     ('Increases Attack (+2) and Damage (+2) of strikes against the forces of good.\r\n',
+      'Increases Attack (+5) and Damage (+5) of strikes against the forces of good.\r\n'),
+     'Increases Attack and Damage against the forces of good: +5 each in melee, +2 each at range.\r\n',
+     "record 157 (doubling + 2026-08-24 re-grade; range 2026-12-17, full-text row)"),
     ("Ability.pfs", 158,   5,
      ('Persuades a humaoid enemy to switch sides (5 Atk vs Res).\r\n',
       'Persuades a humanoid enemy to switch sides (10 Atk vs Res).\r\n'),
@@ -319,13 +391,15 @@ FIXES = [
      'Gives the unit increased Defense (+2) and Resistance (+4).\r\n',
      "Blessed (doubling; raised to +2/+4 2026-09-13, full-text row)"),
     ("Ability.pfs", 170,   5,
-     'Increases Attack (+2) and Damage (+2) of strikes against the forces of evil.\r\n',
-     'Increases Attack (+5) and Damage (+5) of strikes against the forces of evil.\r\n',
-     "record 170 (doubling + 2026-08-24 re-grade, full-text row)"),
+     ('Increases Attack (+2) and Damage (+2) of strikes against the forces of evil.\r\n',
+      'Increases Attack (+5) and Damage (+5) of strikes against the forces of evil.\r\n'),
+     'Increases Attack and Damage against the forces of evil: +5 each in melee, +2 each at range.\r\n',
+     "record 170 (doubling + 2026-08-24 re-grade; range 2026-12-17, see record 156, full-text row)"),
     ("Ability.pfs", 171,   5,
-     'Increases Attack (+2) and Damage (+2) of strikes against the forces of good.\r\n',
-     'Increases Attack (+5) and Damage (+5) of strikes against the forces of good.\r\n',
-     "record 171 (doubling + 2026-08-24 re-grade, full-text row)"),
+     ('Increases Attack (+2) and Damage (+2) of strikes against the forces of good.\r\n',
+      'Increases Attack (+5) and Damage (+5) of strikes against the forces of good.\r\n'),
+     'Increases Attack and Damage against the forces of good: +5 each in melee, +2 each at range.\r\n',
+     "record 171 (doubling + 2026-08-24 re-grade; range 2026-12-17, see record 156, full-text row)"),
     ("Ability.pfs", 178,   5,
      "Increases the unit's Attack and Damage by +2, but reduces Defence by 1.\r\n",
      "Increases the unit's Attack and Damage by +3, but reduces Defence by 2.\r\n",
@@ -337,12 +411,15 @@ FIXES = [
     # ⚠ `old[0]` is the TRUE vanilla text, read out of `<root>/Release/Ability.pfs`. The value
     # this row declared before ('...and +2 to Damage.') is a later Ziggurat state, not vanilla --
     # `--undo` would have restored a string the game never shipped.
+    # 2026-12-17: "lifestealing" -> "Life Stealing", the ability's name on screen, in this row and
+    # the spellbook's (Spells.pfs 87); build_card_texts_2026_12_17.py's rows carry the same `new`.
     ("Ability.pfs", 179,   5,
      ('Gives a single unit Death Strike and +1 to damage.\r\n',
       'Gives a single unit Death Strike and +2 to Damage.\r\n',
-      'Gives a single unit Death Strike and +3 to Damage.\r\n'),
-     'Gives a single unit Death Strike, +3 Dam, and +3 lifestealing.\r\n',
-     "Dark Gift card (2026-09-14 wording; vanilla baseline corrected)"),
+      'Gives a single unit Death Strike and +3 to Damage.\r\n',
+      'Gives a single unit Death Strike, +3 Dam, and +3 lifestealing.\r\n'),
+     'Gives a single unit Death Strike, +3 Dam, and +3 Life Stealing.\r\n',
+     "Dark Gift card (2026-09-14 wording; vanilla baseline corrected; 'Life Stealing' 2026-12-17)"),
     ("Spells.pfs",  26,  10,
      'A powerful enchantment which grants a unit the ability to strike ethereal opponents, besides granting +2 Atk and +2 Dam.\r\n',
      'A powerful enchantment which grants a unit the ability to strike ethereal opponents, besides granting +3 Atk and +3 Dam.\r\n',
@@ -351,10 +428,13 @@ FIXES = [
      "Hardens the target unit's body, increasing Defense (+2). \r\n",
      "Hardens the target unit's body, increasing Defense (+3). \r\n",
      "record 27 (doubling + 2026-08-24 re-grade, full-text row)"),
+    # 2026-12-17: "Instills" -> "Instils" (build_british_spelling.py's row for this record; keep the
+    # two in step).  `old` [1] is the American text this field held from 2026-08-24 until then.
     ("Spells.pfs",  43,  10,
-     'Instills destructive rage in a unit, bettering its ability to Attack (+3), but weakening Defense (-1).\r\n',
-     'Instills destructive rage in a unit, bettering its ability to Attack (+5), but weakening Defense (-2).\r\n',
-     "record 43 (doubling + 2026-08-24 re-grade, full-text row)"),
+     ('Instills destructive rage in a unit, bettering its ability to Attack (+3), but weakening Defense (-1).\r\n',
+      'Instills destructive rage in a unit, bettering its ability to Attack (+5), but weakening Defense (-2).\r\n'),
+     'Instils destructive rage in a unit, bettering its ability to Attack (+5), but weakening Defense (-2).\r\n',
+     "record 43 Fury (doubling + 2026-08-24 re-grade; British spelling 2026-12-17, full-text row)"),
     ("Spells.pfs",  45,  10,
      'Removes all non-magical handicaps from the target unit and heals it (+5 HitPoints). \r\n',
      'Removes all non-magical handicaps from the target unit and heals it (+10 HitPoints). \r\n',
@@ -378,10 +458,13 @@ FIXES = [
       'Shields a unit with holiness, giving additional Defense (+1), Resistance (+3), and Protection from Death-based Attacks.\r\n'),
      'Shields a unit with holiness, giving additional Defense (+2), Resistance (+4), and Protection from Death-based Attacks.\r\n',
      "Bless spell (doubling; raised to +2/+4 2026-09-13, full-text row)"),
+    # 2026-12-17: "vigor" -> "vigour" (build_british_spelling.py's row for this record; keep the two
+    # in step).  `old` [1] is the American text this field held from 2026-08-24 until then.
     ("Spells.pfs",  83,  10,
-     'Restores the vigor in both units and lands, by a gentle rain of refreshing pure water. Heal +3\r\n',
-     'Restores the vigor in both units and lands, by a gentle rain of refreshing pure water. Heal +6\r\n',
-     "record 83 (doubling + 2026-08-24 re-grade, full-text row)"),
+     ('Restores the vigor in both units and lands, by a gentle rain of refreshing pure water. Heal +3\r\n',
+      'Restores the vigor in both units and lands, by a gentle rain of refreshing pure water. Heal +6\r\n'),
+     'Restores the vigour in both units and lands, by a gentle rain of refreshing pure water. Heal +6\r\n',
+     "record 83 Healing Showers (doubling + 2026-08-24 re-grade; British spelling 2026-12-17, full-text row)"),
     # Dark Gift spellbook entry -- the twin of Ability.pfs 179 above; identical `new` by design,
     # since the table resolves by record id and never by text. ⚠ `old[0]` is the TRUE vanilla
     # text from `<root>/Release/Spells.pfs`, which mentions no lifesteal at all (Dark Gift's
@@ -389,9 +472,11 @@ FIXES = [
     ("Spells.pfs",  87,  10,
      ('Gives a single unit Death Strike and +1 to damage.\r\n',
       'Gives a single unit Death Strike, +2 to Damage, and +2 Lifestealing.\r\n',
-      'Gives a single unit Death Strike, +3 to Damage, and +4 Lifestealing.\r\n'),
-     'Gives a single unit Death Strike, +3 Dam, and +3 lifestealing.\r\n',
-     "Dark Gift spellbook (2026-09-14 wording, lifesteal 4 -> 3; vanilla baseline corrected)"),
+      'Gives a single unit Death Strike, +3 to Damage, and +4 Lifestealing.\r\n',
+      'Gives a single unit Death Strike, +3 Dam, and +3 lifestealing.\r\n'),
+     'Gives a single unit Death Strike, +3 Dam, and +3 Life Stealing.\r\n',
+     "Dark Gift spellbook (2026-09-14 wording, lifesteal 4 -> 3; vanilla baseline corrected; "
+     "'Life Stealing' 2026-12-17)"),
     # RE-TUNED 2026-09-13 with Ability.pfs 110, for the same reason as record 66 above.
     ("Spells.pfs", 112,  10,
      ('Blesses all friendly units during combat, increasing Defense (+1), and Resistance (+1) and partially healing wounds.\r\n',
@@ -402,10 +487,13 @@ FIXES = [
      'Attempts to ensnare a target by summoning grasping tentacles, which restrict all movement and lower Defense (-2). \r\n',
      'Attempts to ensnare a target by summoning grasping tentacles, which restrict all movement and lower Defense (-4). \r\n',
      "Charge (doubling + 2026-08-24 re-grade, full-text row)"),
+    # RE-TUNED 2026-12-13 (owner): casting points back to vanilla's 10/20/30/40/50
+    # (build_spellcast_points.py).  `old` is a tuple: [0] vanilla text, [1] the 2026-08-27 text.
     ("Ability.pfs",  62,   5,
-     'Enables Spellcasting, with 10/20/40/60/90 spellcasting points and 5/15/30/50/75 mana generation for Spellcasting levels I / II / III / IV / V.\r\n',
-     'Enables Spellcasting, with 10/20/40/60/90 spellcasting points for levels I / II / III / IV / V. On a hero, mana generation per turn equals Resistance x Spellcasting level.\r\n',
-     "record 62 = Spell Casting (ability 0x34). The old text was wrong on BOTH counts: generation was the 10/20/40/60/90 table, not 5/15/30/50/75, and since build_spellcast_manares.py it is Resistance x level. Confirmed in-game 2026-08-27."),
+     ('Enables Spellcasting, with 10/20/40/60/90 spellcasting points and 5/15/30/50/75 mana generation for Spellcasting levels I / II / III / IV / V.\r\n',
+      'Enables Spellcasting, with 10/20/40/60/90 spellcasting points for levels I / II / III / IV / V. On a hero, mana generation per turn equals Resistance x Spellcasting level.\r\n'),
+     'Enables Spellcasting, with 10/20/30/40/50 spellcasting points for levels I / II / III / IV / V. On a hero, mana generation per turn equals Resistance x Spellcasting level.\r\n',
+     "record 62 = Spell Casting (ability 0x34). Mana generation is Resistance x level since build_spellcast_manares.py; casting points are level x 10 since build_spellcast_points.py (2026-12-13)."),
 
     # ------------------------------------------------------------------------------------
     # 2026-08-27 sweep. Field semantics were DERIVED, not assumed, and hold for both ctors:
@@ -420,46 +508,107 @@ FIXES = [
     # ------------------------------------------------------------------------------------
 
     # -- ranged attacks whose ATK and DAM both doubled cleanly
-    ("Ability.pfs",  35,   5, 'four 2/1 stones', 'four 4/3 stones',
-     "Hurl Stones: live ATK 4 (cl @0x5576F5DA), DAM 2 (push @0x5576F5B0); pristine 3/1"),
-    ("Ability.pfs",  41,   5, 'two 5/2 eruptions', 'two 10/5 eruptions',
-     "Call Flames: live 10/4 (cl @0x5576F715, push @0x5576F6EB); pristine 5/4"),
-    ("Ability.pfs",  55,   5, 'two 5/4 bullets', 'two 10/9 bullets',
-     "Fire Musket: live 10/8 (cl @0x5576F619, push @0x5576F5EF); pristine 5/7"),
-    ("Ability.pfs",  65,   5, 'three 3/4 beams', 'three 6/9 beams',
-     "Doom Gaze: live 6/8 (cl @0x5576F7D2, push @0x5576F7A8). Note the ATK byte is "
-     "byte-identical to pristine -- vanilla 6, Ziggurat 3, doubled back to 6"),
-    ("Ability.pfs",  71,   5, 'three 3/1 poisoned', 'three 6/3 poisoned',
-     "Poison Darts: live 6/2 (cl @0x5576F793, push @0x5576F769); pristine 4/1"),
+    ("Ability.pfs",  35,   5,
+     (
+      'Throws four 2/1 stones at a medium-ranged target.\r\n',
+      'Throws four 4/3 stones at a medium-ranged target.\r\n',
+     ),
+     'Throws stones at a medium-ranged target.\r\n',
+     'Hurl Stones: live ATK 4 (cl @0x5576F5DA), DAM 2 (push @0x5576F5B0); pristine 3/1 -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
+    ("Ability.pfs",  41,   5,
+     (
+      'Summons two 5/2 eruptions of fire around a close-ranged target.\r\n',
+      'Summons two 10/5 eruptions of fire around a close-ranged target.\r\n',
+     ),
+     'Summons eruptions of fire around a close-ranged target.\r\n',
+     'Call Flames: live 10/4 (cl @0x5576F715, push @0x5576F6EB); pristine 5/4 -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
+    ("Ability.pfs",  55,   5,
+     (
+      'Fires two 5/4 bullets across long distances.\r\n',
+      'Fires two 10/9 bullets across long distances.\r\n',
+     ),
+     'Fires bullets across long distances.\r\n',
+     'Fire Musket: live 10/8 (cl @0x5576F619, push @0x5576F5EF); pristine 5/7 -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
+    ("Ability.pfs",  65,   5,
+     (
+      "A long-range projection of three 3/4 beams of death-based energy through the unit's gaze.\r\n",
+      "A long-range projection of three 6/9 beams of death-based energy through the unit's gaze.\r\n",
+     ),
+     "A long-range projection of beams of death-based energy through the unit's gaze.\r\n",
+     'Doom Gaze: live 6/8 (cl @0x5576F7D2, push @0x5576F7A8). Note the ATK byte is byte-identical to pristine -- vanilla 6, Ziggurat 3, doubled back to 6 -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
+    ("Ability.pfs",  71,   5,
+     (
+      'Fires three 3/1 poisoned darts at mid-ranged targets.\r\n',
+      'Fires three 6/3 poisoned darts at mid-ranged targets.\r\n',
+     ),
+     'Fires poisoned darts at mid-ranged targets.\r\n',
+     'Poison Darts: live 6/2 (cl @0x5576F793, push @0x5576F769); pristine 4/1 -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
 
     # -- rows where the text ALSO never matched the code. Writing the live value corrects an
     #    older authoring error as well as the doubling, so these are not pure x2 swaps.
-    ("Ability.pfs",  67,   5, 'a 6/3 quarrel', 'a 14/7 quarrel',
-     "Shoot Bolt: live 14/6 (cl @0x5576F55C, push @0x5576F532). Pure doubling would give "
-     "12/6 -- the pre-doubling code held ATK 7 while the text said 6, so 14 is what the "
-     "binary actually has"),
-    ("Ability.pfs",  68,   5, 'a 4/3 javelin', 'a 8/9 javelin',
-     "Throw Javelin: live 8/8 (cl @0x5576F59B, push @0x5576F571). Pure doubling would give "
-     "8/6 -- the pre-doubling code held DAM 4 while the text said 3"),
-    ("Ability.pfs",  72,   5, 'a 6/4 poisonous', 'a 12/7 poisonous',
-     "Poison Spit: live 12/6 (cl @0x5576F6D6, push @0x5576F6AC). Pure doubling would give "
-     "12/8 -- the text matched VANILLA (DAM 4) and went stale when Ziggurat cut it to 3"),
+    ("Ability.pfs",  67,   5,
+     (
+      'Fires a 6/3 quarrel at long range.\r\n',
+      'Fires a 14/7 quarrel at long range.\r\n',
+     ),
+     'Fires a quarrel at long range.\r\n',
+     'Shoot Bolt: live 14/6 (cl @0x5576F55C, push @0x5576F532). Pure doubling would give 12/6 -- the pre-doubling code held ATK 7 while the text said 6, so 14 is what the binary actually has -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
+    ("Ability.pfs",  68,   5,
+     (
+      'Throw a 4/3 javelin at medium range.\r\n',
+      'Throw a 8/9 javelin at medium range.\r\n',
+      'Throw a javelin at medium range.\r\n',
+     ),
+     'Throw a javelin at short range.\r\n',
+     'Throw Javelin: live 8/8 (cl @0x5576F59B, push @0x5576F571). Pure doubling would give 8/6 -- the pre-doubling code held DAM 4 while the text said 3 -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py) -- 2026-12-13: "medium range" to "short range"; the live band is 1 (4 hexes, re_tools/ranged_stats.BAND_HEXES)'),
+    ("Ability.pfs",  72,   5,
+     (
+      'Allows the unit to attack short-ranged targets with a 6/4 poisonous projectile. \r\n',
+      'Allows the unit to attack short-ranged targets with a 12/7 poisonous projectile. \r\n',
+     ),
+     'Allows the unit to attack short-ranged targets with a poisonous projectile. \r\n',
+     'Poison Spit: live 12/6 (cl @0x5576F6D6, push @0x5576F6AC). Pure doubling would give 12/8 -- the text matched VANILLA (DAM 4) and went stale when Ziggurat cut it to 3 -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
     ("Spells.pfs", 132,  10, '5 ATK and 3 DAM', '4 ATK and 4 DAM',
      "Stoning (spell id 0x7A): TStoning.Create @0x557F9420 sets +0x34=4 (ATK) and +0x35=4 "
      "(DAM); roles proven at GetCombatDamageValue @0x557F72A5. Pristine 5/2, so BOTH text "
      "numbers were already stale before the doubling"),
 
     # -- the five bolts, doubled in code on 2026-08-27 by build_bolts_double.py
-    ("Ability.pfs", 130,   5, 'a 6/3 bolt of death', 'a 12/7 bolt of death',
-     "Black Bolts: ecx @0x5576F326 6->12, push @0x5576F305 3->6"),
-    ("Ability.pfs", 131,   5, 'a 7/3 bolt of magic', 'a 14/7 bolt of magic',
-     "Magic Bolts: ecx @0x5576F35F 7->14, push @0x5576F33E 3->6"),
-    ("Ability.pfs", 132,   5, 'a 6/3 bolt of ice', 'a 12/7 bolt of ice',
-     "Frost Bolts: ecx @0x5576F398 6->12, push @0x5576F377 3->6"),
-    ("Ability.pfs", 133,   5, 'bolt of 6/3 lightning', 'bolt of 12/7 lightning',
-     "Lightning Bolts: ecx @0x5576F3D1 6->12, push @0x5576F3B0 3->6"),
-    ("Ability.pfs", 134,   5, 'bolt of 6/3 holy', 'bolt of 12/7 holy',
-     "Holy Bolts: ecx @0x5576F40A 6->12, push @0x5576F3E9 3->6"),
+    ("Ability.pfs", 130,   5,
+     (
+      'Projects a 6/3 bolt of death magic at a medium-ranged target.\r\n',
+      'Projects a 12/7 bolt of death magic at a medium-ranged target.\r\n',
+     ),
+     'Projects a bolt of death magic at a medium-ranged target.\r\n',
+     'Black Bolts: ecx @0x5576F326 6->12, push @0x5576F305 3->6 -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
+    ("Ability.pfs", 131,   5,
+     (
+      'Allows the unit to attack mid-ranged targets with a 7/3 bolt of magic.\r\n',
+      'Allows the unit to attack mid-ranged targets with a 14/7 bolt of magic.\r\n',
+     ),
+     'Allows the unit to attack mid-ranged targets with a bolt of magic.\r\n',
+     'Magic Bolts: ecx @0x5576F35F 7->14, push @0x5576F33E 3->6 -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
+    ("Ability.pfs", 132,   5,
+     (
+      'Launches a 6/3 bolt of ice at a medium-ranged target.\r\n',
+      'Launches a 12/7 bolt of ice at a medium-ranged target.\r\n',
+     ),
+     'Launches a bolt of ice at a medium-ranged target.\r\n',
+     'Frost Bolts: ecx @0x5576F398 6->12, push @0x5576F377 3->6 -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
+    ("Ability.pfs", 133,   5,
+     (
+      'Fires a bolt of 6/3 lightning at medium range.\r\n',
+      'Fires a bolt of 12/7 lightning at medium range.\r\n',
+     ),
+     'Fires a bolt of lightning at medium range.\r\n',
+     'Lightning Bolts: ecx @0x5576F3D1 6->12, push @0x5576F3B0 3->6 -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
+    ("Ability.pfs", 134,   5,
+     (
+      'Projects a bolt of 6/3 holy energy over medium range. \r\n',
+      'Projects a bolt of 12/7 holy energy over medium range. \r\n',
+     ),
+     'Projects a bolt of holy energy over medium range. \r\n',
+     'Holy Bolts: ecx @0x5576F40A 6->12, push @0x5576F3E9 3->6 -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
 
     # -- touch attacks whose text never matched the code. The 2026-08-24 pass doubled the
     #    STRING's number instead of reading the binary, so both are now off by the same
@@ -472,16 +621,40 @@ FIXES = [
 
     # -- fear / morale. ⚠ These change the STAT as well as the number: MoraleDefenseModifier
     #    @0x558E83E0 was zeroed on 2026-08-27, so every "Def-2" here is a promise the engine
-    #    can no longer keep. Band-0 (terrible) modifiers are now ATK -4 / RES -6 / DEF 0.
+    #    can no longer keep. Band-0 (terrible) modifiers are ATK -4 / RES -4 / DEF 0 since
+    #    2026-12-13, when the owner put both ladders on -4/-2/0/+1/+2 (RES was -6 from
+    #    2026-08-26; build_morale_scale.py owns the figures -- move them there first, then here).
     #    Spelled "Atk" to match the file's own convention (Att: appears only in rec 48).
-    ("Ability.pfs",  61,   5, '(Def-2 Res-3)', '(Atk-4 Res-6)',
+    # `new` carries the author's hand-added melee clause, which swallowed the closing paren the
+    # row used to match on.
+    ("Ability.pfs",  61,   5,
+     ('(Def-2 Res-3)', '(Atk-4 Res-6 and cannot launch offensive melee)'),
+     '(Atk-4 Res-4 and cannot launch offensive melee)',
      "Cause Fear inflicts Panicked -> terrible morale band. Live band-0: ATK ladder "
-     "(cave 0x5580C114) -4, MoraleResistanceModifier @0x558E83D8 -6, Defence table zeroed"),
-    ("Ability.pfs",  63,   5, '(-2 Def -3 Res)', '(-4 Atk -6 Res)',
+     "(cave 0x5580C114) -4, MoraleResistanceModifier @0x558E83D8 -4, Defence table zeroed; "
+     "melee ban = build_panic_nomelee.py"),
+    ("Ability.pfs",  61,   5, '(14 vs Res)', '(10 vs Res)',
+     "Cause Fear roll power: TStrikeCA.Generate `mov eax, 0x0A` @0x55766913, HitRole(10 - RES); "
+     "the 14 was a hand edit"),
+    ("Ability.pfs",  63,   5,
+     ('(-2 Def -3 Res)', '(-4 Atk -6 Res)'),
+     '(-4 Atk -4 Res)',
      "Holy Fear = -40 morale value; quoted pair is the terrible-band modifier, keeping the "
      "existing convention"),
-    ("Ability.pfs", 118,   5, '(Def-2, Res-3)', '(Atk-4, Res-6)',
-     "Panicked = -80 morale value, always lands on the terrible band"),
+    # ⚠ 123 B is the ceiling for this text: record 118's body has u8 directory offsets, and a
+    # longer string pushes tag 9 past 255 (plan() refuses).
+    # This whole-text row IS record 118's morale fix. A second row here used to retarget the bare
+    # '(-4 Atk -6 Res)' of an older wording; once this row replaced the whole description that
+    # string existed nowhere, so the row could only ever be SKIPPED (removed 2026-12-13).
+    ("Ability.pfs", 118,   5,
+     ("Lowers a unit's morale to terrible level. (Atk-4, Res-6)\r\n",
+      "Lowers morale to terrible (Atk-4, Res-6) and bars offensive melee. Each turn it recovers "
+      "if it resists (10 vs Res).\r\n"),
+     "Lowers morale to terrible (Atk-4, Res-4) and bars offensive melee. Each turn it recovers "
+     "if it resists (10 vs Res).\r\n",
+     "Panicked = -80 morale value, always lands on the terrible band. No offensive melee "
+     "(build_panic_nomelee.py); recovery check at each own-side turn start, cave_roll "
+     "HitRole(10 - RES) @0x55829000 (build_panic_cleardamage.py)"),
 
     # -- Protections. The +4 is NOT a stat bonus: it is a type-scoped addend inside one
     #    HitRole call in TAbstractUnit.ExecuteDamageEffectsRole @0x55781BA4 (six `add edi,4`
@@ -513,23 +686,46 @@ FIXES = [
     #    needs the +1. Black Breath never had a row at all -- and its old text was the ONLY
     #    honest breath description in the file, since the other four had their damage doubled
     #    in text while the shared code byte stayed at 5.
-    ("Ability.pfs",  32,   5, 'two 6/4 arrows', 'two 6/5 arrows',
-     "Archery: +1 (build_ranged_damage.py). DAM 4->5 @0x5576F72B; ATK 6 unchanged"),
-    ("Ability.pfs",  98,   5, 'a 7/5 cone', 'a 14/11 cone',
-     "Black Breath: ATK was doubled 7->14 long ago; DAM came from the SHARED breath byte "
-     "TBreathAbility.Create @0x5576EE6B, never doubled, now 5->11 (x2 then +1). The same "
-     "byte serves Fire/Cold/Divine/Poison Breath, whose text already claimed 10"),
+    ("Ability.pfs",  32,   5,
+     (
+      'Fires two 6/4 arrows at medium range.\r\n',
+      'Fires two 6/5 arrows at medium range.\r\n',
+     ),
+     'Fires arrows at medium range.\r\n',
+     'Archery: +1 (build_ranged_damage.py). DAM 4->5 @0x5576F72B; ATK 6 unchanged -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
+    ("Ability.pfs",  98,   5,
+     (
+      'Sprays a 7/5 cone of potent death magic over a short range.\r\n',
+      'Sprays a 14/11 cone of potent death magic over a short range.\r\n',
+     ),
+     'Sprays a cone of potent death magic over a short range.\r\n',
+     'Black Breath: ATK was doubled 7->14 long ago; DAM came from the SHARED breath byte TBreathAbility.Create @0x5576EE6B, never doubled, now 5->11 (x2 then +1). The same byte serves Fire/Cold/Divine/Poison Breath, whose text already claimed 10 -- 2026-11-21: numbers moved to the generated card line (build_abilcard_lines.py)'),
     # Turn Undead is a REWORD, not a number swap: build_turnundead_res.py made damage scale
     # off the caster's Resistance, so there is no per-level constant left to print. Attack is
     # a plain doubling (GetTouchAttack @0x5576B1F4 = 18/20/22/24) and
     # build_turnundead_double.py then took damage from level x RES/2 to level x RES.
+    # build_turnundead_resdiff.py (2026-11-05): level x (user's Resistance - target's Resistance);
+    # the same day the owner replaced the formula with a plain summary and a pointer to the manual
+    # (ABIL.reworked.6 there holds the full rules), and the Att lines went: no roll uses them.
+    # The owner's own wording followed (2026-11-05); it drops the opening "Damages and stuns", so
+    # the row is full-text from here on and every earlier text is a full-text pre-state.
     ("Ability.pfs",  48,   5,
-     'targets.\r\nLevel 1  (Att:9/Dam:4)\r\nLevel 2  (Att:10/Dam:8)\r\n'
-     'Level 3  (Att:11/Dam:12)\r\nLevel 4  (Att:12/Dam:16)\r\n',
-     "targets. Damage equals the user's Resistance, multiplied by the level.\r\n"
-     'Level 1  (Att:18)\r\nLevel 2  (Att:20)\r\nLevel 3  (Att:22)\r\nLevel 4  (Att:24)\r\n',
+     ('Damages and stuns Undead targets.\r\nLevel 1  (Att:9/Dam:4)\r\nLevel 2  (Att:10/Dam:8)\r\n'
+      'Level 3  (Att:11/Dam:12)\r\nLevel 4  (Att:12/Dam:16)\r\n',
+      "Damages and stuns Undead targets. Damage equals the user's Resistance, multiplied by the "
+      'level.\r\nLevel 1  (Att:18)\r\nLevel 2  (Att:20)\r\nLevel 3  (Att:22)\r\nLevel 4  (Att:24)\r\n',
+      "Damages and stuns Undead targets. Damage equals the user's Resistance minus the target's, "
+      'multiplied by the level.\r\nLevel 1  (Att:18)\r\nLevel 2  (Att:20)\r\nLevel 3  (Att:22)\r\n'
+      'Level 4  (Att:24)\r\n',
+      "Damages and stuns Undead targets: Attack vs Defence to hit, then Resistance vs Resistance. "
+      "Evil users take control of the target instead, never a Leader. See the manual for full "
+      "details.\r\n"),
+     # ⚠ u8 directory: tag 8 sits at offset 246 with a 192-character text, so the whole field may
+     # hold 201 characters at most.
+     "Stuns Undead targets. Resistance vs Resistance check multiplied by ability level determines "
+     "damage. Evil users take control of Undead instead. See manual for full details.\r\n",
      "Turn Undead: ATK 9/10/11/12 -> 18/20/22/24; DAM is no longer a per-level constant, "
-     "the cave @0x5580E2A0 computes level x Resistance (display cave @0x5580E300 matches)"),
+     "the cave @0x5580E2A0 computes level x (user's RES - target's RES)"),
     ("Ability.pfs", 177,   5, 'fire-based attacks by 50%.',
      'fire-based attacks by 50%, and adds +4 to the Resistance check against their effects.',
      "Fire Protection enchantment (ability 0xA7): GetAbProtectionTypesAll @0x5574F9CB ORs "
@@ -553,40 +749,55 @@ FIXES = [
      "128 -> 109 chars"),
 
     # Power Leak -> Power Leech, 2026-09-07 (build_powerleech.py). The vanilla halving at
-    # 0x5577CED8 is dead; the caster now steals 25% of the power income of every magic node owned
-    # by another player, and that owner loses the same amount. "Only one at a time" is VANILLA
-    # behaviour (TGlobalEnchantment.CanActivate @0x5577DAE8 refuses any second enchantment with
-    # the same type code) and is stated here because nothing else in the UI says so. Note the old
+    # 0x5577CED8 is dead; the caster now steals 25% of the power of every Power node owned by
+    # another player, and that owner loses the same amount. The six sphere nodes are not leeched:
+    # they are TProductionPlace children whose VMT +0x1F8 is TProductionPlace.GetPower, and the
+    # cave's node test matches TPowerNode.GetPower only (live bytes, 2026-12-13; the owner's
+    # ruling of 2026-12-11). "Only one at a time" is VANILLA behaviour
+    # (TGlobalEnchantment.CanActivate @0x5577DAE8 refuses any second enchantment with the same
+    # type code) and is stated here because nothing else in the UI says so. Note the vanilla
     # text's trailing space before the CRLF -- it is part of the field and must match.
     #
     # ⚠ HARD CEILING 205 CHARACTERS on this field, and it is not the u32 length prefix that binds.
     # Record 58's body directory is MIXED: tags 10/11/12 are u8 (width-1) entries, tags 13..17 are
     # u32. Tag 12 sits at offset 158 and moves by the whole shift, so 158 + (new_len - 112) <= 255
     # => encoded field <= 209 B => 205 characters. Longer text makes plan() abort with "exceeds
-    # the u8 directory ceiling" -- loudly, not silently. The text below is 195, leaving 10 spare.
+    # the u8 directory ceiling" -- loudly, not silently. The spellbook clip (~146, above) binds
+    # first: the 2026-09-07 text was 195 and overran it. The text below is 135.
     ("Spells.pfs",  58,  10,
-     'Sends the mystic forces of the arcane back from whence they came, halving the magic power '
-     'of all players. \r\n',
-     'Draws the mystic forces of the arcane back to the caster, who takes 25% of the power of '
-     'every magic node held by a rival. That rival loses as much. Only one Power Leech may be '
-     'active at a time.\r\n',
+     ('Sends the mystic forces of the arcane back from whence they came, halving the magic power '
+      'of all players. \r\n',
+      # 2026-09-07 text: "every magic node" was wrong, the node test matches Power nodes only
+      'Draws the mystic forces of the arcane back to the caster, who takes 25% of the power of '
+      'every magic node held by a rival. That rival loses as much. Only one Power Leech may be '
+      'active at a time.\r\n'),
+     'The caster takes 25% of the power of every Power node held by a rival, who loses as much. '
+     'Only one Power Leech may be active at a time.\r\n',
      "record 58 = spell id 48 (Power Leak -> Power Leech) + 10. Length-changing write: "
-     "108 -> 195 chars"),
+     "195 -> 135 chars (Power nodes only, 2026-12-13)"),
 
     # Inioch's share8 spell changes, adopted 2026-09-25. Old texts carry a trailing space before
     # the CRLF where vanilla had one; it is part of the field.
+    # `old` is a tuple: [0] the vanilla text, [1] the same cards with "All evil units" / "Good
+    # units", the wording before the owner's "non-good" / "non-evil" (2026-12-15).
     ("Spells.pfs",  23,  10,
-     'Sprouts trees that radiate holy power. All evil units passing through the woods suffer '
-     'holy damage. \r\n',
-     'Sprouts trees that radiate holy power. All evil units passing through the woods suffer '
+     ('Sprouts trees that radiate holy power. All evil units passing through the woods suffer '
+      'holy damage. \r\n',
+      'Sprouts trees that radiate holy power. All evil units passing through the woods suffer '
+      'holy damage and may be struck with Vertigo.\r\n'),
+     'Sprouts trees that radiate holy power. All non-good units passing through the woods suffer '
      'holy damage and may be struck with Vertigo.\r\n',
-     "record 23 = Holy Woods (spell 13); build_ground_debuffs.py adds the Vertigo roll"),
+     "record 23 = Holy Woods (spell 13); build_ground_debuffs.py adds the Vertigo roll; non-good units: "
+     "the gate burns every alignment but Good, Pure Good and unaligned (01-combat-maths.md section 7)"),
     ("Spells.pfs",  24,  10,
-     'Sprouts a barrier of evil trees that radiate death. Good units passing through the woods '
-     'suffer damage. \r\n',
-     'Sprouts a barrier of evil trees that radiate death. Good units passing through the woods '
+     ('Sprouts a barrier of evil trees that radiate death. Good units passing through the woods '
+      'suffer damage. \r\n',
+      'Sprouts a barrier of evil trees that radiate death. Good units passing through the woods '
+      'suffer damage and may be Cursed.\r\n'),
+     'Sprouts a barrier of evil trees that radiate death. Non-evil units passing through the woods '
      'suffer damage and may be Cursed.\r\n',
-     "record 24 = Evil Woods (spell 14); build_ground_debuffs.py adds the Cursed roll"),
+     "record 24 = Evil Woods (spell 14); build_ground_debuffs.py adds the Cursed roll; non-evil units: "
+     "the gate burns every alignment but Evil, Pure Evil and unaligned (owner's wording 2026-12-15)"),
     ("Spells.pfs",  28,  10,
      'Levels the earth to plains, removing all earth-based obstacles, such as, mountains and '
      'hills. \r\n',
@@ -620,11 +831,14 @@ FIXES = [
       "Saps the target's vigour for the rest of combat: its movement is halved, rounded up, and "
       "it loses one melee strike when attacking and one when defending, never below one.\r\n",
       "Saps the target's vigour for the rest of combat, halving its movement speed and removing one "
-      "melee strike per exchange.\r\n"),
-     # 2026-10-14: the strike change is a 50% roll per side per round (build_lethargy.py v2)
-     "Saps the target's vigour for the rest of combat, halving its movement speed, with a 50% "
+      "melee strike per exchange.\r\n",
+      # 2026-10-14: the strike change is a 50% roll per side per round (build_lethargy.py v2)
+      "Saps the target's vigour for the rest of combat, halving its movement speed, with a 50% "
+      "chance to remove one melee strike per exchange.\r\n"),
+     # 2026-11-03: 3 combat rounds (build_lethargy_rounds_range.py)
+     "Saps the target's vigour for 3 combat rounds, halving its movement speed, with a 50% "
      "chance to remove one melee strike per exchange.\r\n",
-     "record 120 = Slow -> Lethargy (spell 110); 135 chars, under the ~146 spellbook ceiling"),
+     "record 120 = Slow -> Lethargy (spell 110); 132 chars, under the ~146 spellbook ceiling"),
     ("Ability.pfs", 142,  5,
      ("Halves the target's mobility for the duration of combat.\r\n",
       "Movement is halved, rounded up, and one melee strike is lost when attacking and when "
@@ -660,10 +874,17 @@ FIXES = [
      "record 162 = status 0x98 (Haste)"),
 
     # Shield's auto-resolve roll (build_shield.py: RandInt(4) < 3 per shot), owner 2026-10-14.
+    # 2026-12-17 (build_card_texts_2026_12_17.py, whose row carries the same `new`): "ranged
+    # attacks", "front or front-left", "chance per shot", "auto-combat".  `old` [1] is the
+    # 2026-10-14 text; [2] is that script's first wording of 2026-12-17, which named no side.
     ("Ability.pfs", 186,  5,
-     "Grants +5 Def against missiles coming from the front or front-left directions.\r\n",
-     "Grants +5 Def against missiles coming from the front or front-left directions. 75% proc "
-     "chance in auto combat.\r\n",
+     ("Grants +5 Def against missiles coming from the front or front-left directions.\r\n",
+      "Grants +5 Def against missiles coming from the front or front-left directions. 75% proc "
+      "chance in auto combat.\r\n",
+      "Grants +5 Def against ranged attacks coming from the front or from one of the two "
+      "directions beside it. 75% chance per shot in auto-combat.\r\n"),
+     "Grants +5 Def against ranged attacks coming from the front or front-left. 75% chance per "
+     "shot in auto-combat.\r\n",
      "record 186 = Shield (ability 0xB0). u8 directory: tag 9 at offset 96, room for 159 B"),
 
     # Dispel Magic wrests a bound unit from an enemy master, 2026-09-25 (build_command_bond.py).
@@ -693,9 +914,13 @@ FIXES = [
      "Halves the cost of Enchantment spells. \r\n",
      "Cuts 40% off the cost of Enchantment spells.\r\n",
      "record 184 = Enchanter (ability 0xAE)"),
+    # Ritualist also speeds altars, owner 2026-11-21 (build_ritualist_altars.py).
     ("Ability.pfs", 185,  5,
-     "Halves the cost of spells which affect the world or the map.\r\n",
-     "Cuts 40% off the cost of spells which affect the world or the map.\r\n",
+     ("Halves the cost of spells which affect the world or the map.\r\n",
+      "Cuts 40% off the cost of spells which affect the world or the map.\r\n"),
+     "Cuts 40% off the cost of spells which affect the world or the map. While its party stands on "
+     "an altar its player owns, the altar's cooldown has a 50% chance each turn to progress 2 turns "
+     "instead of 1, if at least 2 remain.\r\n",
      "record 185 = Ritualist (ability 0xAF)"),
 
     # Fire Halo -> Living Flame, 2026-10-22 (owner's design; build_livingflame.py heals in battle,
@@ -729,6 +954,99 @@ FIXES = [
      "Leaves a trail of parched desert in the wave of the unit's passing.\r\n",
      "Leaves a trail of parched desert in the wake of the unit's passing.\r\n",
      "record 169 = Path of Sand (ability 0x9F)"),
+
+    # Warp Party and Town Gate give every unit moved a level of Void Sickness, owner 2026-11-02
+    # (build_voidsickness.py).  Both texts stay under the spellbook's ~146-character clip.
+    ("Spells.pfs",  44,  10,
+     "Teleports the caster's party to a random location on the land. Warp Party is a fast, but "
+     "risky method of exploration or escape.\r\n",
+     "Teleports the caster's party to a random location on the land: fast, but risky. Every unit "
+     "in it gains a level of Void Sickness.\r\n",
+     "record 44 = spell id 34 (Warp Party) + 10"),
+    # 2026-12-17: "to a city" (build_card_texts_2026_12_17.py, whose row carries the same `new`).
+    ("Spells.pfs",  48,  10,
+     ("Instantly transports caster's party to a town under the player's control.\r\n",
+      "Instantly transports caster's party to a town under the player's control. Every unit in it "
+      "gains a level of Void Sickness.\r\n"),
+     "Instantly transports caster's party to a city under the player's control. Every unit in it "
+     "gains a level of Void Sickness.\r\n",
+     "record 48 = spell id 38 (Town Gate) + 10"),
+
+    # Snow / Desert Concealment cross their terrain at the Grass cost, owner 2026-11-09
+    # (build_race_terrain_move.py).
+    ("Ability.pfs", 151,  5,
+     "Allows the unit to travel unseen in snow-covered terrain.\r\n",
+     "Allows the unit to travel unseen in snow-covered terrain, and to cross it at the movement "
+     "cost of grassland.\r\n",
+     "record 151 = Snow Concealment (ability 0x8D)"),
+    ("Ability.pfs", 152,  5,
+     "Allows the unit to travel unseen in desert terrain.\r\n",
+     "Allows the unit to travel unseen in desert terrain, and to cross it at the movement cost "
+     "of grassland.\r\n",
+     "record 152 = Desert Concealment (ability 0x8E)"),
+
+    # Shock Wave pushes the units it damages, owner 2026-11-21 (build_shockwave_push.py; AoWx
+    # 1.37.420).  142 characters, under the spellbook's ~146-character clip.
+    ("Spells.pfs", 137,  10,
+     "Blasts the air around the spell-caster with shockwaves of  ever expanding sonic "
+     "destruction. \r\n",
+     "Blasts the air around the caster with expanding sonic shockwaves. In manual combat, each "
+     "unit damaged is pushed one hex away if there is room.\r\n",
+     "record 137 = Shock Wave (spell 127)"),
+    # 2026-11-21, owner's ruling (build_abilcard_lines.py): the card's generated line now states
+    # these numbers, so the texts drop them.  The records belong to their feature scripts, whose
+    # DESC constants carry the same trimmed text; their own --apply also rewrites other fields of
+    # the record (since changed elsewhere), so the trim lands here as surgical tag-5 rows.  `old`
+    # is the text the feature script wrote.
+    ("Ability.pfs",  43,   5,
+     'Invokes a 13/10 lightning strike at long range, that may land up to 2 hexes from where it is aimed. Units next to where it lands take half damage.\r\n',
+     'Invokes a lightning strike at long range, that may land up to 2 hexes from where it is aimed. Units next to where it lands take half damage.\r\n',
+     'Thunderstrike (record 43, build_thunderstrike_pfs.py): numbers moved to the generated card line'),
+    ("Ability.pfs",  89,   5,
+     'Lobs an unwieldy alchemical flask (10/15 fire) up to 4 hexes. It bursts on every unit within one hex of where it lands. One throw.\r\n',
+     'Lobs an unwieldy alchemical flask up to 4 hexes. It bursts on every unit within one hex of where it lands. One throw.\r\n',
+     'Throw Explosive Flask (record 89, build_satchels_pfs.py): numbers moved to the generated card line'),
+    # 2026-12-17: the "Asleep: " start is gone, the card's header prints the name
+    # (build_card_texts_2026_12_17.py, whose row carries the same `new`).
+    ("Ability.pfs",  90,   5,
+     ('Asleep: the unit cannot act or retaliate and its Defense is 4 lower. It wakes after four of its own turns, or as soon as it takes damage.\r\n',
+      'Asleep: the unit cannot act or retaliate and its Defense is lower. It wakes after four of its own turns, or as soon as it takes damage.\r\n'),
+     'The unit cannot act or retaliate and its Defense is lower. It wakes after four of its own turns, or as soon as it takes damage.\r\n',
+     'Asleep (record 90, build_lethe_pfs.py): numbers moved to the generated card line'),
+    ("Ability.pfs", 200,   5,
+     'Fires a 14/11 javelin tainted with death magic at long range.\r\n',
+     'Fires a javelin tainted with death magic at long range.\r\n',
+     'Shoot Bane Javelin (record 200, build_banejavelin_pfs.py): numbers moved to the generated card line'),
+    ("Ability.pfs", 201,   5,
+     'Launches a flaming skull (8/11) at a long-ranged wall or unit.\r\n',
+     'Launches a flaming skull at a long-ranged wall or unit.\r\n',
+     'Hurl Flaming Skull (record 201, build_flamingskull_pfs.py): numbers moved to the generated card line'),
+    ("Ability.pfs", 214,   5,
+     'Turned to stone for the rest of the battle: the unit cannot act and its Defense is 8 higher. It counts as fallen when the battle is decided; after a won battle it turns back to flesh, after a lost one it dies. Dispel Magic or Remedy restores it.\r\n',
+     'Turned to stone for the rest of the battle: the unit cannot act and its Defense is higher. It counts as fallen when the battle is decided; after a won battle it turns back to flesh, after a lost one it dies. Dispel Magic or Remedy restores it.\r\n',
+     'Petrified (record 214, build_stonegaze_pfs.py): numbers moved to the generated card line'),
+
+    # 2026-12-13, the manual coverage audit's stale cards (hand-back 2026-12-11).
+    # Wall Crushing: a blow against a wall or gate deals the carrier's own DAM since
+    # build_wallcrush_dam.py (2026-09-27); ATK stays 12 (TWallCrushingAbility.GetCombatInfo
+    # @0x557688A8 `mov byte [ebx+1],0xC`, fcExecuteCombatCommand `mov ecx,0xC`, live bytes).
+    # A touch ability, so build_abilcard_lines.py adds no generated line: the text carries both.
+    ("Ability.pfs", 127,   5,
+     'Allows the unit to do damage to defensive walls. \r\n',
+     "Allows the unit to damage defensive walls and gates. A blow deals the unit's own Damage, "
+     "with Attack 12 against the wall or gate.\r\n",
+     "record 127 = Wall Crushing (ability 0x75); build_wallcrush_dam.py"),
+    # Turn Undead, the spell (id 101): build_turnundead_area_tc.py (manual combat: each strike lands
+    # on the target hex and its six neighbours and hits every undead unit there, both sides and the
+    # caster alike) and build_turnundead_area.py (auto-combat: the target and up to 3 more units of
+    # its side, each struck 3 times).  "friend or foe" covers the caster, a friend.  142 characters,
+    # under the spellbook's ~146 clip.  ⚠ build_turnundead_area_pfs.py finds this record by the
+    # description's opening (DESC_START), which lists both openings.
+    ("Spells.pfs", 111,  10,
+     'Hits Undead at the core of their being, right where it hurts them the most.  \r\n',
+     'Each of 3 strikes hits all undead, friend or foe, on the target hex and the 6 around it; '
+     'in auto-combat, the target and up to 3 other enemies.\r\n',
+     "record 111 = spell id 101 (Turn Undead) + 10"),
 ]
 
 

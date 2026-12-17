@@ -154,6 +154,7 @@ GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import zigexe                                   # mod binary names (AoWz.exe)
+from aowepack_patch import write_atomic
 
 EXES = zigexe.EXES
 # the vanilla AoW.exe at the game ROOT -- a READ-ONLY reference, never a patch target
@@ -1012,7 +1013,7 @@ def main():
             s = find_section(d, SEC_NAME.decode())
             if s:
                 d[s[3]:s[3] + SEC_RSIZE] = b"\0" * SEC_RSIZE
-            open(p, "wb").write(bytes(d))
+            write_atomic(p, bytes(d))
         print("  UNDONE -- hooks restored, cave zeroed.  The .pyar section header is left in "
               "place (inert): removing it would renumber sections and truncate the file, which "
               "is exactly the operation that can unmap another feature's cave.")
@@ -1056,7 +1057,7 @@ def main():
             assert len(blob) == len(orig)
             d[o:o + len(blob)] = blob
         try:
-            open(p, "wb").write(bytes(d))
+            write_atomic(p, bytes(d))
         except PermissionError:
             print("  LOCKED: %s is in use" % p)
             return 1

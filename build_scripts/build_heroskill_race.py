@@ -156,11 +156,10 @@ they produce byte-identical results and either order works.  Re-running either i
 ================================================================================
 WHAT THIS DOES NOT DO
 ================================================================================
-The AI is unaffected, structurally.  `THero.ValidateHeroUpgrade @0x55787D54` calls
-`ExecuteUpgradeHeroAI @0x55787A24` directly when `player[+0xA7] != 0` and never opens a dialog,
-so an AI hero still picks from all 102.  Filtering the AI too would be a SECOND patch, in
-`AoWEPACK.dpl` -- and that path IS in the SYNC list (0x55787C35 -> call 0x5577827C), so it would
-need the synchronised generator or this same hash.  Out of scope here.
+This gate does not touch the AI.  `THero.ValidateHeroUpgrade @0x55787D54` calls the AI routine
+directly when `player[+0xA7] != 0` and never opens a dialog.  Since 2026-12-16 that routine is
+build_ai_levelup_split.py's C_AI, which weights abilities by the same table (heroskill_races,
+baked in at its --apply) with the synchronised generator: re-apply it after a table change.
 
 `AoWDevEd.exe` is not touched: the editor's hero screens do not run this dialog.
 

@@ -7,8 +7,9 @@ instead of dying (hazards, owner 2026-10-28).  AoWEPACK.dpl + AoWTCPCK.dpl.
 
 THE RULES (owner's rulings 2026-10-27; 09-terrain-movement.md, "Falling")
   * Sky (0x0E) and Chasm (0x0B).  The fall lands on the same x, y one level down in the level
-    order (Firmament 3 -> Surface 0 -> Caverns 1 -> Depths 2 -> Abyss 4, disabled levels skipped:
-    build_fly_levels.py's DN table and the map mask [map+0x41C]).  A landing hex that is Sky or Chasm
+    order (Firmament 3 -> Surface 0 -> Caverns 1 -> Depths 2 -> Abyss 4 -> Dungeon I..XXIV 6..29,
+    missing and disabled slots skipped: `below` calls build_maplevel4.py v6's shared walk,
+    twin_strict 0x55844100, since 2026-11-01; padded to its old 58 B so no label moved).  A landing hex that is Sky or Chasm
     again falls on; no level below -> vanilla's "crushed" death.
   * Damage: (size + 1) x 2d10 per level fallen, size from GetUnitSize (VMT +0x178: a unit's
     resource size 0-3, a hero's base 1), PHYSICAL (owner 2026-10-28): no roll to hit, but
@@ -51,7 +52,12 @@ AIRSHIP PASSENGERS (2026-10-27)
   ship was not placed yet is retried in pass 1.  A pass-1 refusal over Sky or Chasm now falls:
     0x55724E25  `test eax,eax / je 0x55724F1F` (8 B) -> jmp ENT_FIN: Place returned 0, the pass ([esp+4],
                 TCombat.Finalize's EBX, saved by the prologue) is 1, the party hex ([party+0xC/+0x10/
-                +0x14]) -> fbplace() (a fall battle's attacker, below), else fp() when the unit
+                +0x14]) -> fbwin(): fbplace() (a fall battle's attacker, below), or, when the
+                attackers won ([combat+0x14] = 3, 2026-12-07), any attacker (side 0) is put back by
+                fplace() without the terrain test -- CombatExecuted moves it into the conquered hex,
+                and that move validates it there; before, an attacker that lost its float in the
+                battle (Mistform spent over water) took the hazard on the hex it attacked from,
+                which drowned <git-name>'s Queen Tulthera after she won.  Else fp() when the unit
                 cannot stand on that hex: over Sky or Chasm
                 the same levels and damage as fall(), the hazard if it cannot stand below, then Place
                 (flags 0, the player argument as vanilla: 0 for a player whose [+0x44] is 2) on the
@@ -119,7 +125,12 @@ STEP TWO -- A FALL ONTO ENEMIES IS A BATTLE (owner's rulings 2026-10-28)
                 pending; any other move -> CreateArmyMoveXYLTE.
     0x55749913  CombatExecuted's epilogue (7 B) -> jmp ENT_CEX: after a manual fall battle without a
                 move-in, the fallers left on the hex above are dropped again with NOBATTLE; after any
-                other manual battle the attacker's party is re-checked (vcheck).
+                other manual battle the attacker's party is re-checked (vcheck) -- unless the
+                attackers won ([combat+0x14] = 3, cx_won, 2026-12-07): CombatExecuted has just
+                queued their move-in, and its TArmyHS.MoveTo validates them on the conquered hex.
+                Before, a winner that attacked from a hex it could no longer stand on (a Mistform
+                floater whose Mistform the battle ended, over water) was hit by the hazard there
+                before it moved in; <git-name>'s Queen Tulthera drowned that way after winning.
   TCombatUnit.Finalize puts a fall battle's attackers back on the hex above, where they cannot stand:
   fin's pass-1 refusal calls fbplace(), which places a side-0 unit of a fall battle there without the
   terrain test (fplace = TAbstractUnit.Place's body without CanPlace).  The vanilla aftermath then
@@ -209,8 +220,8 @@ EPACK = os.path.join(P.GAME, "AoWEPACK.dpl")
 TCPCK = os.path.join(P.GAME, "AoWTCPCK.dpl")
 
 SKY, CHASM, NO = 0x0E, 0x0B, 0xFF
-DN_T = [1, 2, 4, 0, NO]                 # build_fly_levels.py's DN table: level -> the level below
-MASK_OFF = 0x41C
+TWIN_STRICT = 0x55844100                # build_maplevel4.py v6: the shared level walk (EAX slot, DL down)
+BELOW_PAD = 48                          # `below` keeps its 2026-10-27 size (58 B), so no label moves
 DIE = 10
 PLACE_FLAGS = 3
 
@@ -286,11 +297,6 @@ MARK = bytes([0xCC, 0x5A, 0x46])
 
 def mark(n):
     return "    .byte 0xcc, 0x5a, 0x46, %d" % n
-
-
-def tail():
-    t = bytes(DN_T)
-    return t + b"\x00" * (-len(t) % 4)
 
 
 def core(va):
@@ -1395,7 +1401,7 @@ def core(va):
         jne  fn_fail
         mov  eax, esi
         mov  edx, ebx
-        call fbplace
+        call fbwin
         test al, al
         jne  fn_ok
         mov  eax, esi
@@ -2066,7 +2072,7 @@ def core(va):
     cx_plain:
         mov  eax, edi
         call cd_army
-        call vcheck
+        call cx_won
     cx_out:
         popad
         pop  ecx
@@ -2125,29 +2131,12 @@ def core(va):
         ret
 
     below:
-        push ecx
-        push esi
-        mov  ecx, dword ptr [ebx + {{MAP}}]
-    b_loop:
-        cmp  eax, 4
-        ja   b_no
-        lea  esi, [ebx + {{DNT}}]
-        movzx eax, byte ptr [esi + eax]
-        cmp  eax, {NO:#x}
-        je   b_no
-        mov  esi, dword ptr [ecx + 0x10]
-        cmp  eax, dword ptr [esi + 0x14]
-        jge  b_no
-        movzx esi, byte ptr [ecx + {MASK_OFF:#x}]
-        bt   esi, eax
-        jb   b_loop
-        jmp  b_ret
-    b_no:
-        or   eax, -1
-    b_ret:
-        pop  esi
-        pop  ecx
+        push edx
+        mov  dl, 1
+        call {TWIN_STRICT:#x}
+        pop  edx
         ret
+        .byte {", ".join(["0xcc"] * BELOW_PAD)}
 
     gf:
         push esi
@@ -2350,11 +2339,64 @@ def core(va):
         mov  eax, dword ptr [ebp + {F_UNIT:#x}]
         call {UNIT_VALIDTERRAIN:#x}
         ret
+
+    cx_won:
+        cmp  byte ptr [esi + 0x14], 3
+        je   cw_skip
+        jmp  vcheck
+    cw_skip:
+        ret
+
+    fbwin:
+        push eax
+        push edx
+        call fbplace
+        test al, al
+        jne  fw_done
+        pop  edx
+        pop  eax
+        push ebx
+        push esi
+        push edi
+        mov  esi, eax
+        mov  edi, edx
+        call get_anc
+        mov  eax, dword ptr [esi + 8]
+        test eax, eax
+        je   fw_no
+        cmp  byte ptr [eax + 0x14], 3
+        jne  fw_no
+        mov  eax, esi
+        call {GETSIDE:#x}
+        test al, al
+        jne  fw_no
+        mov  eax, esi
+        call {CO_GETPLAYER:#x}
+        movzx eax, al
+        push eax
+        push dword ptr [edi + 0x14]
+        mov  eax, dword ptr [esi + 0x4c]
+        mov  edx, dword ptr [edi + 0xc]
+        mov  ecx, dword ptr [edi + 0x10]
+        call fplace
+        test eax, eax
+        setne al
+        jmp  fw_out
+    fw_no:
+        xor  eax, eax
+    fw_out:
+        pop  edi
+        pop  esi
+        pop  ebx
+        ret
+    fw_done:
+        add  esp, 8
+        ret
     """
     return pic(src, va, "ebx", {"MAP": AOWHSMAP, "STRUCT": STRUCT_CELL, "ARMYHS": ARMYHS_CELL,
                                 "GUARD": GUARD, "NOBAT": NOBAT, "PENDP": PENDP, "NOFLEE": FLAG_NOFLEE,
                                 "CMTE": CMTE_CELL, "FASTC": FAST_CELL, "FORCE": FORCE, "ALOG": ALOG_CELL,
-                                "RSD": RS_DROWN, "RSB": RS_BURN, "RSC": RS_CRUSH, "DNT": ("TAIL", 0)}, tail())
+                                "RSD": RS_DROWN, "RSB": RS_BURN, "RSC": RS_CRUSH})
 
 
 # ---- AoWTCPCK -------------------------------------------------------------------------------
@@ -2631,6 +2673,7 @@ def go(argv):
 
 if __name__ == "__main__":
     argv = sys.argv[1:]
+    P.require_shared_walk(argv)
     if "--apply" in argv or "--undo" in argv:
         go([a for a in argv if a not in ("--apply", "--undo")])   # both modules verify first
         print("\n" + "=" * 60)

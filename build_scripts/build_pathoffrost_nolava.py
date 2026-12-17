@@ -34,6 +34,7 @@ USAGE
     python build_pathoffrost_nolava.py --undo     re-install `call 0x5580BFA0` + 16 NOPs
 """
 import os, sys, struct, argparse, subprocess
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -144,9 +145,9 @@ def main():
     if hits:
         sys.exit("ABORT: .reloc covers %s inside the site" % ", ".join("%08X" % v for v in hits))
     kill_aow()
-    with open(TARGET, "r+b") as f:
-        f.seek(o)
-        f.write(want)
+    nd = bytearray(d)
+    nd[o:o + len(want)] = want
+    write_atomic(TARGET, nd, expect=d)
     assert open(TARGET, "rb").read()[o:o + 21] == want, "write did not stick"
     print("\n%s: %08X = %s" % ("APPLIED" if a.apply else "UNDONE", SITE, want.hex(" ")))
 

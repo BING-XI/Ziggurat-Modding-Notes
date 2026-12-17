@@ -8,6 +8,11 @@ RULES
       site it is 3 + Vision, halved and rounded UP without Night Vision (owner, 2026-10-26): 2 for
       Vision 0 or I, 3 for II; Night Vision keeps 3 + Vision.  Tried and dropped: tripled then
       halved (2026-10-25), the engine's rounded-down half (2026-10-26).
+    * A raze battle is a world battle here (owner, 2026-11-25): build_razebattle_tower.py makes
+      it combat kind 1, as an exploration site is, so the rules below that name exploration sites
+      test kind 1 and that the battle hex holds no city or tower (O_RAZE).  Until 2026-11-25 a raze
+      had site vision: a Vision I unit saw 2 hexes, the map started dark and the defenders waited
+      until the attacker explored near them.
     * A unit explores every hex within its combat sight + 8 (EXPLORE_BUF) that it has a clear line
       to, when it moves or is activated, and every unit does so at once when a wall, gate or
       building drops to 0 hit points; explored hexes stay explored.
@@ -23,10 +28,30 @@ RULES
       ruins...) start dark.
     * A hex is SEEN while one of the seated player's own units has it within combat sight and a
       clear line.  Vision is per player: allied armies share nothing.
+    * A clear line is the straight line between the two hex centres (owner, 2026-11-26): no
+      blocker on the hexes it crosses, nudged a hair to either side so that a line along a hex edge
+      is clear when one side of it is.  A blocker's shadow widens with distance, and a gap shows a
+      fan.  Until 2026-11-26 the test walked two bent shortest paths (one grid direction, then
+      the other, and the reverse) and took either; even the closer one strayed 3 hexes from the
+      line at distance 12, so a lone tree or one-hex house hid nothing off the grid's six lines
+      and the view through a gate ran in straight columns and diagonals.
     * An explored hex nobody sees shows its terrain under the fog shade, and keeps drawing its
       decorations (DECOR: walls and gates in any state, trees, rocks, houses, corpses, blood, ooze,
-      fire, dropped items...).  Units, unit shadows and effects are not drawn there, and the cursor,
-      clicks and the camera ignore it.  Unexplored hexes stay black.
+      fire, dropped items..., and the cave rock of lair maps).  Units, unit shadows and effects are
+      not drawn there, and the cursor, clicks and the camera ignore it.  Unexplored hexes stay black.
+    * Fog lies over the ground and under what stands on a seen hex (owner, 2026-11-05: a seen
+      wall is drawn whole, not shaded by the hexes behind it).  A fogged hex's shade or black is
+      drawn in the depth-sorted object pass before every unit, wall, gate, house and tree, and
+      after the ground layers; a decoration standing on an unseen hex stays under the fog of every
+      hex it covers, and so does a fire's flame over the hex behind it (ddhs).  Cave rock on an
+      explored hex nobody sees stays under the fog of its own hex and of the six around it, which
+      its root walls and rock tops overlap (2026-12-08).
+    * Steam Veil's steam (build_steam_veil_tc.py, 2026-12-02) blocks as an obstacle does: sight
+      everywhere, exploration only inside exploration sites.  bmap_build calls its pinned E_FILL
+      (0x45F018) while that stub starts with E9; E_FILL adds the live steam hexes to the solid
+      bitmap (not while [O_XPL] is set), to the hash and to its own bitmap S_MAP (BSS 0x46CE00).
+      A line longer than 1 that starts or ends on an S_MAP hex is not clear, so a unit in the steam
+      is seen only from the hexes next to it and sees only those.
     * Rock blocks sight and exploration everywhere: lair rock (every isometric combat hex, incl.
       the cave-entrance map) and the "Wall" single hexes of site maps.
     * Obstacles block sight everywhere but exploration only inside exploration sites (owner,
@@ -69,6 +94,9 @@ VMT cell, whose new value is another address in this image)
     EX_MOVE  0x4084B2  call ExploreArea -> call explore       TCombatMoveTE.ExecuteDefaultMove
     VMT_UDS  0x413260  TAoWCombatMap VMT +0xDC (UpdateDynamicScene) -> uds
     DF_SITE  0x41BFDF  call DrawFog     -> call drawfog       TAoWCombatMap.DrawDynamicScene
+    VMT_DDHS 0x413220  TAoWCombatMap VMT +0x9C (DrawDynamicHS, thunk 0x40228C) -> ddhs's stub
+                       0x443FF8; reached through THSMap.DrawDynamicScene, i.e. through
+                       build_wotw_anim.py's cave at 0x41BFCA
     CAM x4             call GetExplored -> call seen          camera on moves/strikes/shots
                        (0x408DDE 0x409129 0x409D99 0x40B4A6)
     INPUT x5           call GetExplored -> call xpl           move orders in ExecuteMoveSelection
@@ -88,7 +116,7 @@ VMT cell, whose new value is another address in this image)
                        kept in T_PREV and restored by --undo
     STEP     0x408E5A  call TAoWMapField.GetPlayer -> call stepchk   TCombatMoveTE.DefaultMove,
                        the next step's hex
-    The four VMT cells keep their .reloc entries: their new values are addresses in this image.
+    The five VMT cells keep their .reloc entries: their new values are addresses in this image.
     HP_WALL  0x405C12  mov eax,[ebp-8]; mov edx,[ebp-4] -> call wallhp; nop
     HP_STR   0x432A4A  the same, ahead of the hit-point write in TCityWall.SetHitPoints (walls,
                        gates) and TCombatStructure.SetHitPoints (houses and the other buildings)
@@ -97,7 +125,7 @@ CAVES  zone 0x00441000-0x00443FFF, exclusive.  Entry stubs at fixed addresses, 8
 order from 0x441000 (explore, uds, drawfog, seen, aispot, hover, startflood, fogon, wallhp,
 csight, xpl, calcwrap, canon, canover, stepchk), so a re-tune never changes a hook's bytes;
 T_PREV 0x441078; tables from 0x441080 (neighbour deltas, the blocking resource guids, the
-decoration VMTs), then the routines, packed.
+decoration VMTs), then the routines, packed; ddhs's stub at the zone's last 8 bytes, 0x443FF8.
     explore   replaces ExploreArea (same ABI, ret 0xC): rebuilds the blocking bitmap from the
               live hexes (obstacles left out in a world battle: [+0x38] = 1), then sets the owner's
               explored bit on every hex within combat sight + 8 with a clear line, then wclose.
@@ -115,7 +143,9 @@ decoration VMTs), then the routines, packed.
               and treated sprite hexes as solid).
     csight    eax = TCombatUnit -> combat sight: GetVisibilityRange x 3 outside exploration sites;
               inside one, 3 + Vision halved and rounded up without Night Vision (base minus the
-              engine's rounded-down half), unhalved with it.  Then, while build_mist_tc.py's pinned
+              engine's rounded-down half), unhalved with it.  In a raze (kind 1, O_RAZE set) the
+              engine has halved it as for a site, so csight rebuilds 3 + Vision (VMT +0x144,
+              ability 0x40, on [unit+0x4C]) and triples that.  Then, while build_mist_tc.py's pinned
               entry 0x43CC40 starts with E9, that entry adjusts it (Mist).  Used by explore's
               callers, fog_update, reexplore and stepchk.
     xpl       GetExplored for the move-order and cursor sites: explored for the seat (expl), seen
@@ -135,7 +165,13 @@ decoration VMTs), then the routines, packed.
               for every live unit in TCombatData, as if each had just moved.  Without it a breach
               is seen (fog counter > 0) but stays black until a unit moves or is activated.  The
               setter's own write then stores the same 0.  TE code: every machine.
-    fogon     runs inside_build, then the SetFogEnabled call it replaced.  inside_build sets bit
+    fogon     sets O_RAZE from RandomMap's frame (ebp is still RandomMap's): 1 when [ebp-0x3B]
+              (TCombat+0x40 == 1, set at 0x424633) and the battle hex's structure [ebp-0x44]
+              (FindNoneTransparentHS, 0x424884 / 0x4248B5) has class id (VMT +0x24, called with
+              eax = VMT as at 0x4248C7) 0x20108 TCity or 0x2043E TTower, the two templates
+              build_razemaps_tc.py swaps for raze maps; else 0.  check_static verifies those
+              RandomMap bytes (RM_FRAME).  Then
+              runs inside_build, then the SetFogEnabled call it replaced.  inside_build sets bit
               0x01 of [field+0x1B] (kept all battle) on the inside hexes: walls and gates marked
               0x08, the border seeds 0x04; a flood from the centre (0x10) stopped by walls, gates
               and the border, a flood from the border (0x04) stopped by walls and gates; inside =
@@ -151,41 +187,89 @@ decoration VMTs), then the routines, packed.
               every machine from synchronised state only.
     uds       TAoWCombatMap's UpdateDynamicScene: vanilla's loop, but per hex: seen -> every
               dynamic object (HSEngine CopyDynamicVisibleHS); explored, not seen -> only the
-              dynamic objects whose VMT is in T_DECOR (decor); unexplored -> nothing.  First it
-              calls fog_update.  Seated player 0xFF (a watching non-participant) gets HSEngine's
-              base routine: everything drawn.
+              dynamic objects whose VMT is in T_DECOR or is HSEPack's TDynamicIsometricHexagon
+              (decor); unexplored -> nothing.  First it calls fog_update.  Seated player 0xFF (a
+              watching non-participant) gets HSEngine's base routine: everything drawn.
+              CAVE ROCK (fixed 2026-12-08, <git-name>'s report of streaks and black holes along the
+              cave walls of a lair battle): a lair map's rock hex is a static
+              TIsometricCombatHexagon; when a neighbour is open floor
+              (TUpperIsometricHexagon.UpdateTransitions sets [+0x14]) it gets a dynamic
+              TDynamicIsometricHexagon ([+0x10], a child of its own hex only, [obj+4] = the static
+              hexagon, layer 26 from TIsometricHexagonResource.Create) that draws the black rock
+              floor, rock tops and root walls (ShowDynamic, H_Earth.ILB), and the static Show then
+              draws nothing.  That class was not in T_DECOR, so an explored rock hex nobody saw had
+              no image at all and the fog shaded whatever the screen held there: streaks dragged
+              in by scrolling, and black holes in place of walls.
     fog_update  rebuilds the blocking bitmap, hashes it with the seated player's live units
               (hex, combat sight) and the seat; on a change zeroes every [field+0x1A] and adds 1
               over each such unit's combat sight through the line test.  Per machine, display only.
               A seat change calls UpdateStaticScene (VMT +0xD8) itself: fog_update runs inside
               ShowScene after its UpdateStaticScene, so setting [map+0x30] here made
               DrawStaticHS raise "Static scene is invalid" once per battle (fixed 2026-10-24).
-    drawfog   skips DrawFog for seat 0xFF; otherwise vanilla DrawFog.
+    drawfog   skips DrawFog for seat 0xFF, and on a frame whose fog ddhs drew (it clears the mark
+              [+0x540]); otherwise vanilla DrawFog after the scene.
+    ddhs      TAoWCombatMap's DrawDynamicHS: draws the visible list ([map+0x20], a
+              TEInverseSortNode: +0xC count, +0x14 (key, object) pairs, key descending, drawn
+              from the last) as vanilla, calling Show (VMT +0xA8), with every fogged hex of the
+              view (vis = 0: unexplored or counter 0) merged in by key.  A key is layer << 26 +
+              (HXtoHP y + row offset) << 13 + HXtoHP x + column offset; units, walls, gates, houses
+              and most trees are layer 26 (walls and gates row offset +0x20, units +0x28), fire is
+              0x6C000000, ground cover layer 10, shadows negative.  A fogged hex sorts at FLOOR
+              (0x67FFFFFF: after the ground, before layer 26), raised to the key (VMT +0x8C) of each
+              decoration child (T_DECOR) whose own hex [obj+4] is not a seen field of this level
+              (a non-field [obj+4], as on isometric hexagons, counts as unseen), of each fire
+              on an unseen hex in front of it (the first three neighbour deltas), and of the cave
+              rock (TDynamicIsometricHexagon) of the hex itself and of every unseen neighbour, when
+              that rock's hex is explored (uds drew it): its root walls rise about 35 px into the
+              hex behind and reach 18 px into the others.  A seen hex's cave rock raises nothing,
+              so it is drawn over the fog behind it.  Known compromise: a fogged hex raised over
+              the rock in front of it also shades the part of a seen hex's object with a lower
+              key that reaches into it (in the 2026-12-08 test battle: plant tips on three
+              hexes), as an unseen tree's raise already did.  Floor hexes are
+              drawn before the first object above FLOOR, in row order; raised ones (insertion-
+              sorted, stable) before the first object with a higher key.  Each hex is drawn by
+              vanilla DrawFog through a 1 x 1 view rectangle ([map+0x94..+0xA0], put back after
+              every call), so its image and offsets are vanilla's.  The entries live in a 48 KB
+              page-probed stack buffer (4096 of each kind; combat levels have 3835 hexes); on
+              overflow it falls back to vanilla DrawDynamicHS and drawfog's pass.  Vanilla
+              routine also for seat 0xFF, exploration off, [map+0x3C] & 2 (uds's vanilla case), an
+              invalid dynamic scene (vanilla raises) and AoWHSMap nil (DrawDynamicScene then draws
+              no fog).
     seen      GetExplored for the nine input/camera sites: nil field -> 0 (the DefaultMove site
               could pass nil, which the real GetExplored dereferences), else explored and counter
               > 0 for the seated player.
     aispot    the AI's "has the human found this unit" test keeps vanilla semantics inside an
-              exploration site and answers 1 everywhere else, so in open battles the AI acts from
+              exploration site (kind 1, O_RAZE clear) and answers 1 everywhere else, a raze
+              included, so in open battles the AI acts from
               the first turn exactly as before.  A visibility test here would park every AI unit
-              the human cannot see, and an unseen AI attacker would never advance.
-              EXCEPT when the AI plays for the seated player (build_unit_ai.py's Space, vanilla
-              Auto: [TCombatData+0x31], the combat player EvalBattle moves, == [map+0xEC]): then a
-              unit is sorted into the AI's lists only if its own hex is seen (ring index
-              [ebp-0xC] == 0 in EvalBattle's frame, the other 18 ring hexes answer 0), so the
-              auto-played units know only the enemies their player can see.
+              the human cannot see, and an unseen AI attacker would never advance.  The AI
+              playing for the seated player (build_unit_ai.py's Space, vanilla Auto) gets the same
+              answers (owner, 2026-11-25).  From 2026-10-23 it saw only enemies on seen hexes, so
+              with every defender behind standing walls its attackers found no target, kept
+              EvalBattle's per-unit leave mark ([unit+0x66], set each cycle for side 0, cleared
+              by CheckUnit on a target it can hurt) and took the 110M exit moves off the map.
               ⚠ The site branch reads this machine's seat [map+0xA5], as vanilla did.  The AI of
               a Global player (independents, computer players) may run on every machine in live
               multiplayer (Inioch's lan-desync notes, share9), where that would diverge.  Not
               reachable today: TExplorationSite.Search raises the tactical dialog only with one
-              human player or in PBEM, so live-MP site battles auto-resolve.  A patch that opens
+              human player or in PBEM, so live-MP site battles auto-resolve; a raze, the other
+              manual kind-1 battle, takes the synchronised answer 1 since 2026-11-25.  A patch that opens
               them must first give this branch a synchronised answer (Inioch's mod: always 1).
     hover     the input unit lookups return nothing on a hex that is not seen, so a hidden
               enemy is neither hovered, selected nor attacked; the click then falls through to
               the move path, which refuses an unseen hex.
-    los       two greedy hex walks centre->target with opposite tie-breaks (build_los_terrain.py's
-              method and neighbour table); seen if either crosses no blocking intermediate.  A
-              standing wall or gate blocks only when the viewer's hex is outside (bit 0x01 clear,
-              copied to +0x1C by fill).  Off-map intermediates do not block; 64-step cap fails open.
+    los       the straight line centre->target: in axial coordinates (q = x, r = y - (x - (x & 1))
+              / 2) intermediate i of N (the hex distance) is c + (t - c) i / N, nudged by
+              s (1, 2, -3) / 8N, cube-rounded in integers over T = 8N (lround); seen if the line
+              with s = 1 or with s = -1 crosses no blocking intermediate.  The nudge breaks every
+              rounding tie (its components are distinct, unequal in size and below T's step), the
+              hexes form an adjacent chain, and the answer is the same both ways, so a solid wall
+              chain is never crossed.  model_line mirrors it; --test checks it against the
+              floating-point line.  A standing wall or gate blocks only when the viewer's hex is
+              outside (bit 0x01 clear, copied to +0x1C by fill).  Off-map intermediates do not
+              block; a distance over 64 fails open.
+    lround    eax = X, ecx = T -> round(X / T) (halves up) and |round T - X|, through a positive
+              unsigned division (X + 128 T).
 
 [field+0x1B] ON COMBAT MAPS: 0x01 inside the walls (this script, all battle); 0x02 the engine's "a
 unit here"; 0x04/0x08/0x10 this script's scratch during the two floods; 0x20/0x40
@@ -193,44 +277,53 @@ build_wotw_tc.py; 0x80 build_los_terrain.py.  Bit 0x02 is set by TTacticalCombat
 (0x420CEB) when a unit connects to the hex (TUnitHS.PlaceOnMap / MoveTo -> Connect -> the field's
 UpdateMapField), and nothing in the engine clears it (TAoWMapField.UpdateMapField 0x55771C88 clears
 only 0xE000 of the dword).  While it is clear TAoWMapField.GetPlayer (0x55771C9B) answers 0xFF
-without asking the hex's objects.  GetPlayer's combat callers: stepchk (0x44296E next hex,
-0x442A49 look-ahead) and ValidMultiMoveSelection 0x41EE0F.  No routine here writes 0x02.
+without asking the hex's objects.  GetPlayer's combat callers: stepchk (0x442A6E next hex,
+0x442B49 look-ahead) and ValidMultiMoveSelection 0x41EE0F.  No routine here writes 0x02.
 
-BSS 0x0046C200-0x0046C73F (writable, loader-zeroed): +0 signature, +4 unit count, +8/+0xC bitmap
+BSS 0x0046C200-0x0046C741 (writable, loader-zeroed): +0 signature, +4 unit count, +8/+0xC bitmap
 width/height (0 = no bitmap: lines never block), +0x10 blocking cell count, +0x14 level, +0x18
 last seat, +0x1C viewer inside, +0x20..+0x34 the flood's level, width, height, mark, border stop,
 wall stop, +0x38 exploration bitmap (1 = obstacles left out; set by each bitmap builder), +0x3C
 planning flag (calcwrap), +0x40 64 unit records (x | y<<8 | combat sight<<16), +0x140 the 4096-bit solid bitmap,
-+0x340 the 4096-bit standing wall and gate bitmap.
++0x340 the 4096-bit standing wall and gate bitmap, +0x540 (byte) ddhs drew this frame's fog, +0x541
+(byte, O_RAZE) this battle is a raze: kind 1 on a city or tower (fogon, every battle).
 
 MULTIPLAYER
     Synchronised: the flag bytes (combat setup), startflood (battle start), explore, wallhp and
     stepchk (TE code);  move routes are planned on the ordering machine (O_PLAN, its fog) and
     travel inside the move tokens, as vanilla's do;
     inputs synchronised: unit position and sight, hexes' objects and hit points.  Per machine:
-    the fog counter, uds, drawfog, seen, hover -- display and local input only.  An observer (a
+    the fog counter, uds, ddhs, drawfog, seen, hover -- display and local input only.  An observer (a
     third player watching) is never seated, stays at 0xFF and sees the whole battle (owner,
     2026-10-24); the camera calls
     inside TEs already differed per seat in vanilla.  The tactical AI runs on one machine and stays
     omniscient on its own turns.  No random draws.
 
 KNOWN LEAKS: build_group_move_tc.py's cluster search skips hexes held by any unit, hidden ones
-included; the AI playing the seat (Space, Auto) paths with full knowledge; sounds of hidden units (kept on purpose, owner 2026-10-23); combat-log lines naming hidden units (four
+included; the AI playing the seat (Space, Auto) knows every enemy (owner, 2026-11-25); sounds of hidden units (kept on purpose, owner 2026-10-23); combat-log lines naming hidden units (four
 independent ring writers, not filtered; owner 2026-10-23: leave as is).  Decorations under fog are
 live, so a corpse, a fire or a falling wall shows there as it happens.
 
-COUPLINGS: the explore radius ignores the sight+2 hand edit in TAoWMapLevel.ExploreArea
+COUPLINGS: O_RAZE keys on build_razebattle_tower.py's combat[+0x40] = 1 for a raze and on the
+two template classes build_razemaps_tc.py treats as raze maps (TCity 0x20108, TTower 0x2043E); a
+patch that lets another structure be razed in manual combat must add its class to fogon.
+The explore radius ignores the sight+2 hand edit in TAoWMapLevel.ExploreArea
 (0x557721BE) and build_los_terrain.py's terrain 7/8 filter, because explore no longer calls
 ExploreArea.  build_unit_ai.py hooks the heads of SetSeatedCombatPlayer/NewTurn; startflood calls
 SetSeatedCombatPlayer through that hook as vanilla did.  build_mirrorimage.py's cave_show draws
 through TTacticalCombatUnitHS.Show; uds decides whether Show is reached at all.
 build_mist_tc.py's entry 0x43CC40 is called from csight while it starts with E9; either script
 may be undone alone.
+build_wotw_anim.py draws its contour lines before DrawDynamicScene, so they lie under the fog that
+ddhs draws.  Every Show in combat (build_mirrorimage.py's cave_show, build_unit_vfx.py's vfx_core,
+build_razemaps_tc.py's gate cave) now runs under ddhs's 48 KB stack buffer; vfx_core adds at most
+64 KB, against the exe's 1 MB stack reserve.
 build_combatlog_siege.py hooks the prologues of both SetHitPoints (0x405AE4, 0x432930); wallhp's
 sites are further in and share no bytes with them.
 ⚠ build_group_move_tc.py owns TTacticalCombatUnitHS VMT +0xD4 (cave_unit); canover now sits in
-that slot and chains to it through T_PREV, so build_group_move_tc.py reports MIXED and refuses
---apply / --undo.  Undo this script first, then that one; re-apply that one first, then this.
+that slot and chains to it through T_PREV.  Since 2026-11-29 build_group_move_tc.py reads the slot
+as chained: its --apply re-tunes its caves in place (cave_unit pinned at 0x439F90), its --undo
+refuses.  Undo this script first, then that one; re-apply that one first, then this.
 Its markers and CalculateMovePath calls (through VMT +8) all pass through calcwrap.
 HISTORY: 2026-10-26 the start flood's mark moved from bit 0x02 to 0x04 and inside_build's centre
 mark from 0x02 to 0x10.  Clearing 0x02 after the start flood made every unit that had not moved
@@ -248,9 +341,9 @@ first (clear_v2), then --apply installs the fogon stub.
     python build_scripts/build_tactical_los.py --apply
     python build_scripts/build_tactical_los.py --undo     surgical: hooks vanilla, zone zeroed
     python build_scripts/build_tactical_los.py --dis      disassemble the caves
-    python build_scripts/build_tactical_los.py --test     line-walk model vs a cube-space reference
+    python build_scripts/build_tactical_los.py --test     straight-line model vs the floating-point line
     python build_scripts/build_tactical_los.py --emulate  run the caves under unicorn (fake map
-                                                          plus the real 0126c000 template)
+                                                          plus the real 0126c000 template; no steam)
 """
 import os, struct, sys
 sys.dont_write_bytecode = True
@@ -283,6 +376,8 @@ RC_TERR, RC_SINGLE, RC_MAIN = 0x220167, 0x22051F, 0x22051D
 ZONE = (0x00441000, 0x00444000)
 OLD_ZONE = (0x0043D000, 0x0043E800)  # the zone until 2026-10-25; --apply / --undo migrate off it
 MIST_ENTRY = 0x0043CC40              # build_mist_tc.py's pinned mist_adj (eax sight, edx unit -> eax)
+STEAM_FILL = 0x0045F018              # build_steam_veil_tc.py's pinned E_FILL (see bmap_build)
+STEAM_SMAP = 0x0046CE00              # its BSS bitmap of live steam hexes (see los)
 STUBS = ("explore", "uds", "drawfog", "seen", "aispot", "hover", "startflood", "fogon", "wallhp",
          "csight", "xpl", "calcwrap", "canon", "canover", "stepchk")
 E = {n: ZONE[0] + 8 * i for i, n in enumerate(STUBS)}
@@ -290,11 +385,24 @@ E_EXPLORE, E_UDS, E_DRAWFOG, E_SEEN, E_AISPOT, E_HOVER, E_START, E_FOGON, E_WALL
     (E[n] for n in STUBS[:10])
 T_PREV = ZONE[0] + 0x78             # dword: what TTacticalCombatUnitHS VMT +0xD4 held before canover
 T_DELTA = ZONE[0] + 0x80
+E_DDHS = ZONE[1] - 8                # ddhs's entry stub: the STUBS row is full, so it sits at the zone's end
+E["ddhs"] = E_DDHS
 BSS = 0x0046C200
 O_SIG, O_NU, O_BW, O_BH, O_NB, O_LVL, O_SEAT, O_VIN = 0x00, 0x04, 0x08, 0x0C, 0x10, 0x14, 0x18, 0x1C
 O_ILVL, O_IW, O_IH, O_MARK, O_STOP, O_WSTOP, O_XPL = 0x20, 0x24, 0x28, 0x2C, 0x30, 0x34, 0x38
 O_PLAN = 0x3C                       # 1 while the local player's move order is being planned
 O_UNITS, O_BMAP, O_WMAP = 0x40, 0x140, 0x340
+O_DREW = 0x540                      # byte: 1 = ddhs drew this frame's fog, so drawfog skips DrawFog
+O_RAZE = 0x541                      # byte: 1 = this battle is kind 1 on a city or tower (a raze), so
+                                    # it gets world-battle vision; written by fogon every battle
+RM_FRAME = (                        # RandomMap's frame, read by fogon (ebp is still RandomMap's)
+    (0x00424633, bytes.fromhex("0f9445c5")),          # sete [ebp-0x3B]: TCombat+0x40 == 1
+    (0x00424884, bytes.fromhex("8945bc")),            # mov [ebp-0x44], eax: the battle hex's
+    (0x004248B5, bytes.fromhex("8945bc")),            #   structure (FindNoneTransparentHS)
+    (0x004248C2, bytes.fromhex("8b45bc8b00ff5024")),  # its class id: VMT +0x24 with eax = VMT
+    (0x004248E8, bytes.fromhex("3d08010200")),        # TCity -> the city template
+    (0x00424975, bytes.fromhex("3d3e040200")))        # TTower -> TFort000
+CLS_CITY, CLS_TOWER = 0x20108, 0x2043E
 F_FLAGS = 0x1B      # [field+0x1B]: 0x01 inside the walls (kept all battle); 0x04/0x08/0x10 scratch;
                     # 0x02 is the engine's (a unit here, read by GetPlayer): never written
 BORDER = 15                         # off-map terrain id ([field+0x14])
@@ -306,12 +414,23 @@ THUNK = {                           # import thunk -> expected import (rel32 tar
     0x004028FC: "AoWE.TAbstractAoWHSMap.ExploreArea",
     0x0040290C: "AoWE.TAbstractAoWHSMap.DrawFog",
     0x00402934: "AoWE.TAbstractAoWHSMap.UpdateDynamicScene",
+    0x0040228C: "HSEngine.THSMap.DrawDynamicHS",
     0x00401E64: "HSEngine.TMapContainer.GetMapLevel",
     0x00402544: "AoWE.TCombatObject.GetPlayer",
     0x00402894: "AoWE.TAoWMapField.GetPlayer",
     0x00401B1C: "HSEngine.TXYLList.Get",
 }
 GETEXPLORED_T, EXPLOREAREA_T, DRAWFOG_T, UDS_VAN_T = 0x40287C, 0x4028FC, 0x40290C, 0x402934
+DDHS_VAN_T = 0x0040228C             # TAoWCombatMap VMT +0x9C's vanilla value (DrawDynamicHS thunk)
+VMT_DDHS = 0x00413220               # TAoWCombatMap VMT +0x9C (DrawDynamicHS) -> ddhs
+IAT_AOWHSMAP = 0x0046E8D4           # AoWE.AoWHSMap: DrawDynamicScene draws fog only while it is set
+FLOOR = 0x67FFFFFF                  # fog key of a hex no unseen decoration covers: after layers 0-25
+                                    # (terrain, ground cover, shadows), before layer 26 (units, walls,
+                                    # gates, houses, trees) and the fire layer 27
+DD_LOC = 0x60                       # ddhs's locals
+DD_CAP = 0x1000                     # fog entries per kind: combat levels are 65 x 59 = 3835 hexes
+DD_RAISED = 4 * DD_CAP              # raised entries (key, x | y<<16) follow the floor ones (x | y<<16)
+DD_BUF = DD_RAISED + 8 * DD_CAP     # 48 KB on the stack, page-probed
 GETMAPLEVEL_T, GETPLAYER_T = 0x401E64, 0x402544
 IAT_NAMES = {                       # resolved to thunks below by FF 25 scan
     "isclass": "System.@IsClass",
@@ -324,7 +443,9 @@ HSE_ANCHOR = 0x5560D6E4
 HSE = {"reset": (0x5560D294, "HSEngine.THSMap.ResetVisibleDynamicHS"),
        "base": (0x5560D4B8, "HSEngine.THSMap.UpdateDynamicScene"),
        "copy": (0x556079A0, "HSEngine.TMapField.CopyDynamicVisibleHS"),
-       "anchor": (HSE_ANCHOR, "HSEngine.THSMap.DrawDynamicScene")}
+       "anchor": (HSE_ANCHOR, "HSEngine.THSMap.DrawDynamicScene"),
+       # the VMT of a cave-rock hex's wall art (lair maps): uds and ddhs treat it as a decoration
+       "dyniso": (0x55618F40, "IsoHex..TDynamicIsometricHexagon")}
 VMT = {                             # class VMTs whose instances can block
     "wall": (0x00405008, "TCityWall"), "door": (0x004052AC, "TCityWallDoor"),
     "house": (0x00434584, "THouse"), "struct": (0x0043258C, "TCombatStructure"),
@@ -500,10 +621,9 @@ def routines(A, T):
         ret
     """
 
-    # aispot: GetExplored ABI, called only from TCAI.EvalBattle 0x4183B7 (ebp = its frame,
-    # [ebp-0xC] = the ring index 0..18 round the unit being sorted).  When the AI plays for the
-    # seated combat player (Space, Auto: [TCombatData+0x31] == [map+0xEC]) a unit counts only if
-    # its own hex is seen.  Otherwise vanilla inside an exploration site, 1 elsewhere.
+    # aispot: GetExplored ABI, called only from TCAI.EvalBattle 0x4183B7.  Vanilla inside an
+    # exploration site, 1 elsewhere -- also when the AI plays for the seated player (Space, Auto),
+    # which knows every enemy again (owner, 2026-11-25).
     R["aispot"] = f"""
         push eax
         call {A['get_delta']:#x}
@@ -522,24 +642,11 @@ def routines(A, T):
         mov  edx, dword ptr [ecx + 0xe4]
         test edx, edx
         je   van
-        mov  eax, dword ptr [edx + 0xc]
-        test eax, eax
-        je   kind
-        mov  al, byte ptr [eax + 0x31]
-        cmp  al, 0xff
-        je   kind
-        cmp  al, byte ptr [ecx + 0xec]
-        jne  kind
-        cmp  dword ptr [ebp - 0xc], 0
-        jne  zero
-        mov  eax, esi
-        mov  edx, ecx
-        pop  esi
-        pop  ebx
-        jmp  {A['vis']:#x}
-    kind:
         cmp  byte ptr [edx + 0x40], 1
+        jne  one
+        cmp  byte ptr [eax + {B + O_RAZE:#x}], 0
         je   van
+    one:
         mov  eax, 1
         pop  esi
         pop  ebx
@@ -550,11 +657,6 @@ def routines(A, T):
         pop  esi
         pop  ebx
         jmp  {GETEXPLORED_T:#x}
-    zero:
-        xor  eax, eax
-        pop  esi
-        pop  ebx
-        ret
     no:
         xor  eax, eax
         ret
@@ -585,12 +687,423 @@ def routines(A, T):
         jmp  dword ptr [ecx + 0x80]
     """
 
-    # drawfog: eax = map, edx = surface.
+    # drawfog: eax = map, edx = surface.  Nothing for seat 0xFF, nor when ddhs drew this frame's
+    # fog inside the object pass (it clears the mark); otherwise vanilla DrawFog after the scene.
     R["drawfog"] = f"""
         cmp  byte ptr [eax + 0xa5], 0xff
         je   skip
-        jmp  {DRAWFOG_T:#x}
+        push eax
+        call {A['get_delta']:#x}
+        mov  ecx, eax
+        pop  eax
+        cmp  byte ptr [ecx + {BSS + O_DREW:#x}], 0
+        je   go
+        mov  byte ptr [ecx + {BSS + O_DREW:#x}], 0
     skip:
+        ret
+    go:
+        jmp  {DRAWFOG_T:#x}
+    """
+
+    # ddhs: TAoWCombatMap's DrawDynamicHS (VMT +0x9C): eax = map, edx = surface.  Draws the visible
+    # list back to front as vanilla does, with each fogged hex's DrawFog merged in by key: a hex
+    # sorts at FLOOR, after the ground layers and before every unit, wall, gate, house and tree,
+    # unless a decoration whose own hex is not seen covers it (a child of the hex), a fire
+    # stands unseen on a hex in front of it, or explored cave rock nobody sees stands on it or on
+    # a neighbour (kscan mode 0 the hex, 1 the three in front, 2 the three behind; kiso): then it
+    # sorts at the highest such key, after that decoration.  So a seen wall is drawn over the fog of the hexes behind it, and an unseen one
+    # stays under its own.  DrawFog draws one hex at a time through a 1 x 1 view rectangle, put
+    # back after each call.  Vanilla routine for seat 0xFF, exploration off, the vanilla-uds flag
+    # [map+0x3C] & 2, an invalid scene (it raises) or no AoWHSMap (no fog drawn); then drawfog
+    # draws the fog after the scene.  Display only.  Frame: [ebp-4] map, -8 surface, -0xC level,
+    # -0x10 delta, -0x14/-0x18 floor/raised counts, -0x1C/-0x20 x/y, -0x24 parity, -0x28 key,
+    # -0x2C buffer, -0x30 list index, -0x34 floor drawn, -0x38 raised drawn, -0x3C..-0x48 the view
+    # rectangle, -0x4C child index, -0x50 kscan mode, -0x54 neighbour, -0x58 field.
+    R["ddhs"] = f"""
+        push ebx
+        push esi
+        push edi
+        push ebp
+        mov  esi, eax
+        mov  edi, edx
+        call {A['get_delta']:#x}
+        mov  ebx, eax
+        mov  byte ptr [ebx + {BSS + O_DREW:#x}], 0
+        cmp  byte ptr [esi + 0xa5], 0xff
+        je   orig
+        cmp  byte ptr [esi + 0xc9], 0
+        je   orig
+        test byte ptr [esi + 0x3c], 2
+        jne  orig
+        cmp  byte ptr [esi + 0x31], 0
+        jne  orig
+        mov  eax, dword ptr [ebx + {IAT_AOWHSMAP:#x}]
+        cmp  dword ptr [eax], 0
+        je   orig
+        mov  edx, dword ptr [esi + 0x88]
+        mov  eax, dword ptr [esi + 0x10]
+        call {GETMAPLEVEL_T:#x}
+        test eax, eax
+        je   orig
+        mov  ebp, esp
+        sub  esp, {DD_LOC:#x}
+        mov  dword ptr [esp], 0
+        mov  dword ptr [ebp - 4], esi
+        mov  dword ptr [ebp - 8], edi
+        mov  dword ptr [ebp - 0xc], eax
+        mov  dword ptr [ebp - 0x10], ebx
+        mov  ecx, {DD_BUF // 0x1000:#x}
+    probe:
+        sub  esp, 0x1000
+        mov  dword ptr [esp], 0
+        dec  ecx
+        jne  probe
+        mov  dword ptr [ebp - 0x2c], esp
+        xor  eax, eax
+        mov  dword ptr [ebp - 0x14], eax
+        mov  dword ptr [ebp - 0x18], eax
+        mov  eax, dword ptr [esi + 0x94]
+        mov  dword ptr [ebp - 0x3c], eax
+        mov  eax, dword ptr [esi + 0x9c]
+        mov  dword ptr [ebp - 0x44], eax
+        mov  eax, dword ptr [esi + 0xa0]
+        mov  dword ptr [ebp - 0x48], eax
+        mov  eax, dword ptr [esi + 0x98]
+        mov  dword ptr [ebp - 0x40], eax
+        mov  dword ptr [ebp - 0x20], eax
+    gy:
+        mov  eax, dword ptr [ebp - 0x20]
+        mov  edx, dword ptr [ebp - 0x40]
+        add  edx, dword ptr [ebp - 0x48]
+        cmp  eax, edx
+        jge  merge
+        mov  dword ptr [ebp - 0x24], 0
+    gp:
+        cmp  dword ptr [ebp - 0x24], 2
+        jge  gyn
+        mov  eax, dword ptr [ebp - 0x3c]
+        mov  ecx, eax
+        and  ecx, 1
+        cmp  ecx, dword ptr [ebp - 0x24]
+        je   gx0
+        inc  eax
+    gx0:
+        mov  dword ptr [ebp - 0x1c], eax
+    gx:
+        mov  eax, dword ptr [ebp - 0x1c]
+        mov  edx, dword ptr [ebp - 0x3c]
+        add  edx, dword ptr [ebp - 0x44]
+        cmp  eax, edx
+        jge  gpn
+        mov  edx, dword ptr [ebp - 0x20]
+        call fld
+        test eax, eax
+        je   gxn
+        mov  dword ptr [ebp - 0x58], eax
+        mov  edx, esi
+        call {A['vis']:#x}
+        test eax, eax
+        jne  gxn
+        call fkey
+        mov  ecx, dword ptr [ebp - 0x20]
+        shl  ecx, 16
+        or   ecx, dword ptr [ebp - 0x1c]
+        cmp  eax, {FLOOR:#x}
+        jne  graise
+        mov  edx, dword ptr [ebp - 0x14]
+        cmp  edx, {DD_CAP:#x}
+        jae  full
+        mov  eax, dword ptr [ebp - 0x2c]
+        mov  dword ptr [eax + edx*4], ecx
+        inc  dword ptr [ebp - 0x14]
+        jmp  gxn
+    graise:
+        mov  edx, dword ptr [ebp - 0x18]
+        cmp  edx, {DD_CAP:#x}
+        jae  full
+        mov  edi, dword ptr [ebp - 0x2c]
+        add  edi, {DD_RAISED:#x}
+    isrt:
+        test edx, edx
+        je   put
+        cmp  eax, dword ptr [edi + edx*8 - 8]
+        jge  put
+        push dword ptr [edi + edx*8 - 8]
+        pop  dword ptr [edi + edx*8]
+        push dword ptr [edi + edx*8 - 4]
+        pop  dword ptr [edi + edx*8 + 4]
+        dec  edx
+        jmp  isrt
+    put:
+        mov  dword ptr [edi + edx*8], eax
+        mov  dword ptr [edi + edx*8 + 4], ecx
+        inc  dword ptr [ebp - 0x18]
+    gxn:
+        add  dword ptr [ebp - 0x1c], 2
+        jmp  gx
+    gpn:
+        inc  dword ptr [ebp - 0x24]
+        jmp  gp
+    gyn:
+        inc  dword ptr [ebp - 0x20]
+        jmp  gy
+    full:
+        mov  edi, dword ptr [ebp - 8]
+        mov  esp, ebp
+        jmp  orig
+    merge:
+        mov  eax, dword ptr [esi + 0x20]
+        mov  eax, dword ptr [eax + 0xc]
+        dec  eax
+        mov  dword ptr [ebp - 0x30], eax
+        xor  eax, eax
+        mov  dword ptr [ebp - 0x34], eax
+        mov  dword ptr [ebp - 0x38], eax
+    ml:
+        mov  ecx, dword ptr [ebp - 0x30]
+        test ecx, ecx
+        js   mtail
+        mov  eax, dword ptr [esi + 0x20]
+        mov  eax, dword ptr [eax + 0x14]
+        mov  edx, dword ptr [eax + ecx*8]
+        mov  edi, dword ptr [eax + ecx*8 + 4]
+        cmp  dword ptr [ebp - 0x34], 0
+        jne  mr
+        cmp  edx, {FLOOR:#x}
+        jle  mr
+        push edx
+        call ffloor
+        pop  edx
+    mr:
+        mov  ecx, dword ptr [ebp - 0x38]
+        cmp  ecx, dword ptr [ebp - 0x18]
+        jge  mo
+        mov  eax, dword ptr [ebp - 0x2c]
+        cmp  dword ptr [eax + ecx*8 + {DD_RAISED:#x}], edx
+        jge  mo
+        push edx
+        mov  eax, dword ptr [eax + ecx*8 + {DD_RAISED + 4:#x}]
+        call fdraw
+        pop  edx
+        inc  dword ptr [ebp - 0x38]
+        jmp  mr
+    mo:
+        push dword ptr [ebp - 8]
+        mov  ecx, dword ptr [esi + 0x84]
+        mov  edx, dword ptr [esi + 0x80]
+        mov  eax, edi
+        mov  edi, dword ptr [eax]
+        call dword ptr [edi + 0xa8]
+        dec  dword ptr [ebp - 0x30]
+        jmp  ml
+    mtail:
+        cmp  dword ptr [ebp - 0x34], 0
+        jne  mt
+        call ffloor
+    mt:
+        mov  ecx, dword ptr [ebp - 0x38]
+        cmp  ecx, dword ptr [ebp - 0x18]
+        jge  fin
+        mov  eax, dword ptr [ebp - 0x2c]
+        mov  eax, dword ptr [eax + ecx*8 + {DD_RAISED + 4:#x}]
+        call fdraw
+        inc  dword ptr [ebp - 0x38]
+        jmp  mt
+    fin:
+        mov  ebx, dword ptr [ebp - 0x10]
+        mov  byte ptr [ebx + {BSS + O_DREW:#x}], 1
+        mov  esp, ebp
+        pop  ebp
+        pop  edi
+        pop  esi
+        pop  ebx
+        ret
+    orig:
+        mov  eax, esi
+        mov  edx, edi
+        pop  ebp
+        pop  edi
+        pop  esi
+        pop  ebx
+        jmp  {DDHS_VAN_T:#x}
+
+    fld:
+        mov  ecx, dword ptr [ebp - 0xc]
+        test eax, eax
+        js   fno
+        cmp  eax, dword ptr [ecx + 0xc]
+        jge  fno
+        test edx, edx
+        js   fno
+        cmp  edx, dword ptr [ecx + 0x10]
+        jge  fno
+        mov  ecx, dword ptr [ecx + 0x74]
+        mov  eax, dword ptr [ecx + eax*4]
+        mov  ecx, dword ptr [ebp - 0xc]
+        mov  ecx, dword ptr [ecx + 0x78]
+        add  eax, dword ptr [ecx + edx*4]
+        ret
+    fno:
+        xor  eax, eax
+        ret
+
+    hseen:
+        cmp  eax, 0x10000
+        jb   hno
+        push eax
+        movsx edx, byte ptr [eax + 0x11]
+        movsx eax, byte ptr [eax + 0x10]
+        call fld
+        pop  ecx
+        test eax, eax
+        je   hno
+        cmp  eax, ecx
+        jne  hno
+        mov  edx, dword ptr [ebp - 4]
+        jmp  {A['vis']:#x}
+    hno:
+        xor  eax, eax
+        ret
+
+    fkey:
+        push edi
+        mov  edi, dword ptr [ebp - 0x58]
+        mov  dword ptr [ebp - 0x28], {FLOOR:#x}
+        mov  dword ptr [ebp - 0x50], 0
+        call kscan
+        mov  dword ptr [ebp - 0x50], 1
+        mov  dword ptr [ebp - 0x54], 0
+    fn:
+        mov  ecx, dword ptr [ebp - 0x54]
+        cmp  ecx, 6
+        jge  fkd
+        cmp  ecx, 3
+        jl   fn1
+        mov  dword ptr [ebp - 0x50], 2
+    fn1:
+        mov  eax, dword ptr [ebp - 0x1c]
+        mov  edx, eax
+        and  edx, 1
+        imul edx, edx, 0x30
+        lea  ecx, [edx + ecx*8]
+        add  eax, dword ptr [ebx + ecx + {T_DELTA:#x}]
+        mov  edx, dword ptr [ebp - 0x20]
+        add  edx, dword ptr [ebx + ecx + {T_DELTA + 4:#x}]
+        call fld
+        test eax, eax
+        je   fnn
+        mov  edi, eax
+        mov  edx, esi
+        call {A['vis']:#x}
+        test eax, eax
+        jne  fnn
+        call kscan
+    fnn:
+        inc  dword ptr [ebp - 0x54]
+        jmp  fn
+    fkd:
+        mov  eax, dword ptr [ebp - 0x28]
+        pop  edi
+        ret
+
+    kscan:
+        movzx eax, byte ptr [edi + 0xd]
+        mov  dword ptr [ebp - 0x4c], eax
+    kl:
+        mov  ecx, dword ptr [ebp - 0x4c]
+        dec  ecx
+        mov  dword ptr [ebp - 0x4c], ecx
+        movzx eax, byte ptr [edi + 0xe]
+        cmp  ecx, eax
+        jl   kd
+        mov  eax, dword ptr [edi + 8]
+        mov  eax, dword ptr [eax + ecx*4]
+        test eax, eax
+        je   kl
+        mov  edx, dword ptr [eax]
+        mov  ecx, dword ptr [ebx + {IAT_HSE:#x}]
+        add  ecx, {hse['dyniso']:#x}
+        cmp  edx, ecx
+        je   kiso
+        sub  edx, ebx
+        cmp  dword ptr [ebp - 0x50], 0
+        jne  kf
+        mov  ecx, dword ptr [ebx + {T['decor']:#x}]
+    kt:
+        test ecx, ecx
+        je   kl
+        cmp  edx, dword ptr [ebx + ecx*4 + {T['decor']:#x}]
+        je   kh
+        dec  ecx
+        jmp  kt
+    kh:
+        push eax
+        mov  eax, dword ptr [eax + 4]
+        call hseen
+        test eax, eax
+        pop  eax
+        jne  kl
+        jmp  kr
+    kf:
+        cmp  dword ptr [ebp - 0x50], 1
+        jne  kl
+        cmp  edx, {DECOR['fire'][0]:#x}
+        jne  kl
+        jmp  kr
+    kiso:
+        push eax
+        mov  eax, edi
+        mov  edx, esi
+        call {A['expl']:#x}
+        test eax, eax
+        pop  eax
+        je   kl
+    kr:
+        mov  edx, dword ptr [eax]
+        call dword ptr [edx + 0x8c]
+        cmp  eax, dword ptr [ebp - 0x28]
+        jle  kl
+        mov  dword ptr [ebp - 0x28], eax
+        jmp  kl
+    kd:
+        ret
+
+    fdraw:
+        mov  edx, dword ptr [ebp - 4]
+        movzx ecx, ax
+        shr  eax, 16
+        mov  dword ptr [edx + 0x94], ecx
+        mov  dword ptr [edx + 0x98], eax
+        mov  dword ptr [edx + 0x9c], 1
+        mov  dword ptr [edx + 0xa0], 1
+        mov  eax, edx
+        mov  edx, dword ptr [ebp - 8]
+        call {DRAWFOG_T:#x}
+        mov  edx, dword ptr [ebp - 4]
+        mov  eax, dword ptr [ebp - 0x3c]
+        mov  dword ptr [edx + 0x94], eax
+        mov  eax, dword ptr [ebp - 0x40]
+        mov  dword ptr [edx + 0x98], eax
+        mov  eax, dword ptr [ebp - 0x44]
+        mov  dword ptr [edx + 0x9c], eax
+        mov  eax, dword ptr [ebp - 0x48]
+        mov  dword ptr [edx + 0xa0], eax
+        ret
+
+    ffloor:
+        push esi
+        xor  esi, esi
+    fl:
+        cmp  esi, dword ptr [ebp - 0x14]
+        jge  fe
+        mov  eax, dword ptr [ebp - 0x2c]
+        mov  eax, dword ptr [eax + esi*4]
+        call fdraw
+        inc  esi
+        jmp  fl
+    fe:
+        mov  dword ptr [ebp - 0x34], 1
+        pop  esi
         ret
     """
 
@@ -1048,8 +1561,29 @@ def routines(A, T):
     """
 
     # fogon: replaces RandomMap's `call [ecx+0x100]` (SetFogEnabled; eax = map, dl = 1): the
-    # template and its walls are loaded, no unit is placed yet.
+    # template and its walls are loaded, no unit is placed yet.  ebp is RandomMap's frame: O_RAZE
+    # = kind 1 ([ebp-0x3B]) and the battle hex's structure ([ebp-0x44]) a TCity or TTower, i.e.
+    # a raze (build_razebattle_tower.py makes it kind 1; an exploration site never stands on one).
     R["fogon"] = f"""
+        pushad
+        call {A['get_delta']:#x}
+        mov  ebx, eax
+        mov  byte ptr [ebx + {B + O_RAZE:#x}], 0
+        cmp  byte ptr [ebp - 0x3b], 0
+        je   go
+        mov  eax, dword ptr [ebp - 0x44]
+        test eax, eax
+        je   go
+        mov  eax, dword ptr [eax]
+        call dword ptr [eax + 0x24]
+        cmp  eax, {CLS_CITY:#x}
+        je   rz
+        cmp  eax, {CLS_TOWER:#x}
+        jne  go
+    rz:
+        mov  byte ptr [ebx + {B + O_RAZE:#x}], 1
+    go:
+        popad
         pushad
         call {A['inside_build']:#x}
         popad
@@ -1234,7 +1768,10 @@ def routines(A, T):
         test eax, eax
         je   xit
         cmp  byte ptr [eax + 0x40], 1
+        jne  wb
+        cmp  byte ptr [ebx + {B + O_RAZE:#x}], 0
         je   xit
+    wb:
         mov  eax, dword ptr [eax + 0xc]
         test eax, eax
         je   xit
@@ -1387,8 +1924,9 @@ def routines(A, T):
     """
 
     # decor: eax = field, edx = visible list, ebx = delta.  Adds the field's dynamic objects whose
-    # class is a map decoration (T_DECOR) -- an explored hex nobody sees keeps its corpses, walls,
-    # trees, fire and dropped items, never its units, unit shadows or effects.
+    # class is a map decoration (T_DECOR) or a cave-rock hex's wall art (HSEPack's
+    # TDynamicIsometricHexagon) -- an explored hex nobody sees keeps its corpses, walls, trees, fire,
+    # dropped items and cave rock, never its units, unit shadows or effects.
     R["decor"] = f"""
         push esi
         push edi
@@ -1406,6 +1944,10 @@ def routines(A, T):
         test eax, eax
         je   dn
         mov  edx, dword ptr [eax]
+        mov  ecx, dword ptr [ebx + {IAT_HSE:#x}]
+        add  ecx, {hse['dyniso']:#x}
+        cmp  edx, ecx
+        je   add_
         sub  edx, ebx
         mov  ecx, dword ptr [ebx + {T['decor']:#x}]
     tl:
@@ -1432,6 +1974,8 @@ def routines(A, T):
     # bmap_build: eax = level, ebx = delta -> eax = hash of the blocking cells (0 if no bitmap).
     # Obstacles (blocker mask 4) go into the solid bitmap unless [O_XPL] is set (exploration in
     # a world battle): then they are left out, and a standing wall under one stays a wall.
+    # Then Steam Veil's E_FILL (while its stub starts with E9) adds the live steam hexes, under the
+    # same O_XPL rule, and returns the hash; the cells it newly set go into O_NB.
     R["bmap_build"] = f"""
         push esi
         push edi
@@ -1511,6 +2055,17 @@ def routines(A, T):
         inc  dword ptr [esp + 4]
         jmp  yl
     done:
+        cmp  byte ptr [ebx + {STEAM_FILL:#x}], 0xe9
+        jne  nofill
+        push dword ptr [ebx + {B + O_XPL:#x}]
+        push esi
+        lea  eax, [ebx + {B + O_BMAP:#x}]
+        mov  edx, dword ptr [ebx + {B + O_BW:#x}]
+        mov  ecx, dword ptr [ebx + {B + O_BH:#x}]
+        call {STEAM_FILL:#x}
+        mov  esi, eax
+        add  dword ptr [ebx + {B + O_NB:#x}], edx
+    nofill:
         mov  eax, esi
         jmp  xit
     fail:
@@ -1523,7 +2078,42 @@ def routines(A, T):
         ret
     """
 
+    # lround: eax = X, ecx = T (> 0, |X| < 128 T) -> eax = round(X / T) (halves up), edx = |eax T - X|.
+    # Preserves every other register.
+    R["lround"] = f"""
+        push esi
+        push edi
+        mov  esi, eax
+        lea  edi, [ecx + ecx]
+        lea  eax, [ecx + esi*2]
+        mov  edx, ecx
+        shl  edx, 8
+        add  eax, edx
+        xor  edx, edx
+        div  edi
+        sub  eax, 128
+        mov  edx, eax
+        imul edx, ecx
+        sub  edx, esi
+        mov  esi, edx
+        sar  esi, 31
+        xor  edx, esi
+        sub  edx, esi
+        pop  edi
+        pop  esi
+        ret
+    """
+
     # los: [esp+4] cx, +8 cy, +0xC tx, +0x10 ty; ebx = delta -> eax 1 clear / 0 blocked; ret 0x10.
+    # The straight line between the two hex centres (owner, 2026-11-26): in axial coordinates
+    # (q = x, r = y - (x - (x & 1)) / 2) step i of N (the hex distance) is the point
+    # c + (t - c) i / N, nudged by s (1, 2, -3) / 8N and rounded to the nearest hex (cube
+    # rounding, all integer: numerators over T = 8N).  Seen if the line nudged one way (s = 1) or
+    # the other (s = -1) crosses no blocking intermediate.  model_line mirrors it.
+    # While Steam Veil is applied (its E_FILL stub starts with E9), a line of N > 1 whose start or
+    # end hex is set in its S_MAP is blocked.
+    # Locals: [esp] s, +4 i, +8 N, +0xC T, +0x10 8dq, +0x14 8dr, +0x18 aq, +0x1C ar, +0x20 Xq,
+    # +0x24 Xr, +0x28 |error q|, +0x2C |error r|.
     R["los"] = f"""
         cmp  dword ptr [ebx + {B + O_NB:#x}], 0
         jne  go
@@ -1533,91 +2123,124 @@ def routines(A, T):
         push esi
         push edi
         push ebp
-        sub  esp, 0x20
-        mov  eax, dword ptr [esp + 0x38]
+        sub  esp, 0x30
+        mov  eax, dword ptr [esp + 0x40]
+        mov  dword ptr [esp + 0x18], eax
         mov  ecx, eax
         and  ecx, 1
         sub  eax, ecx
         sar  eax, 1
-        mov  ecx, dword ptr [esp + 0x3c]
-        sub  ecx, eax
-        mov  dword ptr [esp + 0x18], ecx
-        mov  dword ptr [esp], 0
-    init:
-        mov  esi, dword ptr [esp + 0x30]
-        mov  edi, dword ptr [esp + 0x34]
-        mov  dword ptr [esp + 4], {STEP_CAP}
-    step:
-        cmp  esi, dword ptr [esp + 0x38]
-        jne  walk
-        cmp  edi, dword ptr [esp + 0x3c]
-        je   clear
-    walk:
-        dec  dword ptr [esp + 4]
-        js   clear
-        mov  dword ptr [esp + 8], 0x7fffffff
-        mov  dword ptr [esp + 0x14], 0
-    side:
-        mov  eax, esi
-        and  eax, 1
-        imul eax, eax, 0x30
-        mov  ecx, dword ptr [esp + 0x14]
-        lea  eax, [eax + ecx*8]
-        add  eax, ebx
-        mov  edx, dword ptr [eax + {T_DELTA + 4:#x}]
-        mov  eax, dword ptr [eax + {T_DELTA:#x}]
-        add  eax, esi
-        add  edx, edi
-        push eax
-        push edx
+        mov  edx, dword ptr [esp + 0x44]
+        sub  edx, eax
+        mov  dword ptr [esp + 0x1c], edx
+        mov  eax, dword ptr [esp + 0x48]
         mov  ecx, eax
         and  ecx, 1
-        mov  ebp, eax
-        sub  ebp, ecx
-        sar  ebp, 1
-        sub  edx, ebp
-        sub  eax, dword ptr [esp + 0x40]
-        sub  edx, dword ptr [esp + 0x20]
-        mov  ecx, eax
-        add  ecx, edx
-        neg  ecx
-        mov  ebp, eax
-        sar  ebp, 31
-        xor  eax, ebp
-        sub  eax, ebp
-        mov  ebp, edx
-        sar  ebp, 31
-        xor  edx, ebp
-        sub  edx, ebp
-        mov  ebp, ecx
-        sar  ebp, 31
-        xor  ecx, ebp
-        sub  ecx, ebp
-        add  eax, edx
-        add  eax, ecx
-        sar  eax, 1
-        pop  edx
-        pop  ecx
+        mov  esi, eax
+        sub  esi, ecx
+        sar  esi, 1
+        mov  edx, dword ptr [esp + 0x4c]
+        sub  edx, esi
+        sub  eax, dword ptr [esp + 0x18]
+        sub  edx, dword ptr [esp + 0x1c]
+        mov  dword ptr [esp + 0x10], eax
+        mov  dword ptr [esp + 0x14], edx
+        lea  ecx, [eax + edx]
+        mov  esi, eax
+        sar  esi, 31
+        xor  eax, esi
+        sub  eax, esi
+        mov  esi, edx
+        sar  esi, 31
+        xor  edx, esi
+        sub  edx, esi
+        mov  esi, ecx
+        sar  esi, 31
+        xor  ecx, esi
+        sub  ecx, esi
+        lea  esi, [eax + edx]
+        add  esi, ecx
+        shr  esi, 1
+        cmp  esi, 1
+        jle  clear
+        cmp  esi, {STEP_CAP}
+        jg   clear
+        cmp  byte ptr [ebx + {STEAM_FILL:#x}], 0xe9
+        jne  nosteam
+        mov  eax, dword ptr [esp + 0x44]
+        imul eax, dword ptr [ebx + {B + O_BW:#x}]
+        add  eax, dword ptr [esp + 0x40]
+        cmp  eax, {MAXCELLS}
+        jae  st_t
+        bt   dword ptr [ebx + {STEAM_SMAP:#x}], eax
+        jb   fail
+    st_t:
+        mov  eax, dword ptr [esp + 0x4c]
+        imul eax, dword ptr [ebx + {B + O_BW:#x}]
+        add  eax, dword ptr [esp + 0x48]
+        cmp  eax, {MAXCELLS}
+        jae  nosteam
+        bt   dword ptr [ebx + {STEAM_SMAP:#x}], eax
+        jb   fail
+    nosteam:
+        mov  dword ptr [esp + 8], esi
+        shl  esi, 3
+        mov  dword ptr [esp + 0xc], esi
+        shl  dword ptr [esp + 0x10], 3
+        shl  dword ptr [esp + 0x14], 3
+        mov  dword ptr [esp], 1
+    pass:
+        mov  eax, dword ptr [esp]
+        mov  dword ptr [esp + 0x20], eax
+        add  eax, eax
+        mov  dword ptr [esp + 0x24], eax
+        mov  dword ptr [esp + 4], 1
+    step:
+        mov  eax, dword ptr [esp + 4]
         cmp  eax, dword ptr [esp + 8]
-        jl   take
-        jg   nside
-        cmp  dword ptr [esp], 0
-        je   nside
-    take:
-        mov  dword ptr [esp + 8], eax
-        mov  dword ptr [esp + 0xc], ecx
-        mov  dword ptr [esp + 0x10], edx
-    nside:
-        inc  dword ptr [esp + 0x14]
-        cmp  dword ptr [esp + 0x14], 6
-        jl   side
-        mov  esi, dword ptr [esp + 0xc]
-        mov  edi, dword ptr [esp + 0x10]
-        cmp  esi, dword ptr [esp + 0x38]
-        jne  mid
-        cmp  edi, dword ptr [esp + 0x3c]
-        je   clear
-    mid:
+        jge  clear
+        inc  dword ptr [esp + 4]
+        mov  eax, dword ptr [esp + 0x10]
+        add  dword ptr [esp + 0x20], eax
+        mov  eax, dword ptr [esp + 0x14]
+        add  dword ptr [esp + 0x24], eax
+        mov  ecx, dword ptr [esp + 0xc]
+        mov  eax, dword ptr [esp + 0x20]
+        call {A['lround']:#x}
+        mov  esi, eax
+        mov  dword ptr [esp + 0x28], edx
+        mov  eax, dword ptr [esp + 0x24]
+        call {A['lround']:#x}
+        mov  edi, eax
+        mov  dword ptr [esp + 0x2c], edx
+        mov  eax, dword ptr [esp + 0x20]
+        add  eax, dword ptr [esp + 0x24]
+        neg  eax
+        call {A['lround']:#x}
+        mov  ecx, dword ptr [esp + 0x28]
+        cmp  ecx, dword ptr [esp + 0x2c]
+        jle  r2
+        cmp  ecx, edx
+        jle  r2
+        mov  esi, edi
+        add  esi, eax
+        neg  esi
+        jmp  hx
+    r2:
+        cmp  dword ptr [esp + 0x2c], edx
+        jle  hx
+        mov  edi, esi
+        add  edi, eax
+        neg  edi
+    hx:
+        add  esi, dword ptr [esp + 0x18]
+        add  edi, dword ptr [esp + 0x1c]
+        mov  eax, esi
+        and  eax, 1
+        mov  ecx, esi
+        sub  ecx, eax
+        sar  ecx, 1
+        add  edi, ecx
         test esi, esi
         js   step
         test edi, edi
@@ -1630,24 +2253,24 @@ def routines(A, T):
         imul eax, dword ptr [ebx + {B + O_BW:#x}]
         add  eax, esi
         bt   dword ptr [ebx + {B + O_BMAP:#x}], eax
-        jb   fail
+        jb   blk
         cmp  dword ptr [ebx + {B + O_VIN:#x}], 0
         jne  step
         bt   dword ptr [ebx + {B + O_WMAP:#x}], eax
-        jb   fail
+        jb   blk
         jmp  step
+    blk:
+        cmp  dword ptr [esp], 1
+        jne  fail
+        mov  dword ptr [esp], -1
+        jmp  pass
     clear:
         mov  eax, 1
         jmp  xit
     fail:
-        cmp  dword ptr [esp], 0
-        jne  blocked
-        mov  dword ptr [esp], 1
-        jmp  init
-    blocked:
         xor  eax, eax
     xit:
-        add  esp, 0x20
+        add  esp, 0x30
         pop  ebp
         pop  edi
         pop  esi
@@ -2097,6 +2720,8 @@ def routines(A, T):
         je   xw
         cmp  byte ptr [eax + 0x40], 1
         jne  xw
+        cmp  byte ptr [ebx + {B + O_RAZE:#x}], 0
+        jne  xw
         mov  dword ptr [ebx + {B + O_XPL:#x}], 0
     xw:
         mov  edx, dword ptr [esp + 0x24]
@@ -2351,7 +2976,8 @@ def routines(A, T):
     # rounded DOWN inside an exploration site ([unit+8] = TCombat, +0x40 == 1) without Night
     # Vision (0x27).  Inside a site combat sight is base halved and rounded UP (owner, 2026-10-26):
     # base - floor(base/2), base re-read through the Vision level query (+0x144, ability 0x40);
-    # with Night Vision the engine's unhalved base.  Elsewhere SIGHT_MUL x the engine value.
+    # with Night Vision the engine's unhalved base.  Elsewhere SIGHT_MUL x the engine value; in a
+    # raze (kind 1 with O_RAZE set) SIGHT_MUL x the rebuilt base, as the engine halved it.
     R["csight"] = f"""
         push ebx
         push esi
@@ -2366,6 +2992,18 @@ def routines(A, T):
         je   tri
         cmp  byte ptr [eax + 0x40], 1
         jne  tri
+        call {A['get_delta']:#x}
+        cmp  byte ptr [eax + {B + O_RAZE:#x}], 0
+        je   site
+        mov  eax, dword ptr [ebx + 0x4c]
+        test eax, eax
+        je   tri
+        mov  edx, 0x40
+        mov  ecx, dword ptr [eax]
+        call dword ptr [ecx + 0x144]
+        lea  esi, [eax + 3]
+        jmp  tri
+    site:
         mov  eax, dword ptr [ebx + 0x4c]
         test eax, eax
         je   done
@@ -2741,10 +3379,10 @@ def routines(A, T):
 
 
 ORDER = ("get_delta", "vis", "seen", "aispot", "hover", "drawfog", "hd", "blocker", "bmap_build",
-         "los", "fill", "fog_update", "uds", "explore", "fld", "relax", "sweep", "flood",
+         "lround", "los", "fill", "fog_update", "uds", "explore", "fld", "relax", "sweep", "flood",
          "unitfield", "oneplayer", "worldflood", "startflood", "expl", "decor", "iswall",
          "inside_build", "fogon", "reexplore", "wallhp", "csight", "spart", "wclose", "xpl", "hidn",
-         "calcwrap", "canon", "canover", "stepchk")
+         "calcwrap", "canon", "canover", "stepchk", "ddhs")
 
 
 def resolve_thunks(d):
@@ -2770,6 +3408,8 @@ def resolve_thunks(d):
         sys.exit("ABORT: IAT %08X is %s, expected AoWE..TCombatUnit" % (IAT_TCOMBATUNIT, iat.get(IAT_TCOMBATUNIT)))
     if iat.get(IAT_HSE, "").split("!")[-1] != HSE["anchor"][1]:
         sys.exit("ABORT: IAT %08X is %s, expected %s" % (IAT_HSE, iat.get(IAT_HSE), HSE["anchor"][1]))
+    if iat.get(IAT_AOWHSMAP, "").split("!")[-1] != "AoWE.AoWHSMap":
+        sys.exit("ABORT: IAT %08X is %s, expected AoWE.AoWHSMap" % (IAT_AOWHSMAP, iat.get(IAT_AOWHSMAP)))
     return out
 
 
@@ -2798,6 +3438,19 @@ def check_static(d):
             sys.exit("ABORT: VMT %08X is not %s" % (va, name))
     if u32(VMT_UDS) not in (UDS_VAN_T, E_UDS, OLD_ZONE[0] + 8):
         sys.exit("ABORT: TAoWCombatMap VMT +0xDC holds %08X" % u32(VMT_UDS))
+    if u32(VMT_DDHS) not in (DDHS_VAN_T, E_DDHS):
+        sys.exit("ABORT: TAoWCombatMap VMT +0x9C holds %08X" % u32(VMT_DDHS))
+    # ddhs's front-neighbour scan takes the first three deltas of each parity: they must be the
+    # hexes drawn in front (larger HXtoHP y = 32 y + 16 (x & 1))
+    for par, dl in ((0, DELTAS_EVEN), (1, DELTAS_ODD)):
+        x = 10 + par
+        if not all(32 * dy + 16 * ((x + dx) & 1) - 16 * (x & 1) > 0 for dx, dy in dl[:3]):
+            sys.exit("ABORT: neighbour table: the first three deltas are not the hexes in front")
+    for va, want in RM_FRAME:
+        o = P.va2off(d, va)
+        if d[o:o + len(want)] != want:
+            sys.exit("ABORT: RandomMap %08X is %s, expected %s (fogon reads its frame)"
+                     % (va, d[o:o + len(want)].hex(), want.hex()))
     if u32(CALC_SLOT) not in (CALC_ORIG, E["calcwrap"]):
         sys.exit("ABORT: TCombatUnitSelectionControl VMT +8 holds %08X" % u32(CALC_SLOT))
     if u32(CANON_SLOT) not in (CANON_ORIG, E["canon"]):
@@ -2853,7 +3506,8 @@ def layout(thunks, tables):
     blobs.insert(0, ("stubs", ZONE[0], stubs))
     blobs.insert(1, ("t_prev", T_PREV, struct.pack("<I", PREV[0])))
     end = max(va + len(b) for _n, va, b in blobs)
-    assert end <= ZONE[1], "caves overflow the zone (%08X)" % end
+    assert end <= E_DDHS, "caves overflow the zone (%08X)" % end
+    blobs.append(("stub_ddhs", E_DDHS, jmp8(E_DDHS, A["ddhs"])))
     return blobs, A
 
 
@@ -2874,6 +3528,7 @@ def hooks():
     h.append((CANON_SLOT, struct.pack("<I", CANON_ORIG), struct.pack("<I", E["canon"])))
     h.append((CANOVER_SLOT, struct.pack("<I", PREV[0]), struct.pack("<I", E["canover"])))
     h.append((STEP_SITE, call_to(STEP_SITE, FPLAYER_T), call_to(STEP_SITE, E["stepchk"])))
+    h.append((VMT_DDHS, struct.pack("<I", DDHS_VAN_T), struct.pack("<I", E_DDHS)))
     return h
 
 
@@ -2919,7 +3574,7 @@ def migrate(argv):
         d[o:o + len(van)] = van
     zo, zh = P.va2off(d, OLD_ZONE[0]), P.va2off(d, OLD_ZONE[1])
     d[zo:zh] = b"\0" * (zh - zo)
-    open(P.TARGET, "wb").write(d)
+    P.write_atomic(P.TARGET, d)
     print("  old-zone install undone: %d hooks vanilla, %08X-%08X zeroed" % (len(st), *OLD_ZONE))
     return False
 
@@ -2941,51 +3596,76 @@ def _dist(a, b):
     return (abs(dx) + abs(dz) + abs(dx + dz)) // 2
 
 
-def model_walk(c, t, tie_last):
-    cur, path, cap = c, [], STEP_CAP
-    while cur != t:
-        cap -= 1
-        if cap < 0:
-            return None
-        best, bd = None, 1 << 31
-        for dx, dy in (DELTAS_ODD if cur[0] & 1 else DELTAS_EVEN):
-            cand = (cur[0] + dx, cur[1] + dy)
-            dd = _dist(cand, t)
-            if dd < bd or (tie_last and dd == bd):
-                best, bd = cand, dd
-        cur = best
-        if cur != t:
-            path.append(cur)
-    return path
+def model_line(c, t, s):
+    """the hexes strictly between c and t on the straight line, nudged by s (1 or -1), as los."""
+    aq, ar = c[0], c[1] - (c[0] - (c[0] & 1)) // 2
+    bq, br = t[0], t[1] - (t[0] - (t[0] & 1)) // 2
+    dq, dr = bq - aq, br - ar
+    n = (abs(dq) + abs(dr) + abs(dq + dr)) // 2
+    T = 8 * n
+
+    def rnd(x):
+        v = (2 * x + T + 256 * T) // (2 * T) - 128
+        return v, abs(v * T - x)
+    out = []
+    for i in range(1, n):
+        xq, xr = 8 * dq * i + s, 8 * dr * i + 2 * s
+        (rq, eq), (rr, er), (rs, es) = rnd(xq), rnd(xr), rnd(-xq - xr)
+        if eq > er and eq > es:
+            rq = -rr - rs
+        elif er > es:
+            rr = -rq - rs
+        q, r = aq + rq, ar + rr
+        out.append((q, r + (q - (q & 1)) // 2))
+    return out
 
 
 def model_los(block, c, t):
-    for tie in (False, True):
-        p = model_walk(c, t, tie)
-        if p is None or not any(h in block for h in p):
-            return True
-    return False
+    if _dist(c, t) > STEP_CAP:
+        return True
+    return any(not any(h in block for h in model_line(c, t, s)) for s in (1, -1))
 
 
 def run_test():
     import itertools
     ok = True
-    # 1. every walk is a shortest path (length == hex distance - 1 intermediates, steps adjacent)
-    for c in itertools.product(range(8, 12), range(8, 12)):
-        for t in itertools.product(range(0, 20), range(0, 20)):
-            if t == c:
+    # 1. each line is a chain of adjacent hexes, hex distance - 1 long, the same both ways,
+    #    and the floating-point straight line nudged the same way
+    def fline(c, t, s):
+        def cube(h):
+            return h[0], h[1] - (h[0] - (h[0] & 1)) // 2
+        (aq, ar), (bq, br), n = cube(c), cube(t), _dist(c, t)
+        out = []
+        for i in range(1, n):
+            q = aq + (bq - aq) * i / n + s * 1e-7
+            r = ar + (br - ar) * i / n + 2 * s * 1e-7
+            z = -q - r
+            rq, rr, rz = round(q), round(r), round(z)
+            if abs(rq - q) > abs(rr - r) and abs(rq - q) > abs(rz - z):
+                rq = -rr - rz
+            elif abs(rr - r) > abs(rz - z):
+                rr = -rq - rz
+            out.append((int(rq), int(rr) + (int(rq) - (int(rq) & 1)) // 2))
+        return out
+    for c in itertools.product(range(28, 32), range(28, 32)):
+        for t in itertools.product(range(0, 61), range(0, 59)):
+            if t == c or _dist(c, t) > 45:
                 continue
-            for tie in (False, True):
-                p = model_walk(c, t, tie)
-                if p is None or len(p) != _dist(c, t) - 1:
-                    print("  FAIL walk %s->%s" % (c, t)); ok = False
+            for s in (1, -1):
+                p = model_line(c, t, s)
+                if len(p) != _dist(c, t) - 1 or p != fline(c, t, s):
+                    print("  FAIL line %s->%s (%d)" % (c, t, s)); ok = False
                     continue
                 prev = c
                 for h in p + [t]:
                     if _dist(prev, h) != 1:
                         print("  FAIL step %s->%s in %s->%s" % (prev, h, c, t)); ok = False
                     prev = h
-    print("  [1] both walks are shortest paths over adjacent hexes: %s" % ("ok" if ok else "FAIL"))
+            if ({tuple(model_line(c, t, s)) for s in (1, -1)}
+                    != {tuple(reversed(model_line(t, c, s))) for s in (1, -1)}):
+                print("  FAIL symmetry %s<->%s" % (c, t)); ok = False
+    print("  [1] lines: adjacent steps, right length, symmetric, == floating-point line: %s"
+          % ("ok" if ok else "FAIL"))
     # 2. along an axis there is one shortest path: an adjacent blocker is seen, the hex behind is not
     for c in ((10, 10), (11, 10)):
         for k in range(6):
@@ -3021,13 +3701,17 @@ def run_emulate(d, blobs, A, tables):
     IMG, HEAP, STUB, STK, MAGIC = 0x400000, 0x10000000, 0x20000000, 0x30000000, 0x40000000
     mu.mem_map(IMG, 0x100000)
     mu.mem_map(HEAP, 0x800000)
-    mu.mem_map(STUB, 0x10000)
+    mu.mem_map(STUB, 0x20000)               # + HSEPack's TDynamicIsometricHexagon VMT (DYNV)
     mu.mem_map(STK, 0x100000)
     mu.mem_map(MAGIC, 0x1000)
     for vsize, vaddr, rsize, raw in P.sections(d)[1]:
         mu.mem_write(IMG + vaddr, bytes(d[raw:raw + min(rsize, vsize or rsize)]))
     for _n, va, blob in blobs:
         mu.mem_write(va, blob)
+    # Steam Veil's E_FILL finds the battle through the engine's container cell 0x469420, which this
+    # fake map does not fill in. Clear the stub's E9 so bmap_build and los skip steam, as without
+    # Steam Veil; its own script covers E_FILL.
+    mu.mem_write(STEAM_FILL, b"\x00")
     w32 = lambda a, v: mu.mem_write(a, struct.pack("<I", v & 0xFFFFFFFF))
     r32 = lambda a: struct.unpack("<I", mu.mem_read(a, 4))[0]
     w8 = lambda a, v: mu.mem_write(a, bytes([v & 0xFF]))
@@ -3078,6 +3762,7 @@ def run_emulate(d, blobs, A, tables):
     w32(cell(DRAWFOG_T), stub("mov dword ptr [%#x], 0xd4a7\nret" % LOG))
     X = STUB + 0x8000
     w32(IAT_HSE, X)
+    DYNV = X + ((HSE["dyniso"][0] - HSE_ANCHOR) & 0xFFFFFFFF)                # cave-rock wall art VMT
     stub("mov dword ptr [%#x], 0\nret" % LOG, X - 0x450)                      # ResetVisibleDynamicHS
     stub("mov dword ptr [%#x], 0xba5e\nret" % LOG, X - 0x22C)                 # base UpdateDynamicScene
     stub("mov ecx, dword ptr [%#x]\nmov dword ptr [ecx*4 + %#x], eax\ninc dword ptr [%#x]\nret"
@@ -3103,6 +3788,7 @@ def run_emulate(d, blobs, A, tables):
     OL, VL = alloc(16), alloc(16)
     w32(OL, OLV); w32(VL, VLV)
     COMBAT, DATA = alloc(0x80), alloc(0x200)
+    RMF = alloc(0x80) + 0x60                # RandomMap's frame for fogon: [ebp-0x3B] = 0, not kind 1
     M = alloc(0x200)
     w32(M + 0x10, alloc(16)); w32(M + 0x88, 0); w8(M + 0xA5, 3); w8(M + 0xC8, 1); w8(M + 0xC9, 1)
     w8(M + 0x3C, 0); w32(M + 0xE4, COMBAT); w32(COMBAT + 0xC, DATA); w8(COMBAT + 0x40, 2)
@@ -3315,7 +4001,7 @@ def run_emulate(d, blobs, A, tables):
         for y in range(H):
             for x in range(W):
                 w8(F(x, y) + F_FLAGS, pat(x, y))
-        call(A["fogon"], eax=M, ecx=FAKE, edx=1)
+        call(A["fogon"], eax=M, ecx=FAKE, edx=1, ebp=RMF)
         return wall, border, wobj
 
     def flags_clean(units=()):
@@ -3330,6 +4016,19 @@ def run_emulate(d, blobs, A, tables):
         want = ref_inside(wall, border)
         check("inside map %s: %d inside hexes == reference, scratch bits cleared, 0x02/0xE0 kept"
               % (fn, len(want) - len(wall)), got == want and flags_clean())
+    # 1b2. fogon's raze flag from RandomMap's frame: kind 1 on a TCity or TTower hex
+    CV = {}
+    for cid in (CLS_CITY, CLS_TOWER, 0x2032A):
+        v, o = alloc(0x40), alloc(16)
+        w32(v + 0x24, stub("mov eax, %#x\nret" % cid)); w32(o, v); CV[cid] = o
+    rz = []
+    for k1, st in ((1, CV[CLS_CITY]), (1, CV[CLS_TOWER]), (1, CV[0x2032A]), (1, 0), (0, CV[CLS_CITY])):
+        w8(RMF - 0x3B, k1); w32(RMF - 0x44, st); w8(BSS + O_RAZE, 0xAA)
+        call(A["fogon"], eax=M, ecx=FAKE, edx=1, ebp=RMF)
+        rz.append(r8(BSS + O_RAZE))
+    w8(RMF - 0x3B, 0); w32(RMF - 0x44, 0); w8(BSS + O_RAZE, 0)
+    check("fogon: raze flag 1 for kind 1 on a city or a tower; 0 on another structure, on none, "
+          "and for another kind", rz == [1, 1, 0, 0, 0])
     # 1c. one-way walls, the start flood and destroyed walls on 0126c000 with scattered trees
     wall, border, wobj = load_walls("0126c000.HSM")
     inside = ref_inside(wall, border)
@@ -3391,6 +4090,15 @@ def run_emulate(d, blobs, A, tables):
     call(A["worldflood"], eax=M)
     check("start flood: nothing inside an exploration site",
           not any(r32(F(x, y) + 0x18) & 0xFFFF for y in range(H) for x in range(W)))
+    w8(BSS + O_RAZE, 1)
+    call(A["worldflood"], eax=M)
+    check("start flood: a raze (kind 1, raze flag) floods as a world battle",
+          {(x, y) for y in range(H) for x in range(W) if r32(F(x, y) + 0x18) & 1}
+          == ref_flood(set(), border, p1))
+    w8(BSS + O_RAZE, 0)
+    for y in range(H):
+        for x in range(W):
+            w32(F(x, y) + 0x18, r32(F(x, y) + 0x18) & 0xFFFF0000)
     w8(COMBAT + 0x40, 2)
 
     def counts_model(us, standing=True):
@@ -3479,13 +4187,15 @@ def run_emulate(d, blobs, A, tables):
         w32(va + 0xF0, LOGSTUB)
     c_o, w_o = obj(DECOR["corpse"][0]), obj(DECOR["wall"][0], hp=0)
     u_o, fx_o = obj(0x00412D08), obj(0x00412028)
-    put(10, 10, [c_o, u_o, w_o, fx_o], dynamic=4)
+    w32(DYNV + 0xF0, LOGSTUB)
+    dy_o = obj(DYNV)                              # a cave-rock hex's wall art (HSEPack class)
+    put(10, 10, [c_o, u_o, w_o, fx_o, dy_o], dynamic=5)
     w32(F(10, 10) + 0x18, 1 << 2)                 # explored by player 3, counter 0
     w32(BSS + O_SIG, 0)
     call(A["uds"], eax=M)
     n = r32(LOG)
-    check("fogged hex: wall and corpse drawn, unit and effect not",
-          [r32(LOG + 4 + 4 * i) for i in range(n)] == [w_o, c_o])
+    check("fogged hex: cave rock, wall and corpse drawn, unit and effect not",
+          [r32(LOG + 4 + 4 * i) for i in range(n)] == [dy_o, w_o, c_o])
     reset()
     # 2. bitmap + line of sight against the model on a random field
     random.seed(23)
@@ -3592,6 +4302,15 @@ def run_emulate(d, blobs, A, tables):
     check("csight: world 3 x sight; site 3 + Vision, halved and rounded up without Night Vision "
           "(3 -> 9 / 2, 4 -> 12 / 2, 5 -> 15 / 3)",
           got_cs == want_cs and (got_cs[(1, 3, 0)], got_cs[(1, 4, 0)], got_cs[(1, 5, 0)]) == (2, 2, 3))
+    w8(BSS + O_RAZE, 1)
+    got_rz = {}
+    for kind, r, nv in cs:
+        w8(COMBAT + 0x40, kind)
+        u = alloc(0x80); w32(u, UV); sight(u, r, nv)
+        got_rz[(kind, r, nv)] = call(A["csight"], eax=u)
+    w8(BSS + O_RAZE, 0)
+    check("csight: a raze (kind 1, raze flag) gets 3 x (3 + Vision), Night Vision or not",
+          got_rz == {(k, r, nv): 3 * r for k, r, nv in cs})
     w8(COMBAT + 0x40, 1)
     for y in range(H):
         for x in range(W):
@@ -3642,19 +4361,17 @@ def run_emulate(d, blobs, A, tables):
     w8(COMBAT + 0x40, 1)
     check("aispot: exploration site -> explored bit",
           [call(A["aispot"], eax=f, edx=3) for f in (fog_f, dark_f, 0)] == [1, 0, 0])
+    w8(BSS + O_RAZE, 1)
+    check("aispot: a raze (kind 1, raze flag) -> 1 everywhere",
+          [call(A["aispot"], eax=f, edx=3) for f in (fog_f, dark_f)] == [1, 1])
+    w8(BSS + O_RAZE, 0)
     w8(COMBAT + 0x40, 2)
-    frame = alloc(0x40) + 0x20                  # EvalBattle's ebp; [ebp-0xC] = ring index
     w8(DATA + 0x31, 1)                          # the AI now plays the seated player (Space, Auto)
-    w32(frame - 0xC, 0)
-    check("aispot: AI playing the seat, unit's own hex -> seen only",
-          [call(A["aispot"], eax=f, edx=3, ebp=frame) for f in (seen_f, fog_f, dark_f, 0)] == [1, 0, 0, 0])
-    w32(frame - 0xC, 3)
-    check("aispot: AI playing the seat, ring hexes never count",
-          call(A["aispot"], eax=seen_f, edx=3, ebp=frame) == 0)
+    check("aispot: AI playing the seat, open battle -> 1 everywhere",
+          [call(A["aispot"], eax=f, edx=3) for f in (seen_f, fog_f, dark_f)] == [1, 1, 1])
     w8(COMBAT + 0x40, 1)
-    w32(frame - 0xC, 0)
-    check("aispot: AI playing the seat inside a site -> seen, not merely explored",
-          [call(A["aispot"], eax=f, edx=3, ebp=frame) for f in (seen_f, fog_f)] == [1, 0])
+    check("aispot: AI playing the seat inside a site -> explored bit, as vanilla",
+          [call(A["aispot"], eax=f, edx=3) for f in (fog_f, dark_f)] == [1, 0])
     w8(COMBAT + 0x40, 2); w8(DATA + 0x31, 2)
     for f in (seen_f, fog_f, dark_f):
         w32(f, FV)
@@ -3747,7 +4464,10 @@ def run_emulate(d, blobs, A, tables):
     r_next = step()
     w8(F(11, 10) + 0x3C, 0xFF)
     r_free = step()
-    w8(F(16, 10) + 0x3C, 2)
+    w8(F(16, 10) + 0x3C, 2)                     # the destination (path[0]) is never scanned
+    r_dest = step()
+    w8(F(16, 10) + 0x3C, 0xFF)
+    w8(F(14, 10) + 0x3C, 2)
     r_seen = step()
     rocks = [(13, y) for y in range(5, 16)]
     for h in rocks:
@@ -3760,15 +4480,185 @@ def run_emulate(d, blobs, A, tables):
     w32(te, MOVETE_VMT)
     path([(16, 10), (11, 10)][1:])
     r_last = step()
-    w8(F(16, 10) + 0x3C, 0xFF)
+    w8(F(14, 10) + 0x3C, 0xFF)
     far = [(10 + k, 10) for k in range(SIGHT_MUL * 3 + 3, 0, -1)]
     path(far)
-    w8(F(far[0][0], 10) + 0x3C, 2)
+    w8(F(far[1][0], 10) + 0x3C, 2)
     r_far = step()
-    w8(F(far[0][0], 10) + 0x3C, 0xFF)
+    w8(F(far[1][0], 10) + 0x3C, 0xFF)
     check("stepchk: next hex occupied -> its player; free path -> go; occupied hex in sight -> stop; "
-          "behind rock, beyond sight, melee move or last step -> go",
-          (r_next, r_free, r_seen, r_behind, r_far, r_melee, r_last) == (2, 0xFF, 0, 0xFF, 0xFF, 0xFF, 0xFF))
+          "behind rock, beyond sight, the destination, melee move or last step -> go",
+          (r_next, r_free, r_seen, r_behind, r_far, r_dest, r_melee, r_last)
+          == (2, 0xFF, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF))
+    # 8. ddhs: each fogged hex's DrawFog merged into the depth-sorted object pass
+    reset()
+    for y in range(H):
+        for x in range(W):
+            w32(F(x, y) + 0x18, 1 << 2); w8(F(x, y) + 0x1A, 1)      # explored by player 3, seen
+    w8(M + 0xA5, 3); w8(M + 0xC8, 1); w8(M + 0xC9, 1); w8(M + 0x3C, 0); w8(M + 0x31, 0)
+    CAMX, CAMY, DEST = 0x1234, 0x567, 0x0DE57000
+    w32(M + 0x80, CAMX); w32(M + 0x84, CAMY)
+    VIEW = (2, 2, W - 6, H - 10)
+    for i, v in enumerate(VIEW):
+        w32(M + 0x94 + 4 * i, v)
+    hsmap = alloc(16); w32(hsmap, 0x7E57); w32(IAT_AOWHSMAP, hsmap)
+    LOGN, BAD = alloc(16), alloc(16)
+    LOGB = alloc(0x4000)
+    w32(cell(DRAWFOG_T), stub(
+        "push edx\nmov ecx, dword ptr [%#x]\nmov edx, dword ptr [eax + 0x98]\nshl edx, 8\n"
+        "or edx, dword ptr [eax + 0x94]\nor edx, 0x80000000\nmov dword ptr [ecx*4 + %#x], edx\n"
+        "inc dword ptr [%#x]\npop edx\ncmp dword ptr [eax + 0x9c], 1\njne bad\n"
+        "cmp dword ptr [eax + 0xa0], 1\njne bad\ncmp edx, %#x\njne bad\nret\n"
+        "bad:\nmov dword ptr [%#x], 1\nret" % (LOGN, LOGB, LOGN, DEST, BAD)))
+    w32(cell(DDHS_VAN_T), stub("mov dword ptr [%#x], 0xdd\nret" % LOGN))
+    SHOW = stub("cmp edx, %#x\njne bad\ncmp ecx, %#x\njne bad\ncmp dword ptr [esp + 4], %#x\njne bad\n"
+                "ok:\nmov ecx, dword ptr [%#x]\nmov dword ptr [ecx*4 + %#x], eax\ninc dword ptr [%#x]\n"
+                "ret 4\nbad:\nmov dword ptr [%#x], 1\njmp ok" % (CAMX, CAMY, DEST, LOGN, LOGB, LOGN, BAD))
+    PRIO = stub("mov eax, dword ptr [eax + 0x30]\nret")
+    PLAIN = alloc(0x100)                                     # a class that is not a decoration
+    for v in (DECOR["wall"][0], DECOR["fire"][0], DECOR["terr"][0], DECOR["iso"][0], PLAIN, DYNV):
+        w32(v + 0x8C, PRIO); w32(v + 0xA8, SHOW)
+
+    def hkey(x, y, row, col):                    # the engine's: layer 26, HXtoHP, a resource offset
+        return 0x68000000 + ((32 * y + 16 * (x & 1) + row) << 13) + 32 * x + 8 + col
+    info = {}
+
+    def dobj(vmt, key, home):
+        o = alloc(0x60)
+        w32(o, vmt); w32(o + 0x30, key & 0xFFFFFFFF)
+        w32(o + 4, home if isinstance(home, int) else F(*home))
+        info[o] = (vmt, key - (1 << 32) if key & 0x80000000 else key, home)
+        return o
+    fake_home = alloc(0x40); w8(fake_home + 0x10, 51); w8(fake_home + 0x11, 10)   # not a field
+    wl = dobj(DECOR["wall"][0], hkey(10, 11, 0x20, 0x10), (10, 11))      # seen wall
+    w2 = dobj(DECOR["wall"][0], hkey(20, 11, 0x20, 0x10), (20, 11))      # unseen wall
+    fi = dobj(DECOR["fire"][0], 0x6C000000, (30, 11))                     # unseen fire
+    tr = dobj(DECOR["terr"][0], hkey(40, 10, 0x17, 0x11), (40, 10))     # unseen tree
+    io = dobj(DECOR["iso"][0], hkey(50, 10, 0x20, 8), fake_home)          # [obj+4] not a field
+    un = dobj(PLAIN, hkey(12, 12, 0x28, 0x10), (12, 12))                  # a seen unit
+    gr = dobj(PLAIN, 0x28000000 + ((32 * 12) << 13), (12, 12))           # ground cover, layer 10
+    sh = dobj(PLAIN, 0x9C000000, (12, 12))                                # a shadow (negative)
+    ra = dobj(DYNV, hkey(45, 20, 0x20, 8), fake_home)    # cave rock, explored, unseen
+    rb = dobj(DYNV, hkey(35, 30, 0x20, 8), fake_home)    # cave rock, unexplored (uds draws nothing)
+    rc = dobj(DYNV, hkey(55, 20, 0x20, 8), fake_home)    # cave rock, seen
+    kids = {(10, 11): [wl], (10, 10): [wl], (10, 9): [wl], (11, 10): [wl],
+            (20, 11): [w2], (20, 10): [w2], (30, 11): [fi], (40, 10): [tr], (40, 9): [tr],
+            (50, 10): [io], (45, 20): [ra], (35, 30): [rb], (55, 20): [rc]}
+    for (x, y), objs in kids.items():
+        put(x, y, objs, dynamic=len(objs))
+    fogged = {(10, 10): "shade", (10, 9): "black", (20, 11): "shade", (20, 10): "shade",
+              (30, 11): "shade", (30, 10): "shade", (40, 10): "shade", (40, 9): "black",
+              (50, 10): "shade", (1, 1): "black",                         # (1, 1) is off view
+              (45, 20): "shade", (45, 19): "shade", (45, 21): "black",    # ra, behind it, in front
+              (35, 30): "black", (35, 29): "shade", (55, 19): "shade"}    # rb and behind it; behind rc
+    for (x, y), kind in fogged.items():
+        if kind == "black":
+            w32(F(x, y) + 0x18, 0)
+        w8(F(x, y) + 0x1A, 0)
+    drawn = [wl, w2, fi, tr, io, un, gr, sh, ra, rc]
+    items = sorted(((info[o][1], o) for o in drawn), key=lambda e: -e[0])   # the engine's order
+    LST, IT = alloc(0x20), alloc(8 * len(items))
+    for i, (k, o) in enumerate(items):
+        w32(IT + 8 * i, k & 0xFFFFFFFF); w32(IT + 8 * i + 4, o)
+    w32(LST + 0xC, len(items)); w32(LST + 0x14, IT)
+    old_list = r32(M + 0x20)
+    w32(M + 0x20, LST)
+
+    def seen_m(h):
+        return h not in fogged
+
+    def isfield(home):
+        return not isinstance(home, int)
+
+    def expl_m(h):
+        return fogged.get(h) != "black"
+
+    def kscan_m(h, mode):                        # 0 the hex itself, 1 a hex in front, 2 behind
+        k = FLOOR
+        for o in kids.get(h, []):
+            vmt, key, home = info[o]
+            if vmt == DYNV:
+                if expl_m(h):
+                    k = max(k, key)
+            elif mode == 1:
+                if vmt == DECOR["fire"][0]:
+                    k = max(k, key)
+            elif mode == 0 and not (isfield(home) and seen_m(home)):
+                k = max(k, key)
+        return k
+    floor, raised = [], []
+    for y in range(VIEW[1], VIEW[1] + VIEW[3]):
+        for par in (0, 1):
+            for x in range(VIEW[0], VIEW[0] + VIEW[2]):
+                if x & 1 != par or seen_m((x, y)):
+                    continue
+                k = kscan_m((x, y), 0)
+                for i, (dx, dy) in enumerate(DELTAS_ODD if x & 1 else DELTAS_EVEN):
+                    n = (x + dx, y + dy)
+                    if 0 <= n[0] < W and 0 <= n[1] < H and not seen_m(n):
+                        k = max(k, kscan_m(n, 1 if i < 3 else 2))
+                ent = 0x80000000 | x | y << 8
+                if k == FLOOR:
+                    floor.append(ent)
+                else:
+                    raised.append((k, ent))
+    raised.sort(key=lambda e: e[0])               # stable: generation order for equal keys
+    want, fdone, rp = [], False, 0
+    for k, o in reversed(items):
+        if not fdone and k > FLOOR:
+            want += floor; fdone = True
+        while rp < len(raised) and raised[rp][0] < k:
+            want.append(raised[rp][1]); rp += 1
+        want.append(o)
+    if not fdone:
+        want += floor
+    want += [e for _k, e in raised[rp:]]
+    w32(LOGN, 0); w32(BAD, 0); w8(BSS + O_DREW, 0)
+    call(A["ddhs"], eax=M, edx=DEST)
+    got = [r32(LOGB + 4 * i) for i in range(r32(LOGN))]
+    pos = lambda e: got.index(e) if e in got else -1
+    fh = lambda x, y: 0x80000000 | x | y << 8
+    check("ddhs: %d objects and %d fogged hexes drawn in the model's merged order" % (len(drawn), len(floor) + len(raised)),
+          got == want)
+    check("ddhs: a seen wall is drawn over the shade and the black of the hexes behind it",
+          -1 < pos(fh(10, 10)) < pos(wl) and -1 < pos(fh(10, 9)) < pos(wl))
+    check("ddhs: an unseen wall, an unseen tree, a fire (and the hex behind it) and an object whose "
+          "own hex is not a field stay under their fog",
+          pos(w2) < pos(fh(20, 10)) and pos(w2) < pos(fh(20, 11)) and pos(fi) < pos(fh(30, 11))
+          and pos(fi) < pos(fh(30, 10)) and pos(tr) < pos(fh(40, 10)) and pos(tr) < pos(fh(40, 9))
+          and pos(io) < pos(fh(50, 10)))
+    check("ddhs: an explored cave-rock hex nobody sees stays under its own fog and the fog and black "
+          "of the hexes around it; a seen one is drawn over the fog behind it; an unexplored one "
+          "raises nothing",
+          pos(ra) < pos(fh(45, 20)) and pos(ra) < pos(fh(45, 19)) and pos(ra) < pos(fh(45, 21))
+          and -1 < pos(fh(55, 19)) < pos(rc) and fh(35, 30) in floor and fh(35, 29) in floor)
+    check("ddhs: ground cover and shadows are drawn before the fog; nothing off the view is fogged",
+          pos(gr) < pos(fh(10, 10)) and pos(sh) < pos(fh(10, 10)) and fh(1, 1) not in got)
+    check("ddhs: DrawFog gets a 1 x 1 view and the surface, Show the camera and the surface; the view "
+          "is put back; drawfog skips once",
+          r32(BAD) == 0 and [r32(M + 0x94 + 4 * i) for i in range(4)] == list(VIEW)
+          and r8(BSS + O_DREW) == 1)
+    w32(LOGN, 0)
+    call(A["drawfog"], eax=M, edx=DEST)
+    n_skip = r32(LOGN)
+    call(A["drawfog"], eax=M, edx=DEST)
+    check("drawfog: skipped (mark cleared) after ddhs drew the fog, DrawFog on the next frame",
+          n_skip == 0 and r32(LOGN) == 1)
+    outs = []
+    for off, val in ((0xA5, 0xFF), (0x31, 1), (0xC9, 0), (0x3C, 2)):
+        old = r8(M + off)
+        w8(M + off, val); w32(LOGN, 0); w8(BSS + O_DREW, 1)
+        call(A["ddhs"], eax=M, edx=DEST)
+        outs.append(r32(LOGN) == 0xDD and r8(BSS + O_DREW) == 0)
+        w8(M + off, old)
+    w32(hsmap, 0); w32(LOGN, 0)
+    call(A["ddhs"], eax=M, edx=DEST)
+    outs.append(r32(LOGN) == 0xDD)
+    check("ddhs: vanilla DrawDynamicHS (and fog after the scene) for seat 0xFF, an invalid scene, "
+          "exploration off, the vanilla-uds flag, no AoWHSMap", all(outs))
+    w32(M + 0x20, old_list)
+    for i, v in enumerate((0, 0, W, H)):
+        w32(M + 0x94 + 4 * i, v)
     print("EMULATION %s" % ("PASSED" if not fails else "FAILED: " + "; ".join(fails)))
     return not fails
 
@@ -3790,7 +4680,7 @@ def clear_v2(argv):
         return
     P.kill_aow()
     d[o:o + 6] = van
-    open(P.TARGET, "wb").write(d)
+    P.write_atomic(P.TARGET, d)
     print("  v2 hook at %08X restored to vanilla" % va)
 
 
@@ -3820,7 +4710,7 @@ def main():
             shutil.copy2(P.TARGET, snap)
             print("snapshot: backups/AoWTCPCK.dpl.pre-tacticallos")
     run("build_tactical_los", hooks(), blobs, ZONE, INTERIOR, argv=argv,
-        reloc_ok=(VMT_UDS, CALC_SLOT, CANON_SLOT, CANOVER_SLOT))
+        reloc_ok=(VMT_UDS, CALC_SLOT, CANON_SLOT, CANOVER_SLOT, VMT_DDHS))
 
 
 if __name__ == "__main__":

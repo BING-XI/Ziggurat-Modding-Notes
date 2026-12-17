@@ -15,11 +15,12 @@ combat damage/terrain rendering; or unit-stacking/army mechanics.
 
 | Feature | Status | Owning script | Binary |
 |---|---|---|---|
-| Tactical group move — plan front-first, cluster around the clicked hex | applied 2026-09-24, v2 2026-10-15 | `build_group_move_tc.py` | AoWTCPCK.dpl |
+| Tactical group move — plan front-first, cluster around the clicked hex | applied 2026-09-24, v2 2026-10-15, v3 2026-11-29, v4 2026-12-04, v5 2026-12-07 | `build_group_move_tc.py` | AoWTCPCK.dpl |
 | World-map group move — plan front-first, pass over parties that are leaving | 🔨 APPLIED, UNTESTED (2026-09-25) | `build_group_move_map.py` | AoWEPACK.dpl |
 | Chasm & Sky — movement rows + Coast water-filter | 🔨 APPLIED, UNTESTED (v1 2026-07-24) · ✅ **v2 rows CONFIRMED WORKING (2026-09-21)** — Fly row fully open, Bridge column opened in the 5 walking-family tables | `build_chasm_sky_movement.py` | AoWEPACK.dpl |
 | Roads on Dirt; bridges on Chasm and Sky (5 new resources) | ✅ CONFIRMED WORKING (2026-09-21) — 1131 children | `build_hss_addresource.py` | Release/Release.hss |
 | Sky/Chasm bridges need land at both ends (the water rule), no chaining | 🔨 APPLIED, UNTESTED (2026-10-01) | `build_bridge_skychasm.py` | AoWEPACK.dpl |
+| AoWx battlefields for Sky, Clear Sky and Chasm (step 11) | applied 2026-11-21 | `build_skychasm_combat_art.py`, `build_skychasm_combat_tc.py`, `build_aowx_sky_render.py` | comb_res.pfs, Images, TCMaps, AoWTCPCK.dpl, AoWEPACK.dpl |
 | Chasm & Sky — editor palette (brushes + cross-level) | ✅ CONFIRMED WORKING (2026-07-24) | `build_deved_terrainpal.py` | AoWDevEd.exe |
 | Chasm & Sky — tile art, v2 grade | 🔨 APPLIED, UNTESTED (2026-07-30) | `build_chasm_sky_art.py` | Release/Release.hss |
 | Chasm & Sky — dense Sky variant 7 retired (barred pixels; owner: too busy) | applied 2026-10-03, editor loads it | `build_sky_dense_retire.py` | Release/Release.hss |
@@ -36,19 +37,22 @@ combat damage/terrain rendering; or unit-stacking/army mechanics.
 | Falling — a unit that loses flight over Sky/Chasm falls to the level below ((size+1)×2d10 physical per level); an airship's passengers fall when it is destroyed there, in battle or on the map; landing on enemies starts a battle (no retreat, inside the walls); losing footing on water / lava / mountain / Earth / Rock is 3d10 / 4d10 fire / 2d10 and a shunt, passengers of sunk ships included | applied 2026-10-27; battle and hazards 2026-10-28 | `build_flight_fall.py` | AoWEPACK.dpl + AoWTCPCK.dpl |
 | Terrain rolls draw from the synced RNG (3 sites) | 🔨 APPLIED, UNTESTED (2026-08-31) | `build_rng_lockstep.py` (owned by the RNG/core-engine doc; two of the three sites are caves this file covers) | AoWEPACK.dpl |
 | Ice Storm: Lava → Wasteland + per-proc gate | 🔨 APPLIED, UNTESTED — base redirect + 50% skip ✅ confirmed 2026-07-07. Since 2026-09-25 each proc **takes effect** 25% of the time (owner ruling; one byte, `0x5580DB4E` `je`→`jne`) | `build_icestorm_lava.py` — **⚠ never run `--apply` again**, see below; the rate flip is `build_icestorm_gate25.py` | AoWEPACK.dpl |
+| Fire Storm: desert hills (and other decor) burn and turn to lava; half of each cast's lava shimmers and reverts to desert, 25 % a turn | applied 2026-11-05 | `build_firestorm_lava.py` | AoWEPACK.dpl |
 | Raise Terrain: lava → 50% dirt, no mountain (surface) | ✅ CONFIRMED WORKING (2026-07-08) | `build_raiseterrain_lavadirt.py` | AoWEPACK.dpl |
 | Raise Terrain: mountain art matches underlying terrain | 🔨 BUILT, NOT APPLIED (2026-07-07) — premise disproved in-game the same day; cave address now foreign, see below | `build_raiseterrain_mtn.py` — shelved, do not apply as written | AoWEPACK.dpl (would-be) |
 | Raise Terrain underground → temporary Earth | 🔨 APPLIED, UNTESTED (2026-09-03) | `build_raiseterrain_ug_earth.py` | AoWEPACK.dpl |
 | Elemental terrain heal (Water/Air/Earth/Fire) | ✅ CONFIRMED WORKING (2026-08-30, v4) · 🔨 v6 Firmament (Earth excluded, Air included) APPLIED, UNTESTED (2026-09-06) | `build_waterheal.py` | AoWEPACK.dpl |
 | Fire heals fire units (226/228) | ✅ CONFIRMED WORKING (v1 2026-07-07, v2 2026-08-29) | `build_firefeed.py` | AoWEPACK.dpl + AoWz.exe |
 | Movement predictor fix (v1→v4) | 🔨 APPLIED, UNTESTED (2026-07-05) | `build_patch.py` — **⚠ never run `--apply`**, see below | AoWEPACK.dpl |
+| Party movement above 50: the Party panel, later turns of a planned path and the AI no longer read 50 | applied 2026-11-29 | `build_army_mp_cap.py` | AoWEPACK.dpl |
 | Path abilities: radius +1, 25% outer-ring proc | ✅ CONFIRMED WORKING (2026-07-08) | `build_path_outerring.py` | AoWEPACK.dpl |
 | Move-cost: Sandworm/tunneler faster on desert | SPECULATIVE — feasible (85%/75%), not built | none written | — |
 | Earth/Rock block sight; v6 snapshot keeps fog counts balanced across terrain edits | v6 applied 2026-10-04 | `build_los_terrain.py` | AoWEPACK.dpl |
 | Earth/Rock brush on surface Water/Ice replaces the water hexagon (was a crash) | applied 2026-10-04 | `build_isohex_replace.py` | HSEPack.dpl |
-| Move-cost: Snow/Desert +1 for walkers; Frostlings on Snow, Azracs on Desert at the Grass cost | 🔨 APPLIED, UNTESTED (2026-09-27) | `build_race_terrain_move.py` | AoWEPACK.dpl |
+| Move-cost: Snow/Desert +1 for walkers; Frostlings and Snow Concealment on Snow, Azracs and Desert Concealment on Desert at the Grass cost | 🔨 APPLIED, UNTESTED (2026-09-27; Concealments 2026-11-09) | `build_race_terrain_move.py` | AoWEPACK.dpl |
 | Haste: +8 maximum movement points; its 1-off-each-hex block is skipped | applied 2026-10-19 | `build_haste_moves.py` (record: `04-spells-modded.md`, "Haste") | AoWEPACK.dpl |
 | Wheeled (`0xC0`): a road hex costs 2, not 3; no stacking with Enchanted Roads | applied 2026-10-19 | `build_wheeled.py` (record: `03-abilities-added.md`, "Wheeled") | AoWEPACK.dpl |
+| A bridge over water is bare water to the Undead while Sanctify Rivers stands | applied 2026-12-15 | `build_sanctify_rivers.py` (record: `05-spells-added.md`, "Life/Water: Sanctify Rivers — as built") | AoWEPACK.dpl |
 
 ## Reference: terrain, overlay and hex geometry
 
@@ -439,15 +443,7 @@ re-create the source `.bmp` set before this script can ever be re-run.
 tuning knob: max-pooling the 256×256 source by 2 still packed ~33 stars per hex and flattened the
 artwork's 4-point diffraction sparkles into shapeless 2×2 blocks.
 
-**v2 — two different pipelines, one per terrain.** Sky (`0xE`) separates the two frequency bands
-v1 conflated: a **nebula** layer (source downscaled 8×, blurred, sampled back magnified so even
-the brightest source star spreads to +3 value — the dust disappears by construction; normalised
-per tile to one fixed hue/contrast, or the field reads as a quilt of 8 differently-lit stamps)
-plus **stars** stamped from the local maxima of the *original* art at native size with their
-painted spikes, 1–5 per hex at hashed, jittered positions (a fixed count per hex draws a visible
-grid). **Variant mix 85/15** (user's call): `GetRndResource` picks the 8 variants with equal
-weight, so one slot (12.5%, closest to 15% obtainable) keeps the full v1 dense-starfield recipe,
-plus 2 stamped crosses so the two designs read as related. **Retired 2026-10-03**: the dense tile carried horizontal bars and the owner judged it too busy; `build_sky_dense_retire.py` re-skins variant 7 in place with variant 5 rotated 180° (`--undo` restores the embedded original). Chasm (`0xB`) is **no longer a
+**Sky's v2 starfield pictures were replaced by AoWx's on 2026-11-19** (§9 below; the v2 tiles are embedded in `build_aowx_sky_art.py` for its `--undo`). Chasm (`0xB`) is **no longer a
 starfield** (user: it should read as *a very deeply darkened sea*): the 16 shipped surface-water
 tiles (`H_Wa2.BMP`, ids 140–155 of `Waterhex.ILB`) are copied 1:1 with no resampling, then
 re-graded around a very low base that **expands** detail rather than the v1 `floor+slope·V` form,
@@ -617,6 +613,8 @@ Walking, Forestry, CaveCrawl, Mountaineer and Tunnel. There was simply no road r
 `0xC`. Five records were cloned (donors chosen by the owner): Wasteland road → **Dirt road**;
 CaveWater engine + hexagon bridges → **Chasm**; Water engine + hexagon bridges → **Sky**. Each new
 record gets a fresh resource id (tag 1, the guid maps store), so no existing map is touched.
+Since 2026-11-21 Construct's Build Roads lays the Dirt road too, on every level (`build_roads_underground.py`,
+`10-ai-and-structures.md` §20): removing the Dirt record would make that order raise "Build Road Failure".
 
 ⚠ **Road and bridge art is embedded in the resource, not in `Images/`.** Tag 8 is a whole ILB
 (`\x04ILB`, ~6.6 KB); the Desert road record is 6724 bytes and is almost entirely art. There is no
@@ -802,6 +800,226 @@ and is untouched. Everything was verified in the live editor on the owner's Firm
 Reusable: `re_tools/hexfield.py` renders a hex field in the engine's draw order and rule table, and
 `--preview OUT.png` uses it to show current vs new before applying. Tunables (fade radii, curtain
 length) sit at the top of the script; re-running re-tunes in place.
+Dry run under later scripts (2026-11-29): hook W holds `build_sky_waterfalls.py`'s `jmp SHORE2` (→ `build_aowx_sky_edges.py`'s SHORE → CAVE W) and the VMT slot its SHOWCW (→ CAVE S); the verifier follows those links and strips the later images (including `build_stygia_tint.py`'s) in memory, so it reports every site and ILB "same", and `--apply`/`--undo` refuse until those scripts are undone.
+
+### 9. AoWx's animated Sky, Clear Sky and Chasm (2026-11-19)
+
+Owner: "pull in AoWx's graphics for sky and chasm terrains" — Sky takes AoWx 1.37.433's night look,
+Clear Sky comes in as a second Sky, Chasm takes AoWx's look toned to "just a dark black pit" with its
+lightning less frequent, and the Firmament follows AoWx's method. Rendered live in AoWzEd and in
+AoWz.exe on a hidden display (test copy, then the live files compared byte for byte).
+
+| script | target | what |
+|---|---|---|
+| `build_aowx_sky_art.py` | `Release.hss` | the 8 Sky hexagons get AoWx's pictures (tile library swapped whole, same length); AoWx's 4 Clear Sky hexagons appended verbatim (terrain 0x0E, guids `0x5A1B0001..4`, edit id 11, grid slots 74–77) |
+| `build_aowx_sky_render.py` | `AoWEPACK.dpl` | AoWx's renderer, relocated into `build_sky_parallax.py`'s slot (replaces it) |
+| `build_clear_sky_brush.py` | `HSEPack.dpl` + `AoWEPACK.dpl` | Sky and Clear Sky kept apart by the variant pick, the editor flag and the same-terrain repaint |
+| `build_deved_clearsky_btn.py` | `AoWDevEd.exe` → `AoWzEd.exe` | a Clear Sky palette button (Surface and Underground tabs, after Chasm) |
+| `zig_hsm.py` (Zig Modding Tools) | map generator | `Registry` keeps Clear Sky out of Sky's variants; `variants(CLEAR_SKY)` (0x8E) lists them |
+
+AoWx's own data and code come from `Modding Resources/Inioch/aowx_sky/` (`re_tools/aowx_sky_extract.py`,
+sha256 manifest), not published.
+
+**How AoWx draws them.** The tiles are keys. AoWx hooks `TAoWHSMap.DrawDynamicScene`'s entry (as
+the parallax did) and, for every visible terrain-0x0E / 0x0B hex, repaints each pixel that still equals
+one of its 27 key pictures at that position (8 Sky, 4 Clear Sky, 15 Chasm; the match decides the type,
+not the guid):
+- base = the key pixel; Sky's bright pixels twinkle (a table at a hashed per-pixel phase; Ziggurat
+  slowed it, "Star twinkle" below);
+- the level below blended in at 48/256 (Sky), 160/256 (Clear Sky), 0 (Chasm);
+- clouds: two octaves of a 256×256 tileable noise, each drifting its own way (time from
+  `winmm!timeGetTime` through HSEPack's import slot `0x55630988`), alpha from a per-type curve, cached
+  per 4×2 px block;
+- Chasm instead: pulled toward a nebula colour where the noise is low, darkened where it is high, and
+  two crack layers from a second 256×256 texture gated by a flicker table (the lightning).
+Pixels that are not keys are left: Ziggurat's curtains, fades and rims. AoWx's boundary handlers (Sky
+beside Chasm or Clear Sky; water shores beside a void) unmix a fade pixel into its two key colours and
+re-render both; they act on AoWx's transition pictures (step 10).
+
+**The level below** is the parallax machinery AoWx took over: level L shows `twin_strict(L, down)`
+rendered through the engine's own scene path in 15×15-hex chunks at 0.6 size (no armies, no map
+border), folded into a tile that wraps in x and y and scrolls at 1/4 of the view. While the level below
+holds Sky, the one below that is rendered first and shows through its Sky, up to 3 deep. No haze. The
+cache is rebuilt on a level change, a map or format change, and after any 2 s without a frame. Facts
+carried over from the parallax (2026-10-15): the sprite clipper drops a few rows of any sprite that
+starts above the clip top, so off-screen chunks render with a 64 px border that is thrown away; a hand-
+built 0x3C-byte surface record (`GFXE.TDIB16Surface.Lock`'s layout) over any buffer works with
+`DrawStaticHS` and every `Show`; flat terrain is in the static list (`[map+0x1C]`), mountains, forests,
+structures and the water's shore pass in the dynamic one (`[map+0x20]`); after the off-screen render the
+seven view fields are restored and `UpdateStaticScene` / `UpdateDynamicScene` (map vmt `+0xD8` / `+0xDC`)
+rebuild both lists.
+
+**The port.** AoWx's renderer (`SKY2` cave, boundary handlers, a hexagon test) is AoWx's machine code,
+relocated: capstone walks every instruction and rewrites each rel32 branch, `[ebp+VA]` displacement and
+PIC anchor that points into a moved block; any other absolute in cave space must be on a keep list (the
+map global, one IAT slot) or the build aborts (224 operands rewritten, each checked against the
+disassembly). The glue (level choice, cache, driver, tick) and the rebuild (the parallax's, with AoWx's
+three changes) are Ziggurat's. Ziggurat's changes to AoWx's data: Chasm nebula colour (11,8,17) →
+(3,6,4), crack flash (24,30,31) → (16,32,18), crack glow (18,24,27) → (12,25,14) (RGB565 channels), flicker
+baseline 30 → 10, flicker table 64 → 128 entries with one flash (AoWx: two), so a crack flashes half as
+often; the owner approved this look. Tunables at the top of `build_aowx_sky_render.py`.
+
+**Star twinkle** (owner, 2026-12-06: too many stars lit at once; "cycle four times as slowly, with
+twice as long of the cycle spent in the dimmed/invisible state"). A Sky star pixel (565 `r + g/2 + b`
+≥ 44) is scaled by a table at index `((x>>1)*7 + (y>>1)*13 + t/60 ms) & 63`. AoWx's 64 entries are 255
+with one cosine dip to 65 (half-width 9 entries): a 3.84 s cycle, dimmed for 27 % of it (below half
+brightness 11 %). Ziggurat's 256-entry table (tables `+0x800`, `0x55856800`) at the same 60 ms step:
+15.36 s, dip half-width 72 entries, dimmed 54 % (below half 22 %), same depth. The phase multipliers
+become 28 and 52, so each star keeps AoWx's phase and the pattern runs four times as slowly with
+smooth 60 ms steps; `and eax,0x3F` becomes `movzx eax,al` (`0x558548AF..0x558548C9`, same lengths,
+7 bytes differ). Clear Sky never twinkles (map or battle); a battle on Sky does (pass 1). `--apply`
+rewrites the earlier builds in place and only up to `0x55886000`, the end of the renderer's code.
+
+**Clear Sky** is not a terrain id. It is terrain 0x0E (Sky's movement, rules and transitions) with its
+own 4 pictures. The engine's variant pick (`TMORTerrainControl.GetRndResource`, `Place`'s fallback) chooses
+among all of a terrain's resources, so `build_clear_sky_brush.py` filters terrain 0x0E by a flag the
+editor sets: the Clear Sky button sends pseudo-terrain 0x8E, `THSMEdit.SelectChangeTerrain` /
+`SelectClearTerrain` turn it into 0x0E with the flag on, any other button clears it. Painting 0x0E over
+0x0E normally does nothing; while the editor places terrain, a hex whose kind differs from the brush is
+repainted — in HSEPack's `TAbstractHexagon.ChangeTerrain` and in AoWEPACK's `TAoWHexagon.ChangeTerrain`
+override (vmt `+0x9C`), which is the one land hexagons run (found when only the HSEPack hook was in:
+the Sky brush left Clear Sky alone). In the game nothing sets the flag. Checked in the test copy:
+73 hexes painted with the Sky brush got only Sky pictures; a Clear Sky patch half repainted with Sky
+came back 32 Sky / 42 Clear Sky as painted.
+
+Couplings and order (also in each docstring):
+- after the Sky pictures change, `build_stygia_tint.py --undo`, `build_skychasm_edges.py --apply`
+  (its fades and curtain tips take the first Sky tile's colours), `build_stygia_tint.py --apply`;
+- `build_sky_dense_retire.py` owned Sky variant 7: while the AoWx pictures are in, its dry run reports "retired (superseded)" (it finds the variants by guid 0x18–0x1F, since the Clear Sky hexagons are terrain 0x0E too, and checks that `build_aowx_sky_art.py --undo` would leave its tile) and its `--undo` refuses (2026-11-29);
+- `build_deved_newmapgen.py`'s re-apply truncates `AoWDevEd.exe` at `.nmg`: undo the button first;
+- the parallax returns with `build_aowx_sky_render.py --undo` then `build_sky_parallax.py --apply`.
+Unproven: the per-frame cost on a full-screen Sky view in a long game; the game's view was checked on
+the Surface only (the Firmament in the editor).
+
+### 10. AoWx's soft edges between voids and on water shores (2026-11-19)
+
+Owner: "Yes, port the edges". `build_aowx_sky_edges.py` (`AoWEPACK.dpl` + `HEXTRANS` / `Waterhex` /
+`IceHex.ILB` and their `_` twins). Rendered in AoWzEd and AoWz.exe on a hidden display (test copy, then
+live compared byte for byte); the second pass checked by switching its call off in the copy.
+
+- **Void edges.** Sky, Clear Sky and Chasm used to compare equal in CAVE R's remap and meet in a hard
+  zigzag. A cave in front of CAVE R (hook `0x5579AA92`) now emits a transition where two different
+  void kinds meet: base by (this, neighbour) Sky>Clear `0x7F`, Sky>Chasm `0x70`, Clear>Sky `0x7C`,
+  Clear>Chasm `0x76`, Chasm>Sky `0x73`, Chasm>Clear `0x79`, + edge 0..2; +`0x7C` (the second set,
+  HEXTRANS 236–253) when one of four hexes around the neighbour is cliff-land, where step 8's rims and
+  curtains hang. The pictures (HEXTRANS 112–129, 236–253) are AoWx's, blends of the two tiles' key
+  colours, so the renderer unmixes and animates both sides. A hex's own kind comes from its resource
+  guid, a neighbour's from the hexagon object on its field (Clear Sky = guid `0x5A1B….` or
+  `0x00AA0E02`).
+- **Water shores.** A Clear Sky side gets its own shore base `0xE0` (hook `0x5579AE30` in front of
+  CAVE W). A Water hex with any void side draws AoWx's wedges instead of step 7's dissolves (hook
+  `0x5579B1C1`): per void side d, Waterhex `0x140 + 0x30·d + 0x10·(k−1) + 4·left + right` (k, left,
+  right = the kinds 1 Sky / 2 Chasm / 3 Clear Sky of side d and its two neighbouring sides), land sides
+  their lone-edge piece. Then the renderer runs a second pass over Water hexes with a void side
+  (`0x55778A6A` → call `build_los_terrain.py`'s `dds`, then the core with pass 2), which blends the
+  hex's edge into the void per pixel. Without it a water hex inside Sky kept a hard hexagon outline.
+- Since 2026-11-26 Water and Ice sides toward a void draw step 12's edges and waterfalls instead of the
+  wedges, the second pass and the dissolves below.
+- **Ice** keeps vanilla's piece draw and step 7's dissolves toward Sky and Chasm; toward Clear Sky it
+  draws AoWx's ice shelf pieces (IceHex 224–255). A dissolve into the Clear Sky tile was tried first and
+  showed a bright cyan band: Ice hexes are drawn after the renderer's first pass and the second skips
+  them, so the tile's flat light blue stayed beside the see-through Clear Sky.
+- Left out: AoWx's cross-level water/ice pairs ("ztwin": hook `0x5579AE6A`, HEXTRANS 130–168,
+  Waterhex/IceHex 544–591). Moved: AoWx's wedges 256–543 sit at 320–607 (256–307 are
+  `build_stygia_tint.py`'s twins). Zoomed out, the halved pictures draw static (the renderer keys on
+  full-size pixels).
+
+Couplings: undo `build_aowx_sky_edges.py` before undoing or re-running `build_chasm_sky_transitions.py`,
+`build_skychasm_edges.py`, `build_los_terrain.py`, `build_stygia_tint.py` or `build_aowx_sky_render.py`
+(their hook sites hold its jumps; its images follow theirs at the ILB tails), and re-apply it after.
+Unproven: the second pass's per-frame cost on a map with many water hexes beside Sky; under Blessing
+of Stygia the tinted water is not blended into the void (the pass keys on untinted water).
+
+### 11. AoWx's battlefields for Sky, Clear Sky and Chasm (2026-11-21)
+
+Owner: port AoWx 1.37.426's "new combat maps for sky/clear sky/chasm"; Clear Sky battles look like
+Clear Sky; AoWx's bridge maps too; layout "Per-region". Launch-proved in a hidden test copy.
+
+| script | target | what |
+|---|---|---|
+| `build_skychasm_combat_art.py` | `Images/`, `comb_res.pfs`, `TCMaps/` | AoWx's `SKYHEX00` / `CHSHEX00` / `SKYANM00` / `CHSANM00.ILB`; `comb_res.pfs` records `0x245` Sky / `0x246` Chasm (water-hexagon resources, class `0x220598`, guids `0x00AA0E01` / `0x00AA0B01`, terrain `0x0E` / `0x0B`); `TCMaps/BrSk?000.hsm`, `BrCh?000.hsm` |
+| `build_skychasm_combat_tc.py` | `AoWTCPCK.dpl` | the renderer called from the combat map's draw (pass 1, or 3 on Clear Sky), the Clear Sky test at `RandomMap`, the bridge template name |
+| `build_aowx_sky_render.py` | `AoWEPACK.dpl` | 7 bytes in place: AoWx's Clear Sky flag test reads the pass instead (`0x558546AB`) |
+
+- **How a battle gets them.** `TRndTacHsm.RandomMap` paints each of the seven world hexes' terrain onto
+  its region; the combat map then places the water-hexagon resource registered for that terrain
+  (tag 7). Vanilla `comb_res.pfs` had none for `0x0B` / `0x0E`; with the two records, Sky and Chasm
+  regions get them with no code change. Their base frames 140–155 are the world-map renderer's key
+  pictures (Sky keys 0–7, Chasm keys 12–26), so the renderer, called once per frame from
+  `TAoWCombatMap.DrawDynamicScene`'s prologue, animates them as on the world map (Ziggurat's toned
+  Chasm). In combat it has no level below (`glue_below` returns nothing for a non-zero pass).
+- **Clear Sky** is terrain `0x0E` too. At `RandomMap` the centre hex's hexagons are searched for a Clear
+  Sky guid (`0x5A1Bxxxx` or `0x00AA0E02`); the answer goes to AoWTCPCK BSS `0x46CD00` and the draw
+  call passes 3 instead of 1, which shows Sky key pixels as the Clear Sky pictures. AoWx keeps that
+  flag in AoWEPACK BSS `0x558FAF30`, which is `build_shipyard_income.py`'s here.
+- **Layout.** AoWx also turns every region Sky/Chasm when the centre is Sky/Chasm, and a Sky/Chasm
+  neighbour of a land battle into the centre's land (hooks `0x42477A` / `0x424818`, as vanilla does for
+  Water). Not ported: each region keeps its own terrain, and only flyers move on a Sky/Chasm region.
+- **Bridges.** A bridge over Sky/Chasm used the water bridge map (`Br` + `Wa`); it now loads `BrSk` /
+  `BrCh`, which are the `BrWa` maps with the water hexagon's guid swapped (AoWx's are exactly that).
+- Seams between a Sky/Chasm region and land use AoWx's shore pictures in those libraries; they are not
+  keys, so they stay as drawn. On Clear Sky the seam is Sky-coloured (purple-blue), and the battlefield's
+  outer border shows dark specks from the same pictures; AoWx's own Clear Sky battles show the same.
+
+Couplings: `build_skychasm_combat_tc.py` calls `build_aowx_sky_render.py`'s `SKY2_CORE` `0x5585402A`
+(checked at run time by the core's prologue): undo it before re-laying out the renderer. The six bridge
+maps ship through `mod_manifest.py`'s `SHIP_ALSO`. Unproven: the renderer's per-frame cost in a long
+battle.
+
+### 12. Waterfalls into Sky and Chasm (2026-11-26; v3 2026-11-27)
+
+Owner: rivers and lakes across the sky looked unfinished where they met it (step 10's wedges and second
+pass for Water, step 8's dissolves for Ice: a soft, dark, jagged outline). An earth rim like the islands'
+was built offline and ruled out ("water and ice shouldn't get an earth rim, they need to either fade or
+get a waterfall. I favour waterfall"), then: "make it fade for cave water into sky (as present), and
+waterfall for surface water into sky. Both should waterfall into Chasm". `build_sky_waterfalls.py`
+(`AoWEPACK.dpl` + `Waterhex` / `IceHex` / `HEXTRANS.ILB` and their `_` twins). Not seen in game: judged on
+its `--preview` renders. v1 (foam brinks tracing the hex sides, opaque white falls) drew "water edge way
+too blatantly hexagonal" and "waterfall too pixel-art"; a v2 prototype that filled the notches between
+hex edges "doesn't look hexagonal enough. You need to imitate how the base game does terrain hex
+transitions more". v3 was approved on previews ("Edges look right", "Falls are right") and applied
+2026-11-28 over v1 (same hooks; slot and images rewritten).
+
+- **Edges as vanilla's land-land transitions.** HEXTRANS `T*16+6+d+3r`, measured over the middle of each
+  edge: the lower hex's terrain reaches 1–4 px past the edge, then a stipple of single pixels to about
+  +6, wrapping round the vertices; three variants per side. On each side of a Water or Ice hex facing a
+  void, the water now reaches 2.3 ± 1.5 px past the edge (distance to the edge segment, so convex corners
+  round off), then a 4 px stipple fringe, with a light rim baked in just inside the ragged outline.
+  Opaque texture (image `0x8C`), Waterhex/IceHex `0x260 + 3·(d−1) + v`, v = (r + d) mod 3 with r
+  ShowDynamic's own per-hex variant (`(self >> 8) & 3`, 3 → 0).
+- **Falls** under each lower side (SE, S, SW) facing a void: translucent Sprite16 layers (type 22, draw
+  mode `0x102` at 10–50 %; ice 17–100 %), "slow, misty and understated": a glassy sheet at 26–40 % with
+  soft broad streaks that breaks into mist and fades by about 50 px. Water's is animated, 16 frames, 1 px
+  of fall per frame, one every 120 ms (`timeGetTime`); Ice's is still (icicles). One colour set for every
+  void (colour-corrected over the Sky's mean). Drawn before the edges, which cover their top, so one fall
+  set serves every variant. Each pixel column has one owner (SE columns 33–46, S 15–32, SW 1–14): the
+  tile-overlap columns drawn twice showed as bright lines. A fall is cut into 32 slices by conditions on
+  hexes: void (Sky, Chasm or a clump) for every hex a slice's pixels lie in or cross, and for SE's last
+  five columns and SW's first, water / not water on the NE / NW neighbour: a water neighbour carries the
+  curtain on with its own S fall, so the end stays hard; otherwise it fades out over 4 px.
+- **Land sides keep vanilla's pieces.** On entry the void bits leave the land mask `[hex+0x14]` (saved in
+  ShowDynamic's unused frame byte `[ebp-0x20]`), vanilla draws the pieces for the land-only mask, and the
+  epilogue (`0x5579B546`) puts the bits back and draws falls, then edges. No wedge, dissolve or sand piece
+  is drawn on a void side; step 10's wedge cave and second pass stay in the file, unreached.
+- **Floating clumps.** Decor on a Sky hex publishes its land terrain into the field, so water beside one
+  drew a sand or snow bank into the clump's hex (the beige and grey arcs under Groll's clumps). A land
+  neighbour whose own hexagon is Sky or Chasm (`ClassID` `0x20152`, `TMapObject.GetTerrain`) now gets shore
+  code `0xA1` (a void code) in `UpdateTransitions`; the fall slices count such hexes as void, and no edge
+  is drawn into a clump above (that hex is drawn before the water, so the edge would cut across it).
+- **Cave Water** is a static hexagon, drawn once into the background, so its fall into Chasm is frame 0 of
+  the same fall: the Chasm hex below draws the water's edge on its lower side (HEXTRANS `0xDC+d`, one
+  variant, in place of step 8's dissolve `0xB3+d`) and every Chasm hex draws its alpha slices of the
+  falls reaching it, after CAVE S (TAoWHexagon's VMT `Show` slot points at `SHOWCW`, which calls CAVE S
+  first); a pixel in two tiles goes to the later-drawn hex, and the fall leaves out the edge's pixels.
+  Cave Water into Sky keeps step 8's dissolve, its upper edges toward Chasm keep theirs, and Cave Ice is
+  unchanged.
+- `re_tools/hexfield.py` reads, writes and decodes type-22 records since v3 (`alpha_record`).
+
+Couplings: undo `build_sky_waterfalls.py` before undoing or re-running `build_aowx_sky_edges.py`,
+`build_skychasm_edges.py`, `build_chasm_sky_transitions.py`, `build_los_terrain.py` or
+`build_stygia_tint.py` (its hooks sit on their sites, its images follow theirs at the ILB tails); re-apply
+it after. Unproven: the per-frame cost of the slice checks on a screen full of water beside Sky; the alpha
+layers of Cave Water's fall in the static scene under AoWx's per-pixel Chasm renderer.
 
 #### Raise Terrain: lava → 50% dirt, no mountain — `build_raiseterrain_lavadirt.py`
 
@@ -852,6 +1070,39 @@ against its own recorded originals, which no longer match, and correctly aborts
 underground below for the full coupling and the required undo order. No automated `--undo`, and no
 `.pre-rtlavadirt` snapshot survives — surgical revert only, and only *after*
 Raise Terrain UG Earth has been undone first (same ordering rule).
+
+## Fire Storm: hills burn, half the lava is temporary
+
+`build_scripts/build_firestorm_lava.py`, applied 2026-11-05 (owner's design the same day).
+Addresses, caves and `--undo` are in its docstring.
+
+- Fire Storm's terrain step (`TFireStorm.UpdateStorm` frame `0x14`, `ChangeTerrainEx` radius 2) still
+  runs the orphan helper `0x5580BE74`: Ice → Water, CaveIce → CaveWater, Desert → Lava at 75 % where
+  no army stands.
+- **Why hills blocked it:** a hill is a `TTerrainMO` (overlay 2). `TTerrainMO.CanChangeTerrain`
+  (HSEPack `0x556167D4`) refuses a terrain it has no resource for, and no hill has lava art, so the
+  validate pass rolled the hex back to desert.
+- **Now:** a desert hex that rolled lava and was refused, with no army, no structure and no mountain
+  (overlay 0, which `ClearTerrain`'s message `0x10` would free), has its decor burnt by
+  `THSMap.ClearTerrain` (terrain −1), then becomes lava through map VMT `+0xD0` — Level Terrain's two
+  steps. Hills, the Large Skeleton and any other refusing decor burn. Roads never refuse
+  (`THexagonSprite.CanChangeTerrain`). The hill does not return when the lava reverts.
+- **Temporary lava:** each hex the cast turned to lava rolls d2; on 0 it gets a `TFrozenWaterHS`
+  marker, `+0x0D` the caster (`[storm+0x3C]`), `+0x0E`/`+0x0F` = Desert/Lava. The marker has no
+  duration: at each of the caster's turn starts (`NewTurn`, hooked at `0x55764B98`) it rolls d4 and
+  on 0 Grip of Winter's `C_MELT` restores Desert. Anything else that changes the hex frees the marker
+  through `C_HSTC`, which makes that change permanent. Every other marker keeps vanilla's countdown.
+- **The shimmer:** Grip of Winter's Show gate hides land markers, so `E_SHOW` is chained into the
+  `TFrozenWaterHS` Show slot in front of Awaken Volcano's entry and draws vanilla's shimmer for 2/9
+  markers only. 2/9 is unique to this feature.
+- **RNG:** P1 SYNCED through `rng_sync` (d2 `0x558E013F`, d4 `0x558E01C3`).
+- **Couplings (undo order):** undo this before `build_awaken_volcano.py` (whose `--undo` refuses while
+  the Show chain is there) and before `build_gripofwinter.py` (its melt, free and save caves do the
+  revert).
+- Unproven: the redraw of a 2-hex hill's surviving half, and the shimmer drawn over lava. A defeated
+  caster has no turn, so that player's temporary lava stays for good.
+- Side fix: the orphan wrapper at `0x557CD4F0` ended in a plain `ret`, leaving one dword per hex on
+  `ChangeTerrainEx`'s stack (harmless only because its frame resets `esp`). `E_CB` ends in `ret 4`.
 
 ## Raise Terrain underground: Dirt → temporary Earth
 
@@ -1257,23 +1508,63 @@ guy in front is blocking me".
   empty path (`GetMoveLoc` and `TXYLList.Get` are bounds-checked).
 - **Reach:** a unit that can't reach its hex this round is re-planned to the farthest hex it can,
   using an inline copy of `MovePointsToPos`.
+- **A unit that cannot step stays, and blocks (v3, 2026-11-29):** owner's report: "Sometimes about
+  3 units will get left out and end up not moving." A box selection keeps units with no movement
+  left, or too little for the first hex of their route. v2 planned them like any other unit, so
+  vanilla's `CalculateMovePath` marked each one's hex "being vacated" for every later unit, and the
+  pass-through cave let later routes cross it. The engine never moves such a unit
+  (`SetupMultiTCUnitMove` skips it, `TCombatMoveTE.Setup` refuses it). Every unit routed through its
+  hex stopped behind it, before its first step when `stepchk` saw the hex ahead, and the units
+  routed through those units' hexes stopped too. `c_reach`, now its own cave, answers whether the
+  unit moves: not with movement ≤ 0, not when `MovePointsToPos` stops at the start, not when the
+  re-plan to its farthest reachable hex finds no route. Such a unit gets an empty path and its hex
+  counts as taken. Later units route around it and never end on it, and a stuck first unit leaves
+  the clicked hex to the next one. Vanilla never had the chain: there nobody walked through a
+  group-mate's hex. The group preview no longer draws a path for a unit that will not move.
 - **Execution order:** the click reorders the selection to the plan order and skips vanilla's
   re-sort.
 - **Inioch's two fixes, re-caved:** a hex a group-mate is leaving can be walked through, while a
   reserved destination blocks transit. A starting hex costs its real terrain cost, within vanilla's
   bounds (terrain 0–15, overlay −1–14).
+- **Reserved destinations bar routes (v5, 2026-12-07):** owner's reports: "The bug also happens
+  when all units have movement points available" (v4) and, after v4, "Group movement orders are
+  still bugged in combat with some not moving". Watched read-only in his PBEM battle (Broken Bow,
+  eight Halflings at 24–27 movement): the executed plan sent two units to the clicked hex and two
+  each to two others, and the last five routes crossed or ended on an earlier unit's destination.
+  Two units with full movement stood still, because an earlier unit already stood on their route
+  when their turn came (`stepchk` stopped them before their first step). The rule "a reserved
+  destination blocks transit" had never worked on an empty hex since v1: the pathfinder
+  (`ProcessHexagon` `0x5574570A`, `CalculatePathEx` `0x55746210`) asks a hex's objects only when
+  its movement flag `0x2000` (`[field+0x19]` bit `0x20`) is set, and a hex holding only a marker
+  never has it. Reach cuts then landed on reserved hexes, which gave the duplicate destinations.
+  v4 pointed the marker's `UpdateMapField` (VMT `+0xEC`, `0x43122C`) at a cave that sets the flag,
+  but that cave never runs: the engine recomputes a hex's flags only at map set-up and for multi-hex
+  objects, and placing or freeing a marker (`TSingleHS.PlaceHX`, `TMapField.AddHS`/`RemoveHS`) calls
+  neither. v5 restores that slot and adds `c_calc`, which wraps both of the planner's
+  `CalculateMovePath` calls: it sets `0x2000` on every destination hex recorded so far that lacks
+  it, calls, and clears the bit again. Hidden-copy test (Igor's Folly, five Dwarves): with the old
+  call sites poked back, 8 of 10 targets gave a crossing route and 4 a duplicate destination; with
+  v5, none of the 10. Two executed v5 moves put every unit on its planned hex. A later unit walled
+  in by earlier units' destinations gets no route to that hex and tries the next; with none left
+  it stays.
 - **Blocked at execution:** "stop where blocked" is vanilla's own step code: `TCombatMoveTE.DefaultMove`
   ends a move when its next hex is occupied (`TAoWMapField.GetPlayer` at `0x408E5A`). Since
   2026-10-25 `build_tactical_los.py`'s `stepchk` holds that call and also ends a plain move when the
   mover sees its route blocked further on, its destination excepted (`11-engine-internals.md`).
 
 **Sites:** hooks `0x41E7F7` (preview), `0x41E2B0` (click) and `0x41E43A` (confirm), the last two call-retargets; sort byte `0x40F81C`;
-VMT slots `0x412DDC` and `0x431214` (`.reloc` kept); starting-hex cost `0x42083A`. Zone
-`0x439800`–`0x43A3FF` (core 1,742 B + six small caves); BSS dword `0x46CA00` (`G_T`). Surgical `--undo`
-restores all seven sites and zeroes the zone. Multiplayer-safe: the paths travel inside the tokens. AI pathing is untouched.
+VMT slots `0x412DDC` and `0x431214` (`.reloc` kept; v4 also held `0x43122C`, which v5 restores to vanilla); starting-hex cost `0x42083A`. Zone
+`0x439800`–`0x43A3FF`, every cave at a fixed address since v3 (core 1,657 B at `0x439800`, six small
+caves from `0x439ED0`, `c_reach` 182 B at `0x43A060`, `c_calc` 140 B at `0x43A120` (v5); free from
+`0x43A1AC`); BSS dword `0x46CA00` (`G_T`). Surgical `--undo` restores all eight sites and zeroes the zone. Multiplayer-safe: the paths
+travel inside the tokens. AI pathing is untouched. `build_tactical_los.py`'s `canover` holds
+`0x412DDC` and chains to `cave_unit` (`0x439F90`); since v3 this script reads that slot as chained,
+re-tunes its caves in place, and refuses `--undo` until `build_tactical_los.py --undo` has run.
 
 Unproven: hover lag with 8 units selected (each later unit computes up to 49 hex distances twice,
-plus one path per candidate it tries).
+plus one path per candidate it tries; v5 adds up to 64 field look-ups around each path). The v3
+stuck-unit rule was seen working in the 2026-12-04 hidden-copy test (units out of movement got no
+path).
 
 ## Movement predictor fix (v1 → v4)
 
@@ -1372,6 +1663,31 @@ together correctly); regressions — single-unit moves, transporter/boarded stac
 exactly max range (combat must trigger), combining into a friendly stack at max range, multi-turn
 arrows, hasted/slowed units, underground/cave paths.
 
+## Party movement above 50 (2026-11-29)
+
+`build_army_mp_cap.py` (`AoWEPACK.dpl`, four in-place edits, no cave); its docstring has every
+address. Owner's report: the movement boxes in the Party panel and the planned move path stopped at
+50.
+
+- **Cause (vanilla).** `TArmy.MovePoints` (movement left), `TArmy.Moves` (maximum) and the AI
+  groups' `TAIGroup.GetMovePointsMin` / `GetMovesMin` take the minimum over the units starting from
+  50. Vanilla's hero ceiling (`THero.GetMoves`) was 50 too, so it never showed. Ziggurat's hero
+  ceiling is 80 (an unrecorded early edit), Haste adds 8 (clamp 127), and medals and items add more.
+- **What read it.** The Party panel (`AoWz.exe` calls `TArmy.MovePoints` for the two totals and the
+  eight portrait boxes); every turn after the first in the planned path (`TMoveSettings +0x18`, from
+  `TArmy.Moves`; `ShowMovePaths` numbers the turns with it); the first turn after a selection change,
+  until the path is planned again; `build_chasm_climb.py`'s climb pricing; the road-gold check in
+  `TMoveArmyTE.Validate`; the AI.
+- **Real movement was never capped.** Each unit refills to its own maximum, and the move a player
+  orders is cut to `build_patch.py`'s per-unit `TrueReachPos`. The path search never reads an
+  army's movement.
+- **Fix.** The `TArmy` pair starts at 127, the most a unit's movement byte holds; asking for no
+  units now answers 127 instead of 50, and no caller checked does. The AI pair keeps 50 for an empty
+  group (the AI divides distances by it) and starts at 127 once the group has a unit.
+- Unproven: a three-digit number in a portrait box has not been seen in the game.
+- `build_chasm_climb.py`'s wait-out climb cost `r + M` (r < 4) could reach 128–130 once `M` can be
+  127, past a path step's signed byte; that script caps it at 127 since 2026-12-06.
+
 ## Path abilities and movement-cost — investigation + one built feature
 
 Two systems share one trigger, `TAbstractUnit.MovedTo @0x55780328` (once per hex **entered**):
@@ -1445,7 +1761,9 @@ distance-keyed mechanic — write-up of the RE technique itself (not repeated he
 
 🔨 APPLIED, UNTESTED (2026-09-27). Owner rulings the same day: +1 for walking only (not the Flying
 table); the home race pays the Grass cost (Frostling 3 on Snow, Azrac 1 on Desert); Road and
-Structure hexes exempt.
+Structure hexes exempt. Owner ruling 2026-11-09: Snow Concealment `0x8D` exempts Snow and Desert
+Concealment `0x8E` exempts Desert, for any race. Their cards (`Ability.pfs` 151/152) say so, via
+`build_pfs_typos.py`.
 
 - **Tables:** Desert and Snow rows of the five walking-family tables (Walking, Forestry, Cave
   Crawling, Mountaineering, Tunneling) get +1 on every passable cell except the Road and Structure
@@ -1454,8 +1772,11 @@ Structure hexes exempt.
   for Cave Crawling, 7 for Tunneling.
 - **Race cave** `0x55851880`, from a 6-byte entry hook on `CreateMovePointTable` (`0x5577FDC4`,
   prologue replayed, the function's `ret` returns into the cave). After the function has applied
-  every modifier, the cave calls VMT `+0xA4` `GetRace` (AL only) and copies the Grass row over the
-  home row. It hooks the entry, not the epilogue, because the dormant ability-`0x84` loop reuses
+  every modifier, the cave calls VMT `+0xA4` `GetRace` (AL only); per terrain, the home race or
+  else `GetAbilityEnabled` (VMT `+0x148`, item-aware) on that terrain's Concealment copies the
+  Grass row over the row. The terrains are tested separately (a Frostling with Desert Concealment
+  is exempt on both). Snow Concealment is on the Hero Offers grid for every race (5 %, always for
+  Frostlings, `heroskill_races.py`), so any hero can pick up the Snow exemption. It hooks the entry, not the epilogue, because the dormant ability-`0x84` loop reuses
   ESI and would lose the unit if `build_lethargy.py`'s jmp were undone.
 - **Tactical combat is covered too, with no AoWTCPCK patch.** AoWTCPCK builds every combat move
   table through the imported `CreateMovePointTable` on the strategic unit `[TCombatUnit+0x4C]`
@@ -1463,12 +1784,44 @@ Structure hexes exempt.
   `TTacticalCombatUnitHS.CanMoveOn` reads it at `0x420B0C` with the world-map layout. Combat hexes
   use the world-map terrain ids (`TCombatHexagon.TerrainChanged` special-cases the same
   `{0,6,0xE}`).
-- **Coupling:** the copy assumes Grass is the pre-penalty cost of Snow and Desert. A future edit
+- **Coupling:** the copy assumes Grass is the pre-penalty cost of Snow and Desert (checked on all
+  eight live tables 2026-11-09). A future edit
   to the Grass row alone moves Frostling snow and Azrac desert costs with it.
 - Unproven: an army's cost is the MAX over its units, so one non-Frostling in the stack pays the
   +1 for everyone. `TAIMoveControl.Initialize` (`+0x130` object) and
   `TFortifyAGC.GetSurroundingEnemyStrength` read the raw per-move-type tables, so those AI
   estimates see the +1 for the home race too. Deterministic, so MP is unaffected.
+
+### Built: a bridge over water is bare water to the Undead — `build_sanctify_rivers.py`
+
+Applied 2026-12-15, with the spell (record: `05-spells-added.md`, "Life/Water: Sanctify Rivers — as
+built"). While an active record of type 0x59 is in the global magic list, a unit of race 0x0B
+(`GetRace`, VMT `+0xA4`) has the Bridge cell (overlay 5, column 6) of its Water and Cave Water rows
+set to its bare cell (column 1), at two places:
+
+- **The table:** `CreateMovePointTable`'s epilogue, `0x5577FFC5` (5 B), after the body and before
+  `build_race_terrain_move.py`'s cave, which rewrites other rows. ESI is the unit and `[esp]` the
+  table there because `build_lethargy.py`'s short jmp at `0x5577FF9E` keeps the loop at `0x5577FFA0`
+  (which reuses ESI for the table) dead; the script checks for that jmp and refuses without it.
+- **Placements:** `TAbstractUnit.ValidTerrain`, `0x55780035` (8 B). Warps and placements do not read
+  the per-unit table: this test reads the static `MovePointTables` row for the unit's move types.
+  Its callers are `TArmy.CanPlace` (PlaceHX, PlaceEx, `TTornado.ValidWarpLocation`,
+  `TWarpParty.ValidTarget` and `.CalculateWarpLocation`), `TTeleport.CanTeleportArmy`,
+  `TArmyHS.CanChangeTerrain`, `TTownGate.ValidTeleportLocation` (through `ValidTerrainEx`),
+  `ValidateTerrain` (a terrain change, and the end of Water Walking, Wind Walking, Liquid Form and
+  Fire Halo) and `TVortexTE.Process`.
+
+Two facts of the engine the rule rests on:
+- **A stack with a carrier uses the carrier's table alone.** `TArmy.CreateMovePointTable
+  0x5578DC40`: when `TArmy.Transporter 0x5578E00C` names a carrier, only that unit's table is built
+  and the passengers' are never read; without one the stack's cell is the worst of its units.
+  `TArmy.ValidTerrain 0x5578DD64` and `ValidTerrainEx 0x5578DCEC` test the carrier alone, else every
+  unit. So any carrier carries the undead across a bridge.
+- **A water cost is kept, not the bridge's.** The bare cell goes into the bridge cell, so a
+  water-walker, a swimmer or a flyer pays on the bridge what it pays beside it, and is refused only
+  when that is more than its moves.
+
+Deterministic: every test is game state, so MP is unaffected. `rng_audit.py --owners`: no site.
 
 ### Speculative, not built: Sandworm move-cost
 
@@ -1606,7 +1959,11 @@ Before it, a unit that lost flight over Sky or Chasm died there ("crushed").
     party's hex in two passes; a pass-1 refusal (a pass-0 refusal can be a passenger placed before
     its ship) of a unit that cannot stand there now falls over Sky or Chasm (same levels and damage,
     the hazard if it cannot stand below, then `Place` on the hex below or a neighbour), or elsewhere
-    takes the hazard (below) and is placed on a neighbour (`0x55724E25`).
+    takes the hazard (below) and is placed on a neighbour (`0x55724E25`). Since 2026-12-07 an
+    attacker of a battle the attackers won (`[combat+0x14]` = 3) is put back without the terrain test
+    instead (`fbwin`), and `cex` no longer re-checks it there (`cx_won`): `CombatExecuted` moves the
+    winners into the conquered hex and that move validates them. Before, a winner that lost its
+    float in the battle drowned on the hex it attacked from (Queen Tulthera, Mistform, Seshedut).
   - On the world map, vanilla re-checks nobody when a transport dies (a storm, map fire, Meteor
     Storm): only terrain changes, Vortex and the removal of Water Walking, Wind Walking, Liquid Form
     or Fire Aura call `TArmy.ValidateTerrain`. At the end of `TArmy.Validate` (`0x5578D028`) a party
@@ -1709,6 +2066,10 @@ climb needs 4 movement points and uses all that are left. The AI climbs too.
 **The cost a climb is given in the search:** r is what is left of the turn at the hex, `m0 − d` or
 `M − ((d − m0) mod M)` (d = cost so far, m0 = `TArmy.MovePoints`, M = `TArmy.Moves`). The cost is r
 when r ≥ 4, otherwise r + M. A climb therefore ends a turn, and turn markers after it are right.
+r + M is capped at 127 (2026-12-06): a path keeps each step's cost in one signed byte
+(`TMoveControl.CalculatePathEx` `0x5574631A`), and since `build_army_mp_cap.py` M can be 127. A
+capped landing still falls in the right turn, 1–3 points short of its end; only a party whose every
+unit has 125–127 maximum movement meets the cap.
 
 **Battles share the path search** (world-map gate added 2026-10-26):
 - Every combat path search runs the same `ProcessHexagon`. It runs on `TAoWCombatMap`'s
@@ -1736,6 +2097,18 @@ to another level, and the climbers' cost in AI searches.
 `build_los_terrain.py` (AoWEPACK.dpl). Earth (7) and Rock (8) block strategic line of sight; the
 first blocking hex stays visible. The script docstring holds every address; Mantle of Gloom and
 True Seeing are in `02-abilities-modded.md`.
+
+**The straight line (v8, 2026-11-27).** A hex is seen, and explored, when the straight line
+between the two hex centres, nudged a hair to either side, crosses no Earth or Rock. `los_core`
+is battle sight's `los` from `build_tactical_los.py` (2026-11-26), with Mantle of Gloom charged
+along the line and the target charged gloom but never blocking. Before v8, two greedy walks with
+opposite tie-breaks were tested and either counted. They strayed from the line by up to a
+quarter of the distance, so a lone Earth or Rock hex off the grid's six lines hid nothing and an
+army saw round corners in cave tunnels. The owner approved the change after a before/after
+picture from the model. Measured on 20 cave levels before the change: at sight 4, 5.7 % of the
+hexes in range went from seen to hidden and 1.5 % from hidden to seen; at sight 6, 6.8 % and
+1.9 %. Unproven: the cave was checked against the model only by reading its disassembly (no
+emulator run, per the testing rule); a launch to the main menu passed.
 
 **Fog is a per-hex counter** (`[field+0x1A]`): each observer adds 1 over what it sees and later
 subtracts 1 over the same area. The full rebuild (`uv_hook`) zeroes every counter and re-adds
@@ -1780,53 +2153,9 @@ resource's `ResourceUserClassID`; anything else goes down the create path, whose
 `TAbstractHexagon.PlaceHX` destroys the old hexagon first, as Grass over water always did. Water/Ice
 painted over Earth/Rock now replaces as well instead of re-skinning the wall.
 
-## Firmament Sky over the Surface — parallax, applied 2026-10-15
+## Firmament Sky over the Surface — parallax, 2026-10-15, replaced 2026-11-19
 
-`build_sky_parallax.py` (AoWEPACK.dpl only). Owner request: Sky on the Firmament is semi-transparent
-and shows a shrunken image of the Surface below, with parallax. Owner choices: show everything (no
-fog), terrain plus cities (no armies), no map-edge border. Now: 0.6 size (3/4 until the owner asked for 0.6), hazed 55 % toward the
-vanilla Ice mean, sky 3/4 + Surface 1/4, wrapping in x and y, scrolling at 1/4 of the sky's speed.
-Driven live in AoWzEd; AoWz.exe not run.
-- The image is the game's own rendering. Each time the Firmament is entered, the cave renders level 0
-  in 16×16-hex chunks through the engine's scene path into an off-screen record it builds itself.
-  Flat terrain is in the static list (`[map+0x1C]`); mountains, forests, structures and the water's
-  shore pass are in the dynamic list (`[map+0x20]`) — an image built from the static list alone has
-  no mountains or cities. Armies (`TArmyHS`, VMT `0x557133A0`) and border hexes
-  (`TAoWBorderHexagon`, VMT `0x5579A458`) are skipped.
-- ⚠ The sprite clipper drops a few rows of any sprite that starts above the clip top: rendering a
-  chunk edge-to-edge left notches along every chunk's top. A 64 px rendered-and-discarded border
-  fixes it — use one for any off-screen render.
-- A surface is described by the 0x3C-byte record `GFXE.TDIB16Surface.Lock` fills (`+0` w, `+4` h,
-  `+8` bpp, `+0C` pitch, `+10..+1C` clip, `+20` row 0, `+28` format, `+2C..+34` masks); a hand-built
-  one over any buffer works with `DrawStaticHS` and every `Show`.
-- After the render the view fields are restored and the real `UpdateStaticScene`/`UpdateDynamicScene`
-  (map VMT `+0xD8`/`+0xDC`) rebuild both lists — the hook runs in front of `DrawDynamicScene`, which
-  draws from the dynamic list straight after.
-- Wraparound (owner: "make the image of the surface have wraparound, both X-axis and Y-axis", so it
-  can move far slower than the view). The 0.6 image is measured and folded into a tile: per column
-  and row, the count of drawn pixels; the first and last above a quarter of the other dimension
-  bound the interior; n hexes span n·p + p/2 px (p = 19.2 at 0.6), so n = floor((extent + 8) / p),
-  rounded down so the tile is whole px and even across (multiples of 10 across, 5 down at 0.6; the
-  rest overlaps). Chunks are 15 hexes so each is a whole 288 image px. A short count overlaps a column; a
-  long one leaves a gap. ⚠ The border is not one hex (about five on the test map), and the engine
-  draws each hex a few px left of hx·p: periods from rounded hex indices left a one-column gap.
-  The 2×2 downsample averages only the drawn pixels, so the outline has no dark rim to show at the
-  seam. Sprites crossing the seam are cut. Tile on the 127×127 test map: 110 × 115 hexes, 9.3 MB — narrower than a 2195 px view, so a
-  seam is always on screen across.
-- Blend: a Sky pixel still equal to one of the 8 starry tiles at that position becomes one exact
-  weighted sum per channel with rounding, weights /256 sky 192, Surface 29, haze colour 35. Curtains,
-  fades and pads drawn over Sky are untouched.
-- ⚠ The first haze build chained its mixes as masked halvings over a haze stored in 5 bits: on the
-  RGB555 screen the Surface kept 3–4 levels per channel and the truncations tinted it teal (owner:
-  "as if reduced to 16-bit"). On a 5-bit-per-channel screen, mix every layer in one step.
-- Withdrawn the same day: 1/2 size; corners pinned to the screen with a straight crop (cut the
-  hexagonal edge); edges meeting the Firmament border at the view limits — the image must then
-  span the map at its own size, which fixes its speed by the window size, and the edges part
-  between the limits (owner); a faint cloud wash from the 8×8 mosaic (removed by the owner; opaque
-  patchy clouds wait for cloud art from AoW2 — procedural patches cut from the mosaic gave blobs
-  or glossy worms in offline previews).
-Unproven: AoWz.exe; structures unseen by the player may not draw into the image; Surface changes
-made while on the Firmament show on the next visit.
+`build_sky_parallax.py` showed a hazed 0.6-size wrapping image of the Surface through Firmament Sky at 1/4 scroll speed. AoWx 1.37.433 took the machinery over and `build_aowx_sky_render.py` replaced this script in place (Chasm & Sky §9, which keeps the reusable facts). Withdrawn by the owner the same day it was built: 1/2 size; corners pinned to the screen with a straight crop; edges meeting the Firmament border at the view limits. ⚠ The first haze build chained its mixes as masked halvings over a haze stored in 5 bits and tinted the Surface teal on the RGB555 screen: mix every layer in one step at 5 bits per channel.
 
 ## Cloud mosaic Sky — trial, reverted 2026-10-15
 
@@ -1873,10 +2202,12 @@ the static tile's frame 0, so curtains, fades, bridges and pads stayed. Reusable
   rejecting terrain 0/6/A/D. A third-party modder's unpatched install passed this, but that is his
   install's data, not a byte fact about this one — **first thing to check** if underground casting
   refuses with no visible reason.
-- **Chasm/Sky: does any shipped scenario already use terrain `0xB`/`0xE`?** Verified only that
-  nothing in the *code* path ever writes `0xE`; scenario **data** was never scanned.
-- **Chasm/Sky: combat-map rendering and transport/boarding regressions near ex-Coast hexes** — both
-  unverified, check in-game.
+- **Chasm/Sky in existing maps.** Scanned 2026-11-19: several AoWHeaven community maps in `1Scenario/`
+  (The City, Grand Bazaar of Hakkari, Mind-Forges of Phrapilad, Three Kingdoms, Fields of Khaldir, …)
+  carry 1–148 hexes of the old uWasteland hexagons on the Surface, which Ziggurat draws and moves as
+  Chasm (flying only). No `0xE` outside the owner's own Laboratory maps.
+- **Chasm/Sky: transport/boarding regressions near ex-Coast hexes** — unverified, check in-game.
+  (Their combat maps: §"Chasm & Sky" step 11.)
 - **Ice Storm's gate now takes effect 25% of the time** (`build_icestorm_gate25.py`, 2026-09-25):
   a centre hex gets four procs (68% chance of at least one change), an edge hex one (25%). Only the
   mechanism and the old 50% value are in-game confirmed. Check it still reads as an ice storm.

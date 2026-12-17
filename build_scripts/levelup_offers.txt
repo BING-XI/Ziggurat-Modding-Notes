@@ -60,7 +60,7 @@
     20  Magic Strike             cost 2
     21  Strike                   cost 4
     51  Cause Fear               cost 2
-   111  Charge                   cost 4
+   111  Charge                   cost 6
    112  Monster Slaying          cost 4
    113  Parry                    cost 8
    114  Round Attack             cost 2

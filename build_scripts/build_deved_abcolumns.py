@@ -16,8 +16,11 @@ Effects, for statuses and spell effects (owner's choice), shown only where they 
 
 THE CATEGORY TABLE  (256 bytes, CATTBL, id -> 0..5; other ids -> Magic)
     herodlg_cats.ABILITY_CATS (the in-game level-up's own table) first, then EXTRA below for the
-    ids the level-up never offers.  Editing either changes nothing until this script is re-run
-    with --undo then --apply.
+    ids the level-up never offers.  Editing either changes nothing until this script is re-run:
+    the dry run then reads OLDER TABLE and lists each id that moves, and --apply re-bakes the
+    256 bytes in place (the rest of the cave does not depend on them), then build_zigeditor.py
+    --apply.  (Until 2026-11-20 the advice was --undo then --apply, which aborted: a changed
+    table made the cave read FOREIGN, so the editor kept a table that predated later abilities.)
 
 COLUMNS (Ability Editor, Hero Properties) -- the vanilla list stays as a hidden MASTER, so every
 vanilla routine still fills it, reads its ItemIndex and runs its OnClick unchanged:
@@ -76,6 +79,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "re_tools"))
 import zigexe                       # noqa: E402
 import herodlg_cats as HC           # noqa: E402
+from aowepack_patch import write_atomic    # noqa: E402
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(os.path.join(HERE, "..", ".."))
 TARGET = os.path.join(GAME, zigexe.SRC_EDITOR)
@@ -123,6 +127,10 @@ EXTRA = {   # ids the level-up table never needed; placed by kinship (2026-10-20
                             187, 188)},
 }
 assert not set(EXTRA) & set(HC.ABILITY_CATS), "EXTRA re-places a level-up id"
+
+
+TBL_LEN = 256                       # CATTBL is the cave's first part, at CAVE
+OLDTABLE = "ours, older category table"   # the cave as built, but with an earlier CATTBL
 
 
 def cat_table():
@@ -1143,6 +1151,10 @@ def check_imports():
 def kill_aow():
     if os.environ.get("AOW_GAME_DIR"):
         return
+    if os.name != "nt":             # Linux: by pid, leaving test copies under /tmp alone
+        import aowepack_patch
+        aowepack_patch.kill_aow()
+        return
     for n in zigexe.LOCKING_PROCESSES:
         subprocess.run(["taskkill", "/F", "/IM", n + ".exe"], capture_output=True)
 
@@ -1152,13 +1164,22 @@ def state(pe, L, new):
     win = pe.read(CAVE, CAVE_END - CAVE)
     orig = zlib.decompress(base64.b64decode(WIN_ORIG_B64))
     assert hashlib.sha256(orig).hexdigest()[:16] == WIN_SHA, "embedded window is corrupt"
+    tail = win[len(blob):] == orig[len(blob):]
     cave = ("original" if win == orig else
-            "ours" if win[:len(blob)] == blob and win[len(blob):] == orig[len(blob):] else "FOREIGN")
+            "ours" if win[:len(blob)] == blob and tail else
+            OLDTABLE if win[TBL_LEN:len(blob)] == blob[TBL_LEN:] and tail else "FOREIGN")
     hooks = {}
     for k, (va, o) in HOOKS.items():
         cur = pe.read(va, len(o))
         hooks[k] = "vanilla" if cur == o else "installed" if cur == new[k] else "FOREIGN " + cur.hex(" ")
     return cave, hooks, orig
+
+
+def table_changes(win, blob):
+    """(id, old category, new category) for every id whose baked category differs."""
+    return [(i, CATEGORIES[win[i]] if win[i] < len(CATEGORIES) else str(win[i]),
+             CATEGORIES[blob[i]] if blob[i] < len(CATEGORIES) else str(blob[i]))
+            for i in range(TBL_LEN) if win[i] != blob[i]]
 
 
 def main():
@@ -1204,8 +1225,13 @@ def main():
             for ins in md.disasm(b, va):
                 print("    %08X  %-24s %s %s" % (ins.address, ins.bytes.hex(" "), ins.mnemonic,
                                                  ins.op_str))
+    if cave == OLDTABLE:
+        for aid, old, newc in table_changes(pe.read(CAVE, TBL_LEN), L.blob()):
+            print("    id %3d (0x%02X): %s -> %s" % (aid, aid, old, newc))
     st = "VANILLA" if cave == "original" and all(s == "vanilla" for s in hooks.values()) else \
-        "INSTALLED" if cave == "ours" and all(s == "installed" for s in hooks.values()) else "MIXED"
+        "INSTALLED" if cave == "ours" and all(s == "installed" for s in hooks.values()) else \
+        "OLDER TABLE (--apply re-bakes it in place)" if cave == OLDTABLE and \
+        all(s == "installed" for s in hooks.values()) else "MIXED"
     print("state: %s" % st)
     if cave == "FOREIGN" or any(s.startswith("FOREIGN") for s in hooks.values()):
         sys.exit("ABORT: foreign bytes at the cave or a hook site")
@@ -1223,12 +1249,13 @@ def main():
         print("\nalready vanilla -- nothing to do")
         return
     kill_aow()
-    with open(TARGET, "r+b") as f:
-        f.seek(CAVE_FILE)
-        f.write(L.blob() + orig[len(L.blob()):] if a.apply else orig)
-        for k, (va, o) in HOOKS.items():
-            f.seek(pe.off(va))
-            f.write(new[k] if a.apply else o)
+    win = L.blob() + orig[len(L.blob()):] if a.apply else orig
+    pe.d[CAVE_FILE:CAVE_FILE + len(win)] = win
+    for k, (va, o) in HOOKS.items():
+        h = new[k] if a.apply else o
+        po = pe.off(va)
+        pe.d[po:po + len(h)] = h
+    write_atomic(TARGET, pe.d)
     c2, h2, _ = state(PE(TARGET), L, new)
     want = "installed" if a.apply else "vanilla"
     assert c2 == ("ours" if a.apply else "original") and all(s == want for s in h2.values()), \

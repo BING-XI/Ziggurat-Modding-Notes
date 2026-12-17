@@ -4,8 +4,9 @@ build_satchels_tc.py -- the AoWTCPCK half of Dwarven Satchels: Throw Explosive F
 in manual combat.  DLL half (spell 84, the enchantment 0x4E, the attack 0x4F, auto-combat):
 build_satchels.py.  Owner's design 2026-10-25 (05-spells-added.md, "Earth/Fire").
 
-THE PLAYER  arms the flask from the unit's ability list (or Q), then clicks a hex within 4: an enemy
-  or an empty hex.  Nothing arms an attack by itself (the only callers of SelectAbility are the
+THE PLAYER  arms the flask from the unit's ability list (or Q), then clicks a hex within 4 (or
+  Hurl Boulder's 12 if the thrower has Hurl Boulder 0x18, build_flask_range.py): an enemy or an
+  empty hex.  Nothing arms an attack by itself (the only callers of SelectAbility are the
   panel, Q, the spellbook, the right-click cancel and the category-0 disarm), and the armed attack
   already fires at an empty hex: CalculateRangedPath 0x0041ED3B tests terrain 0xF, column 0, full
   moves and the range band, never a unit, and AbRangedTC 0x00423860 takes a hex.  F's combat info
@@ -95,8 +96,13 @@ up to melee (its scoring ignores the scatter).
 
 Couplings
   * build_extrashots.py excludes 0x4F from its missile set (one throw).
+  * build_flask_range.py gives 0x4F Hurl Boulder's range on a Hurl Boulder unit; its hook in
+    TRangedAttackAbility.GetCombatMode is what this file's player-side and AI range gates read.
+    The card text is build_satchels_pfs.py's.
   * build_battlecast_unitspells.py sets SpellTypes[84] = 7 and build_spell_unit_target.py lists 84,
     so the spell is cast in battle on a unit; neither depends on this script.
+  * build_turnundead_area_tc.py hooks L1_NEXT (0x0040C32C) and its landing cave resumes at L2
+    (0x0040C6E7).  Either script can be undone alone; moving L1_NEXT or L2 breaks that chain.
 
     python build_scripts/build_satchels_tc.py            dry run + state
     python build_scripts/build_satchels_tc.py --apply

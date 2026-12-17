@@ -53,6 +53,7 @@ if that gate is taken out.
 Needs: pip install keystone-engine capstone
 """
 import argparse, os, shutil, struct, sys
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -280,7 +281,7 @@ def main():
     d[sl_off] = args.sleep
 
     try:
-        open(path, "wb").write(d)
+        write_atomic(path, d)
     except PermissionError:
         print(f"[{EXE}] LOCKED - close the editor and retry")
         return 1

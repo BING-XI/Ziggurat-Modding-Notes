@@ -8,16 +8,20 @@ CURSE OF LETHE rides Geyser's class, as Pillar of Banefire does (SpellTypes 0x1E
   - SpellTypes[86] = 0x1E.
   N  0x0040F0E9  NextStrike's per-id switch (9 B, after build_deathfire_tc.py's alias resume):
      86 -> Disease Cloud's case 0x68 ([fx+0x2C] = nil).
-  P  0x00428280  the ranged preview's switch (9 B): 86 -> case 2, the 7-hex outline.
-  A  0x00415C31  TCAI.CheckUnit's per-id switch (9 B): 86 -> Triple Fireball's case 0x75 (the
-     radius-1 area search; the values come from build_lethe.py's VMT copy: 0 for a unit that
-     cannot sleep, own units subtracted).
-  G  0x00415E11  the end of that case's candidate loop (6 B): for spell 86, the units on the 7 hexes
-     around the chosen centre that can sleep are counted, enemies minus own (GetSide); below 2 the
-     path and area values are zeroed, so the AI does not cast it (the owner's "at least two more
-     enemies than own units").
+  Area: radius 2, the 19 hexes HN 0..18 (owner 2026-11-03; radius 1 until then).
+  P  0x00428280  the ranged preview's switch (9 B): 86 -> Sacrificial Flame's case 0x80, the
+     19-hex outline Ooze and Sacrificial Flame show.
+  A  0x00415C31  TCAI.CheckUnit's per-id switch (9 B): 86 -> Sacrificial Flame's case 0x80 (the
+     radius-2 area search: 19 hexes around the target and around each centre within 2 of it and
+     in range; the values come from build_lethe.py's VMT copy: 0 for a unit that cannot sleep, own
+     units subtracted).
+  G  0x0041603D  the end of that case's candidate loop (6 B): for spell 86, the units on the 19
+     hexes around the chosen centre that can sleep are counted, enemies minus own (GetSide); below 2
+     the path and area values are zeroed, so the AI does not cast it (the owner's "at least two more
+     enemies than own units").  Until 2026-11-03 A and G used Triple Fireball's case 0x75 (G at
+     0x00415E11).
   L  0x0040C85E  TCAbRangedTE.Execute's landing dispatch (10 B, after build_deathfire_tc.py's land
-     resume): for kind 0x1E, sub-kind 0x34 and spell 86, each live, enabled combat unit on the 7
+     resume): for kind 0x1E, sub-kind 0x34 and spell 86, each live, enabled combat unit on the 19
      hexes around the target hex (the unit HS of its field) gets the spell's own CreateCA (VMT +0x78:
      the sleep filter and Resistance roll, build_lethe.py) and TCombat.ExecuteCombatAction, after
      System.RandSeed := TAoWHSMap.Random(map, $FFFFFF); both sides alike.  Then the spell's sound
@@ -47,9 +51,12 @@ from piccave import pic
 
 LETHE = 86
 SLOT = (0x0043D000, 0x0043D800)
-SPELLTYPES = 0x004672F4
+import spelltypes                                  # noqa: E402
+SPELLTYPES = spelltypes.table_va()     # the live table (build_spelltypes_relocate.py)
 ASLEEP, MAGIC_IMMUNITY, ANIMATED, RACE_UNDEAD, UT_MACHINE = 0x50, 0x06, 0x81, 0x0B, 2
 MIN_NET = 2
+HEXES = 19                  # radius 2: HN 0..18
+SACFLAME = 0x80             # Sacrificial Flame: the vanilla 19-hex preview and AI cases
 
 GETXYZ, HPTOHX, CENTERHN = 0x00402DF4, 0x004022C4, 0x004022AC
 GETMAPLEVEL, GETFIELD = 0x00401E64, 0x00401E54
@@ -64,7 +71,7 @@ SITES = {   # name: (va, vanilla bytes)
     "n": (0x0040F0E9, "83f81e0f8735010000"),
     "p": (0x00428280, "83f81a0f8702020000"),
     "a": (0x00415C31, "83f81c0f878e080000"),
-    "g": (0x00415E11, "8b45d48945f8"),
+    "g": (0x0041603D, "8b45d48945f8"),
     "l": (0x0040C85E, "74112c020f8431020000"),
 }
 A = {}
@@ -276,7 +283,7 @@ def c_land(va):
         call dword ptr [edx + 0x2c]
     l_skip:
         inc  edi
-        cmp  edi, 7
+        cmp  edi, {HEXES}
         jne  l_hex
         mov  eax, dword ptr [ebx + {{COMBATMAP}}]
         cmp  byte ptr [eax + 0x129], 0
@@ -304,8 +311,9 @@ def c_land(va):
 
 
 def c_gate(va):
-    """End of TCAI.CheckUnit's case 0x75 loop: [ebp-0x60] the spell id, [ebp+0x14] the caster,
-    [ebp-0x2C]/[ebp-0x30] the chosen centre x/y, [ebp-0x58]/[ebp-0x64] the path and area values."""
+    """End of TCAI.CheckUnit's case 0x80 loop (Sacrificial Flame's): [ebp-0x60] the spell id,
+    [ebp+0x14] the caster, [ebp-0x2C]/[ebp-0x30] the chosen centre x/y, [ebp-0x58]/[ebp-0x64] the
+    path and area values."""
     g_go = SITES["g"][0]
     src = f"""
         cmp  dword ptr [ebp - 0x60], {LETHE}
@@ -351,7 +359,7 @@ def c_gate(va):
         dec  esi
     g_next:
         inc  edi
-        cmp  edi, 7
+        cmp  edi, {HEXES}
         jne  g_hex
         cmp  esi, {MIN_NET}
         jge  g_keep
@@ -374,8 +382,8 @@ def c_gate(va):
 
 BUILDERS = [
     ("n", lambda va: c_switch(va, "n", 0x64, 0x68 - 0x64)),
-    ("p", lambda va: c_switch(va, "p", 0x68, 2)),
-    ("a", lambda va: c_switch(va, "a", 0x64, 0x75 - 0x64)),
+    ("p", lambda va: c_switch(va, "p", 0x68, SACFLAME - 0x68)),
+    ("a", lambda va: c_switch(va, "a", 0x64, SACFLAME - 0x64)),
     ("sleeper", c_sleeper),
     ("g", c_gate),
     ("l", c_land),

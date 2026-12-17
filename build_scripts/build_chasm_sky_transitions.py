@@ -47,12 +47,19 @@ SITES
 ⚠ FORWARD HAZARD (2026-10-03): build_skychasm_edges.py rewrites this cave in place (v3: water
 and cave-water cases).  Run its --undo before running this script; this one aborts on the
 longer cave rather than clobbering it.
+⚠ FORWARD HAZARD (2026-11-19): build_aowx_sky_edges.py points the hook at its own `twin` cave,
+which falls through to 0x55812003 (Sky/Clear Sky/Chasm pairs no longer compare equal there).
+Undo it first; this script aborts on the hook bytes.
+⚠ FORWARD HAZARD (2026-11-26): build_sky_waterfalls.py points the same hook at its `ut_cw` cave, which
+jumps on to `twin`; undo it before build_aowx_sky_edges.py.
 
 Idempotent (accepts pristine, v1 or v2 state), verify-before-write, auto-backup to
 AoWEPACK.dpl.pre-skytrans2, dry-run by default -- pass --apply.
 Close AoW.exe / AoWCompat.exe / AoWDevEd.exe first (all three lock the DLL).
 """
 import argparse, os, shutil, struct, sys
+
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -161,7 +168,7 @@ def main():
     data[c_off+len(cave):c_off+0x40] = b"\x00" * (0x40 - len(cave))
     data[h_off:h_off+5] = redir
     try:
-        open(DLL, "wb").write(data)
+        write_atomic(DLL, data)
     except PermissionError:
         print("LOCKED - close AoW.exe / AoWCompat.exe / AoWDevEd.exe and retry"); return 1
     print("applied: Chasm(0xB) and Sky(0xE) now use the CaveWater cliff edges "

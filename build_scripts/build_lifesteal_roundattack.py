@@ -37,10 +37,17 @@ bytes -- on a heal re-tune the live file is this script's own previous output, s
 Revert: there is no --undo flag here. Undo by hand -- restore EXEC_INJ / GEN_INJ to their ORIG bytes
 and zero the caves at 0x5580C400. A `.pre-*` restore is NOT a revert path: it is a whole-file copy
 that drops every feature applied since, and there is no snapshot layer left at all.
+
+COUPLING (2026-11-05): build_ai_strike_weight.py (AoWTCPCK) reads LS_HEAL and DG_HEAL at run time
+from cave1's two `add eax, imm8` bytes, 0x5580DC92 and 0x5580DCB1, for the manual-combat AI's
+lifesteal estimate, and asserts cave1, cave2 and both hooks in its dry run.  A heal re-tune here
+carries over by itself; a layout that moves either imm8 needs that script re-run (its --apply
+refuses until its anchors match).
 """
 import shutil, sys, struct, os
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -192,7 +199,7 @@ def process(path,base,patches,suffix=".pre-lsround"):
         print("[i ] re-tune over an existing install -- rewriting the cave in place, no backup minted")
     for va,orig,new,desc in patches:
         o=va2off(secs,va); data[o:o+len(new)]=new; print(f"[w ] {va:08X} {desc}")
-    try: open(path,"wb").write(data)
+    try: write_atomic(path,data)
     except PermissionError: print(f"[x] {os.path.basename(path)} LOCKED -- close all AoW binaries"); return False
     return True
 

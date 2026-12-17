@@ -17,7 +17,7 @@ SITES (each a `call TAOWLabel.SetGText` @0x403254 retargeted -- 4 bytes, nothing
       0x42BDFC  [dlg+0x70]             -> cave_pd_name   "{sphere RStr} {I..IV}"
 
 MEMBERS = registry spells with the representative's sphere+tier word (+0x20/+0x21), category <= 2,
-enabled (vmt+0x64), passing the vanilla id>=100 SpellTypes filter ([0x45EBEC]), and NOT already in
+enabled (vmt+0x64) (the vanilla id>=100 SpellTypes filter is dropped since 2026-11-03: `jl` -> `jmp`), and NOT already in
 the player's researched list ([magic+0x30], TIntegerList.IndexOf thunk 0x401B4C) -- i.e. what
 completing the research will add.  Same predicate as build_tierresearch_dll.py's cave_grant plus
 the spell book's filters.  Names are ", "-joined and wrapped greedily: line 1 holds what fits in
@@ -212,7 +212,7 @@ Lloop:
     je Lnext
     mov edi, dword ptr [ebx+0x10]
     cmp edi, 100
-    jl Lcast
+    jmp Lcast
     mov eax, dword ptr [{SPELLTYPES:#x}]
     cmp byte ptr [eax+edi], 0
     je Lnext

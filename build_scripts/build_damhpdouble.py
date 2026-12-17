@@ -61,6 +61,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from build_statdouble import (pfs_records, pfs_fields, kill_aow,           # noqa: E402
                               PFS_MAGIC, PFS_RESIDUE)
+from aowepack_patch import write_atomic                                   # noqa: E402
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(os.path.join(HERE, "..", ".."))
 MANIFEST = os.path.join(HERE, "damhp_manifest.json")
@@ -255,7 +256,7 @@ def main():
                 write_entry(data[e["module"]], e, False); n += 1
         write_marker(dll, 0)
         for m, p in MODULES.items():
-            open(p, "wb").write(bytes(data[m]))
+            write_atomic(p, bytes(data[m]))
         nd = 0
         if 4 in applied:
             for fn, (path, d, sites, states) in pfs.items():
@@ -294,7 +295,7 @@ def main():
                   % (e["module"], e["immVA"], e.get("live"), e.get("newValue"),
                      str(e.get("what", ""))[:56]))
         for m, p in MODULES.items():
-            open(p, "wb").write(bytes(data[m]))
+            write_atomic(p, bytes(data[m]))
         print("\nREPAIRED -- %d immediate(s) written. Marker untouched." % len(stale))
         return
 
@@ -322,7 +323,7 @@ def main():
     newmask = mask | sum(1 << (s - 1) for s in pending)
     write_marker(dll, newmask)
     for m, p in MODULES.items():
-        open(p, "wb").write(bytes(data[m]))
+        write_atomic(p, bytes(data[m]))
 
     nd = 0
     if 4 in pending:

@@ -10,8 +10,10 @@ WHAT VANILLA SLOW DID
     fcPrefetchCombatCommands @0x557F76BC drops every target.  Embrittle (spell 109) is a TSlow
     instance and inherited both.
 
-WHAT LETHARGY DOES (status ability 0x84, removed at CombatDone as before)
-    movement  the combat allowance is halved, rounded up, for the rest of combat, and the unit's
+WHAT LETHARGY DOES (status ability 0x84; 3 combat rounds and range 4 since 2026-11-03,
+build_lethargy_rounds_range.py, which also hooks TSlowCA.Execute at 0x557F886D -- the return
+address of this script's cave_cur call; CombatDone still removes it at battle end)
+    movement  the combat allowance is halved, rounded up, while the status lasts, and the unit's
               remaining movement is halved (rounded up) the moment the spell lands.  The +2 hex
               cost is gone.
     strikes   one melee strike fewer when attacking (2 -> 1, Extra Strike 3 -> 2) and when
@@ -690,7 +692,7 @@ def guard_apply():
         b = cug.blob()
         o = P.va2off(d, cug.GUARD_VA)
         d[o:o + len(b)] = b
-        open(P.TARGET, "wb").write(bytes(d))
+        P.write_atomic(P.TARGET, bytes(d))
         print("  shared cave_guard %08X installed (%d B)" % (cug.GUARD_VA, len(b)))
     back = open(P.TARGET, "rb").read()
     assert cug.state(lambda va, n: back[P.va2off(back, va):P.va2off(back, va) + n]) == "ours", \
@@ -705,7 +707,7 @@ def guard_undo():
         o = P.va2off(d, va)
         d[o:o + len(b)] = b
     if cug.state(rd) == "ours" and cug.undo_if_unused(rd, wr, exclude=(SLOT,)):
-        open(P.TARGET, "wb").write(bytes(d))
+        P.write_atomic(P.TARGET, bytes(d))
 
 
 at, caves = layout_v4()

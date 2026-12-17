@@ -5,6 +5,12 @@ battle visible/replayable and the vanilla raze-avengers suppressed.
 
 FULL DESIGN: Modding Resources/Raze_CombatPredictor_Analysis.md section 12b.
 
+⚠ COUPLING (2026-11-04): the Stage-5 behind-wall clear ([party+0x18] = 0) makes AUTO-combat wall-less
+only. The manual map takes its walls from the world map; build_razemaps_tc.py (AoWTCPCK + ten TCMaps
+maps) loads the raze maps, both armies inside, and opens the gates to both sides while the live
+combat's kind byte combat[+0x40] is 1, which cave_towerraze writes. Change that byte here and a manual
+raze of a walled city or a tower traps the razer inside again.
+
 STAGE 1 (already CONFIRMED WORKING in-game 2026-07-10) validated the scary plumbing: TTower VMT slot
 0x1B0 (ExecuteRaze) -> cave_towerraze which builds a hidden TDefendersArmy militia, constructs a FAST
 TCombat (razer=AddArmy side 0, militia=AddArmyEx side 1), runs it synchronously
@@ -270,6 +276,65 @@ STAGE 12e (2026-09-12) -- THE REMAINING THREE ORPHANS. 12c and 12d each reserved
   own applied bytes, or ONLY the identified orphan -- anything else aborts before writing, and the
   orphan exemption lapses once applied so a re-run re-proves they are gone.
 
+STAGE 13 (2026-11-03) -- a REBELLION fights EVERY garrison stack in the city, so a rebel win takes the
+  whole city. Owner's request: the rebels should attack a middle hex of a 4-hex city and, when they
+  win, hold all of it.
+  DEFECT: cave_towerraze entered only cave_findrazer's FIRST army (walk order anchor, N, NE, ..., NW)
+  as side 0. Every other stack on the footprint sat the battle out, so a rebel win flipped the city
+  independent with the owner's remaining stacks still standing in it.
+  THE BATTLE HEX WAS ALREADY A MIDDLE HEX. The combat site is the city's anchor ([city+0x10/0x11],
+  TMultiHexMO.GetXhx/GetYhx = TCity VMT +0x74/+0x78), which is walk index 0. TTerrainList.GetTerrain
+  @HSEPack 0x55605054 reads a 2-byte element per walk index, and Release.hss's TCityResource
+  (class 0x20109) footprints are: CITY1 {0}; CITY2 {0, 2=NE}; CITY3 {0, 5=SW, 6=NW};
+  CITY4 {0, 1=N, 2=NE, 6=NW}. In CITY4 the anchor and N are each adjacent to all three other hexes
+  (the middle pair); NE and NW are the sides. In every city size the anchor is adjacent to every other
+  footprint hex, so the site stays the anchor.
+  THE EDIT: in the rebellion case only (rebellion flag [ebp-0x24]), after the first stack's AddArmy
+  and before the militia's AddArmyEx, cave_towerraze calls cave_rebelstacks @0x558D1000 (EAX=combat,
+  EDX=city, ECX=the stack already entered). It walks the footprint exactly as cave_findrazer does and
+  enters every other stack as side 0 at its own hex, i.e. at its own party slot (TCombat.
+  GetPartyPosition @0x55727764: 0 = site, 1..6 = the neighbour in walk order, 7 = not adjacent),
+  zeroing each party's behind-wall byte [+0x18] as Stage 5 does for the first. It returns the first
+  free party slot from 1 upward, which becomes the militia's AddArmyEx slot (vanilla Stage-1 value 1
+  whenever slot 1 is free, so a one-stack city fights exactly as before).
+  ⚠ A PARTY SLOT HOLDS ONE PARTY. TCombatPartyList.CreateParty @0x55728684 raises 'CombatParty
+  already exists!' (@0x5572872B) for a taken slot, and this cave has no SEH frame, so a raise would
+  leave map[+0x120] set and break every later battle. cave_rebelstacks therefore checks
+  TCombatPartyList.GetParty @0x55728770 for the stack's slot before each AddArmy and skips a stack
+  whose slot is taken; the militia's slot is chosen only after every stack is in. A skip cannot
+  happen with the shipped footprints: the first stack sits at slot 0 and the others at 1, 2 or 6.
+  Raze and loot are unchanged (gated on the rebellion flag). No RNG draw, no absolute address
+  (rel32 calls only, no .reloc entry).
+  --undo-stage13 rewrites cave_towerraze to its Stage-12 bytes and zero-fills cave_rebelstacks; with
+  --apply it writes, without it it is a dry run.
+  Unproven: the replay draws each party in its own slot; a militia moved off slot 1 (a stack stood on
+  N) is drawn in a different place, not a different fight.
+
+STAGE 14 (2026-12-15) -- a REBELLION also fights the occupier's ADJACENT stacks.
+  Owner's request: the city owner's stacks on the six hexes around the city should fight together
+  against the rebels, as the garrison stacks on the footprint already do. Stage 13 entered every
+  stack ON the footprint; a stack on a non-footprint neighbour sat the fight out.
+  THE EDIT: cave_rebelstacks now walks the centre + the six neighbours (HNWalk at least 7 steps,
+  GetTerrainCount clamped UP to 7). A hex whose GetTerrain(shape) is >= 0 is still a footprint
+  stack and enters exactly as Stage 13 did (any owner). A non-footprint hex enters only when its
+  army's owner byte [army+0x12] equals the city's owner byte [city+0x30] -- the occupier's own
+  stack. Everything else is unchanged: the first stack is skipped by pointer, the party slot comes
+  from GetPartyPosition (slot 7, not adjacent, is skipped), a taken slot is skipped (CreateParty
+  raises), side 0, party[+0x18] = 0. A city with no stack on its footprint still takes the Lnoarmy
+  path and flips without a battle. No RNG draw, no BSS, no reloc.
+  PARTY LIMIT: the existing first-free search from slot 1 already returns 7 when slots 1..6 are
+  all held by occupier stacks. Party 7 is a real party index -- the fall-battle attacker uses it
+  (build_flight_fall.py, a party on another level) and the party->side array is 8 bytes -- so the
+  hidden rebel militia takes slot 7 and all seven map parties (anchor + six neighbours) can be
+  occupier stacks. Rebellion is fast-only (cave_rebellion packs the fast bit), so no tactical
+  deployment is involved.
+  --undo-stage14 writes the frozen Stage-13 cave back (still called by cave_towerraze);
+  --undo-stage13 removes that call and zero-fills the cave, i.e. both stages. With --apply it
+  writes, without it it is a dry run.
+  Unproven: adjacent stacks are strategic armies; their damaged survivors and wipes go through the
+  same AddArmy/combat path as the Stage-13 footprint stacks (not played in game), and with all
+  seven map parties occupied the militia sits at party 7, which the replay must draw.
+
 MILITIA: still LEAKED, not freed (unchanged from Stage 1 -- a leaked never-touched TArmy cannot fault;
 the eventlog/result work does not touch it).
 
@@ -322,6 +387,8 @@ Zig notes/12-re-toolchain.md s6). CURRENT layout, not the Stage-2 one this block
     0x5580D4A0  cave_lootbattle    R 0x60 -> ends exactly on cave_razedone
     0x5580D500  cave_razedone      R 0x100 -> ends exactly on the seed reserve
     0x5580D600  -- FOREIGN: the seed cave, build_razeroster_vary.py, to CAVE_END_LIMIT 0x5580D640 --
+  and, outside that region (Stages 13-14; exclusive slot in the 12-re-toolchain.md s6.1 table):
+    0x558D1000  cave_rebelstacks   R 0x200  (Stage 13 + Stage 14)
 
 Idempotent; verifies every original byte (vanilla OR Stage-1 prior); dry-run by default, pass --apply
 (close ALL AoW binaries first -- AoW.exe / AoWCompat.exe / AoWDevEd.exe lock the DLL).
@@ -346,6 +413,7 @@ make that safe in the SHRINKING direction too.
 import shutil, sys, struct, os
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -758,6 +826,29 @@ EVICT_NOP_HOOK     = 0x557AB5AC   # CALL MoveArmiesOutOfCity (E8 rel32) -> 5x NO
 EVICT_NOP_ORIG     = bytes.fromhex("e8 57 f2 ff ff")
 FLIP_HOOK          = 0x557AB632   # xor edx,edx; mov eax,edi; mov ecx,[eax]  (6 bytes) -> E9 rel32 + NOP
 FLIP_HOOK_ORIG     = bytes.fromhex("33 d2 8b c7 8b 08")
+# ---- (Stages 13-14) a rebellion fights every footprint stack and the occupier's adjacent stacks.
+CAVE_REBELSTACKS   = 0x558D1000   # exclusive slot, 12-re-toolchain.md s6.1
+REBELSTACKS_RESV   = 0x200
+GET_PARTY_POS      = 0x55727764   # TCombat.GetPartyPosition EAX=combat, EDX=x, ECX=y, push l -> AL (7 = not adjacent); ret 4
+GET_PARTY          = 0x55728770   # TCombatPartyList.GetParty EAX=list (= combat[+0xC][+0x3C]), DL=slot -> EAX party or 0
+UNDO13             = "--undo-stage13" in sys.argv
+UNDO14             = "--undo-stage14" in sys.argv
+
+def _s13_towerraze():                 # cave_towerraze's Stage-13 block; empty under --undo-stage13
+    if UNDO13:
+        return ""
+    return f"""
+        /* (Stages 13-14) a rebellion enters every other footprint stack and the occupier's
+           adjacent stacks; ECX = militia slot */
+        mov ecx, 1
+        cmp dword ptr [ebp-0x24], 0          /* rebellion? */
+        je L13_mil
+        mov eax, dword ptr [ebp-0x18]        /* combat */
+        mov edx, dword ptr [ebp-4]           /* city */
+        mov ecx, dword ptr [ebp-0xC]         /* the stack already entered at slot 0 */
+        call 0x{CAVE_REBELSTACKS:X}          /* -> EAX = first free party slot from 1 */
+        mov ecx, eax
+    L13_mil:"""
 
 # ---- (Part C) LOOT BATTLES. Looting a captured city queues a 1-turn "loot" production; the gold is
 #      awarded when it COMPLETES in TCityProductionControl.NewTurn @0x557A82A8, case 5. User design: the
@@ -1262,12 +1353,12 @@ def src_towerraze(p):
            sets [+0x18]. A TCombatWall is not a conquer object, so this cannot flip the confirmed
            flyer win. EAX = the razer party (verified: AddArmy tail MOV EAX,[EBP-8]; RET 0xC). */
         mov byte ptr [eax+0x18], 0
-
-        /* AddArmyEx(combat, militia, side1, partyPos=1, -1,-1,-1) */
+{_s13_towerraze()}
+        /* AddArmyEx(combat, militia, side1, partyPos, -1,-1,-1); partyPos 1, or Stage 13's free slot */
         push -1
         push -1
         push -1
-        push 1
+        push {"1" if UNDO13 else "ecx"}
         mov cl, 1                            /* side 1 */
         mov edx, dword ptr [ebp-0x10]        /* militia */
         mov eax, dword ptr [ebp-0x18]
@@ -2418,6 +2509,252 @@ def src_rebellion(p):
         jmp 0x{REBELLION_EPILOGUE:X}
     """
 
+# (Stage 14) FROZEN -- the Stage-13 cave_rebelstacks source, kept only so --undo-stage14 can write its
+# bytes back. Same rule as src_towerraze_stage1: this is NOT the live code; do not edit it to "keep
+# it in step". Its assembled length is pinned to S13_REBELSTACKS_CODE below.
+def src_rebelstacks_s13(p):
+    return f"""
+        push ebp
+        mov ebp, esp
+        add esp, -0x30
+        push ebx
+        push esi
+        push edi
+        mov dword ptr [ebp-0x24], eax        /* combat */
+        mov esi, edx                         /* city */
+        mov dword ptr [ebp-0x28], ecx        /* first armyHS */
+        mov eax, esi
+        mov edx, dword ptr [eax]
+        call dword ptr [edx+0x7C]            /* level index, as cave_towerraze passes it */
+        movsx eax, al
+        mov dword ptr [ebp-0x2C], eax
+        mov eax, esi
+        mov edx, dword ptr [eax]
+        call dword ptr [edx+0x54]            /* footprint walk length */
+        mov dword ptr [ebp-0x30], eax
+        mov eax, dword ptr [esi+4]
+        mov ebx, dword ptr [eax+4]           /* map level */
+        push 0
+        movsx ecx, byte ptr [esi+0x11]       /* y */
+        movsx edx, byte ptr [esi+0x10]       /* x */
+        lea eax, [ebp-0x20]
+        call 0x{INITHNWALK:X}               /* ret 4 */
+        jmp Lrs_chk
+    Lrs_body:
+        mov eax, dword ptr [esi+8]
+        mov eax, dword ptr [eax+0x28]        /* terrain-shape list */
+        mov edx, dword ptr [ebp-0x18]        /* walk index */
+        call 0x{GETTERRAIN:X}
+        test al, al
+        js Lrs_next                          /* not part of the footprint */
+        mov eax, dword ptr [ebp-0x10]        /* x */
+        test eax, eax
+        js Lrs_next
+        cmp eax, dword ptr [ebx+0xc]
+        jge Lrs_next
+        mov eax, dword ptr [ebp-0xC]         /* y */
+        test eax, eax
+        js Lrs_next
+        cmp eax, dword ptr [ebx+0x10]
+        jge Lrs_next
+        mov ecx, dword ptr [ebp-0xC]
+        mov edx, dword ptr [ebp-0x10]
+        mov eax, ebx
+        call 0x{GETFIELD:X}                 /* -> field */
+        mov edx, 0x{FLAG_FIELD_SEL:X}
+        mov ecx, dword ptr [eax]
+        call dword ptr [ecx+0x80]            /* -> armyHS or 0 */
+        test eax, eax
+        jz Lrs_next
+        cmp eax, dword ptr [ebp-0x28]
+        je Lrs_next                          /* already in, at slot 0 */
+        mov edi, dword ptr [eax+0x1C]        /* its TArmy */
+        test edi, edi
+        jz Lrs_next
+        push dword ptr [ebp-0x2C]            /* l */
+        mov ecx, dword ptr [ebp-0xC]         /* y */
+        mov edx, dword ptr [ebp-0x10]        /* x */
+        mov eax, dword ptr [ebp-0x24]
+        call 0x{GET_PARTY_POS:X}             /* -> AL = its slot; ret 4 */
+        movzx edx, al
+        mov eax, dword ptr [ebp-0x24]
+        mov eax, dword ptr [eax+0xC]
+        mov eax, dword ptr [eax+0x3C]        /* party list */
+        call 0x{GET_PARTY:X}
+        test eax, eax
+        jnz Lrs_next                         /* slot taken: CreateParty would raise */
+        push dword ptr [ebp-0x10]            /* x */
+        push dword ptr [ebp-0xC]             /* y */
+        push dword ptr [ebp-0x2C]            /* l */
+        xor ecx, ecx                         /* side 0 */
+        mov edx, edi
+        mov eax, dword ptr [ebp-0x24]
+        call 0x{ADD_ARMY:X}                  /* ret 0xC -> EAX = party */
+        mov byte ptr [eax+0x18], 0           /* no wall, as Stage 5 does for the first stack */
+    Lrs_next:
+        lea eax, [ebp-0x20]
+        call 0x{WALKTONEXTHN:X}
+    Lrs_chk:
+        mov eax, dword ptr [ebp-0x18]
+        cmp eax, dword ptr [ebp-0x30]
+        jl Lrs_body
+        mov edi, 1
+    Lrs_slot:
+        mov eax, dword ptr [ebp-0x24]
+        mov eax, dword ptr [eax+0xC]
+        mov eax, dword ptr [eax+0x3C]
+        mov edx, edi
+        call 0x{GET_PARTY:X}
+        test eax, eax
+        jz Lrs_done
+        inc edi
+        cmp edi, 7
+        jb Lrs_slot
+    Lrs_done:
+        mov eax, edi
+        pop edi
+        pop esi
+        pop ebx
+        mov esp, ebp
+        pop ebp
+        ret
+    """
+
+# (Stage 13 + Stage 14) cave_rebelstacks(EAX=combat, EDX=city, ECX=armyHS already entered)
+#   -> EAX = militia slot.
+# Walks the centre + the six neighbours of the city anchor (the battle site), not only the footprint.
+# A hex whose GetTerrain(shape) is >= 0 is a footprint stack and enters exactly as Stage 13 did; a
+# non-footprint neighbour enters only when its army belongs to the city owner (the occupier). Every
+# stack enters side 0 at its own hex (AddArmy -> GetPartyPosition -> CreateParty), but only if its
+# party slot is free: CreateParty raises on a taken slot. Then the first free slot from 1 (party 7
+# when all six ring slots are held; the hidden militia is the only user of 7 here). Frame:
+# [ebp-0x20] walk buffer (+8 counter, +0x10 x, +0x14 y), [ebp-0x24] combat, [ebp-0x28] first armyHS,
+# [ebp-0x2C] level index, [ebp-0x30] walk length, [ebp-0x34] footprint flag. ESI = city, EBX = map
+# level, EDI = scratch; all three callee-saved by every callee. rel32 calls only -> PIC, no delta.
+def src_rebelstacks(p):
+    return f"""
+        push ebp
+        mov ebp, esp
+        add esp, -0x34
+        push ebx
+        push esi
+        push edi
+        mov dword ptr [ebp-0x24], eax        /* combat */
+        mov esi, edx                         /* city */
+        mov dword ptr [ebp-0x28], ecx        /* first armyHS */
+        mov eax, esi
+        mov edx, dword ptr [eax]
+        call dword ptr [edx+0x7C]            /* level index, as cave_towerraze passes it */
+        movsx eax, al
+        mov dword ptr [ebp-0x2C], eax
+        mov eax, esi
+        mov edx, dword ptr [eax]
+        call dword ptr [edx+0x54]            /* terrain-shape list count */
+        cmp eax, 7                           /* at least the centre + six neighbours */
+        jae Lrs_lenok
+        mov eax, 7
+    Lrs_lenok:
+        mov dword ptr [ebp-0x30], eax
+        mov eax, dword ptr [esi+4]
+        mov ebx, dword ptr [eax+4]           /* map level */
+        push 0
+        movsx ecx, byte ptr [esi+0x11]       /* y */
+        movsx edx, byte ptr [esi+0x10]       /* x */
+        lea eax, [ebp-0x20]
+        call 0x{INITHNWALK:X}               /* ret 4 */
+        jmp Lrs_chk
+    Lrs_body:
+        mov eax, dword ptr [esi+8]
+        mov eax, dword ptr [eax+0x28]        /* terrain-shape list */
+        mov edx, dword ptr [ebp-0x18]        /* walk index */
+        call 0x{GETTERRAIN:X}
+        mov dword ptr [ebp-0x34], 0          /* 0 = not a city-footprint hex */
+        test al, al
+        js Lrs_bounds
+        mov dword ptr [ebp-0x34], 1          /* >= 0 = footprint (Stage-13 path) */
+    Lrs_bounds:
+        mov eax, dword ptr [ebp-0x10]        /* x */
+        test eax, eax
+        js Lrs_next
+        cmp eax, dword ptr [ebx+0xc]
+        jge Lrs_next
+        mov eax, dword ptr [ebp-0xC]         /* y */
+        test eax, eax
+        js Lrs_next
+        cmp eax, dword ptr [ebx+0x10]
+        jge Lrs_next
+        mov ecx, dword ptr [ebp-0xC]
+        mov edx, dword ptr [ebp-0x10]
+        mov eax, ebx
+        call 0x{GETFIELD:X}                 /* -> field */
+        mov edx, 0x{FLAG_FIELD_SEL:X}
+        mov ecx, dword ptr [eax]
+        call dword ptr [ecx+0x80]            /* -> armyHS or 0 */
+        test eax, eax
+        jz Lrs_next
+        cmp eax, dword ptr [ebp-0x28]
+        je Lrs_next                          /* already in, at slot 0 */
+        mov edi, dword ptr [eax+0x1C]        /* its TArmy */
+        test edi, edi
+        jz Lrs_next
+        cmp dword ptr [ebp-0x34], 0
+        jne Lrs_add                          /* footprint stack: exactly as Stage 13 */
+        movzx ecx, byte ptr [edi+0x12]       /* owner of this stack */
+        movzx eax, byte ptr [esi+0x30]       /* owner of the city */
+        cmp ecx, eax
+        jne Lrs_next                         /* only the occupier's own adjacent stacks */
+    Lrs_add:
+        push dword ptr [ebp-0x2C]            /* l */
+        mov ecx, dword ptr [ebp-0xC]         /* y */
+        mov edx, dword ptr [ebp-0x10]        /* x */
+        mov eax, dword ptr [ebp-0x24]
+        call 0x{GET_PARTY_POS:X}             /* -> AL = its slot; ret 4 */
+        cmp al, 7
+        je Lrs_next                          /* not adjacent to the battle site */
+        movzx edx, al
+        mov eax, dword ptr [ebp-0x24]
+        mov eax, dword ptr [eax+0xC]
+        mov eax, dword ptr [eax+0x3C]        /* party list */
+        call 0x{GET_PARTY:X}
+        test eax, eax
+        jnz Lrs_next                         /* slot taken: CreateParty would raise */
+        push dword ptr [ebp-0x10]            /* x */
+        push dword ptr [ebp-0xC]             /* y */
+        push dword ptr [ebp-0x2C]            /* l */
+        xor ecx, ecx                         /* side 0 */
+        mov edx, edi
+        mov eax, dword ptr [ebp-0x24]
+        call 0x{ADD_ARMY:X}                  /* ret 0xC -> EAX = party */
+        mov byte ptr [eax+0x18], 0           /* no wall, as Stage 5 does for the first stack */
+    Lrs_next:
+        lea eax, [ebp-0x20]
+        call 0x{WALKTONEXTHN:X}
+    Lrs_chk:
+        mov eax, dword ptr [ebp-0x18]
+        cmp eax, dword ptr [ebp-0x30]
+        jl Lrs_body
+        mov edi, 1
+    Lrs_slot:
+        mov eax, dword ptr [ebp-0x24]
+        mov eax, dword ptr [eax+0xC]
+        mov eax, dword ptr [eax+0x3C]
+        mov edx, edi
+        call 0x{GET_PARTY:X}
+        test eax, eax
+        jz Lrs_done
+        inc edi
+        cmp edi, 7
+        jb Lrs_slot
+    Lrs_done:
+        mov eax, edi
+        pop edi
+        pop esi
+        pop ebx
+        mov esp, ebp
+        pop ebp
+        ret
+    """
+
 # cave_rebelchance -- CheckRebellion status gate + threshold replacement (Stage 10b). EBX = civil status
 # (BL), EDI = city. Maps status -> rebellion threshold, keeps the GetRazed skip, and falls into the
 # vanilla Random(100) compare (@RANDOM_CHECK) with EBX = threshold. Naturally PIC.
@@ -2497,6 +2834,23 @@ cave_cityseed     = assemble_pic(src_cityseed,     CAVE_CITYSEED,     0)   # eax
 cave_findrazer    = assemble_pic(src_findrazer,    CAVE_FINDRAZER,    0)   # rel32/vtable only -> no delta
 cave_rebellion    = assemble_pic(src_rebellion,    CAVE_REBELLION,    0)   # rel32/vtable only -> no delta
 cave_rebelchance  = assemble_pic(src_rebelchance,  CAVE_REBELCHANCE,  0)   # rel32/vtable only -> no delta
+cave_rebelstacks_s13 = assemble_pic(src_rebelstacks_s13, CAVE_REBELSTACKS, 0)  # (Stage 14 undo prior)
+S13_REBELSTACKS_CODE = len(cave_rebelstacks_s13)
+assert S13_REBELSTACKS_CODE == 280, \
+    f"frozen Stage-13 cave_rebelstacks changed size ({S13_REBELSTACKS_CODE}B != 280B) -- re-freeze it"
+assert S13_REBELSTACKS_CODE <= REBELSTACKS_RESV
+cave_rebelstacks_s13 += bytes(REBELSTACKS_RESV - S13_REBELSTACKS_CODE)
+cave_rebelstacks  = assemble_pic(src_rebelstacks,  CAVE_REBELSTACKS,  0)   # (Stages 13-14) rel32 only -> no delta
+REBELSTACKS_CODE = len(cave_rebelstacks)
+assert REBELSTACKS_CODE <= REBELSTACKS_RESV, \
+    f"cave_rebelstacks ({REBELSTACKS_CODE}B) exceeds REBELSTACKS_RESV ({REBELSTACKS_RESV}B)"
+cave_rebelstacks += bytes(REBELSTACKS_RESV - REBELSTACKS_CODE)
+if UNDO13:
+    rebelstacks_new = bytes(REBELSTACKS_RESV)
+elif UNDO14:
+    rebelstacks_new = cave_rebelstacks_s13
+else:
+    rebelstacks_new = cave_rebelstacks
 cave_lootbattle   = assemble_pic(src_lootbattle,   CAVE_LOOTBATTLE,   1)   # (Part C) 1 delta anchor (EBX = load delta)
 # (Stage 12d) fixed reservation: absorbs the 23 B tail of the pre-v2 cave_lootbattle orphaned at
 # 0x5580D4E3 and puts a clean, zeroed boundary between this cave and cave_razedone's new home.
@@ -2640,6 +2994,18 @@ for _nm, _cva, _ccode, _cresv, _o0, _o1, _cblob in _ORPHANS_12E:
         f" nor the audited dead orphan at {_o0:08X}..{_o1:08X} -- something moved in. Re-audit"
         " (rel32 / literal-dword / .reloc scan) before writing.")
 
+# ---- (Stage 13) the slot at CAVE_REBELSTACKS is outside this script's old region: zeros are its only
+#      prior until the live cave_towerraze calls into it; from then on its live bytes are our own
+#      (a re-tune or --undo-stage13 rewrites them). ----
+_S13_LIVE = any(i.mnemonic == "call" and i.op_str == hex(CAVE_REBELSTACKS)
+                for i in cs.disasm(_live(CAVE_TOWERRAZE, TOWERRAZE_RESV), CAVE_TOWERRAZE))
+_rs_live = _live(CAVE_REBELSTACKS, REBELSTACKS_RESV)
+# Only this script has ever written the slot: accept the frozen Stage-13 bytes and the current
+# Stage-14 bytes explicitly (a future stage or foreign bytes abort instead of being absorbed).
+_rs_priors = [bytes(REBELSTACKS_RESV)]
+if _S13_LIVE and any(_rs_live):
+    _rs_priors += [cave_rebelstacks_s13, cave_rebelstacks]
+
 # ---- patch table: (va, acceptable-prior(s) [bytes | list], new, desc) ----
 #      cur is accepted if it equals `new` (already applied) OR any prior (vanilla / Stage-1 / live-own).
 Z = lambda n: bytes(n)   # pristine zero cave prior
@@ -2703,6 +3069,11 @@ dll_patches = [
         "cave_rebelchance (Stage 10b: rebellion chance 30/20/10/0 by status)"),
     (REBELCHANCE_HOOK, _own_prior(REBELCHANCE_HOOK, [REBELCHANCE_ORIG]), rebelchance_hook,
         "CheckRebellion: status gate/threshold -> cave_rebelchance (Stage 10b)"),
+    (CAVE_REBELSTACKS, _rs_priors,             rebelstacks_new,
+        "cave_rebelstacks (Stages 13-14: a rebellion fights every footprint stack and the"
+        " occupier's adjacent stacks)"
+        + (" -- ZERO-FILLED (--undo-stage13)" if UNDO13 else
+           " -- froze back to Stage 13 (--undo-stage14)" if UNDO14 else "")),
     (CAVE_LOOTBATTLE,  _own_prior(CAVE_LOOTBATTLE, [Z(LOOTBATTLE_RESV)]), cave_lootbattle,
         "cave_lootbattle (Part C: loot = looter-vs-populace battle; win->gold, loss->city flips)"),
     (NEWTURN_LOOT_HOOK, _own_prior(NEWTURN_LOOT_HOOK, [NEWTURN_LOOT_ORIG]), newturn_loot_hook,
@@ -2745,6 +3116,7 @@ for name, addr, code in (("cave_towerraze",   CAVE_TOWERRAZE,   cave_towerraze),
                          ("cave_findrazer",   CAVE_FINDRAZER,   cave_findrazer),
                          ("cave_rebellion",   CAVE_REBELLION,   cave_rebellion),
                          ("cave_rebelchance", CAVE_REBELCHANCE, cave_rebelchance),
+                         ("cave_rebelstacks", CAVE_REBELSTACKS, cave_rebelstacks[:REBELSTACKS_CODE]),
                          ("cave_lootbattle",  CAVE_LOOTBATTLE,  cave_lootbattle)):
     print(f"\n{name} @ {addr:08X}  ({len(code)} B)")
     for ins in cs.disasm(code, addr):
@@ -2766,6 +3138,10 @@ print(f"Stage-12e reservations: cave_canraze {CANRAZE_CODE} B code +{CANRAZE_RES
       f"cave_rehome {REHOME_CODE} B code +{REHOME_RESV-REHOME_CODE} B pad = {REHOME_RESV} B "
       f"(ends {CAVE_REHOME+REHOME_RESV:08X}, limit {CAVE_GENRAZE:08X}); absorbing the dead "
       f"5580CDA0 (11 B) / 5580CDE0 (27 B) / 5580D040 (5 B)")
+print(f"Stage-13/14: cave_rebelstacks {REBELSTACKS_CODE} B code +{REBELSTACKS_RESV-REBELSTACKS_CODE} B pad "
+      f"= {REBELSTACKS_RESV} B @ {CAVE_REBELSTACKS:08X}"
+      + ("; --undo-stage13: cave_towerraze back to its Stage-12 bytes, cave_rebelstacks zero-filled" if UNDO13
+         else "; --undo-stage14: cave_rebelstacks back to its frozen Stage-13 bytes" if UNDO14 else ""))
 print(f"Stage-1 cave_towerraze prior: {len(cave_towerraze_s1)} B (+{TOWERRAZE_RESV-len(cave_towerraze_s1)} B zero-pad = {TOWERRAZE_RESV} B)")
 print(f"VMT slot @ {VMT_SLOT:08X}: {VMT_ORIG.hex(' ')} -> {VMT_NEW.hex(' ')}  (link-time VA; reloc rebases it; == Stage 1)")
 print(f"CanRaze  @ {CANRAZE_ENTRY:08X}: {CANRAZE_ORIG.hex(' ')} -> {canraze_hook.hex(' ')}  (== Stage 1)")
@@ -2826,10 +3202,140 @@ def process(path, base, patches, backup_suffix=".pre-razedlgfix"):
             print(f"[x] {os.path.basename(path)} LOCKED (backup) -- close all AoW binaries and retry"); return False
     for va,prior,new,desc in patches:
         o=va2off(secs,va); data[o:o+len(new)]=new; print(f"[w ] {va:08X} {desc}")
-    try: open(path,"wb").write(data)
+    try: write_atomic(path, data)
     except PermissionError:
         print(f"[x] {os.path.basename(path)} LOCKED -- close all AoW binaries and retry"); return False
     return True
+
+def emulate_stage13():
+    """--emulate-stage13: run the Stages-13-14 cave_rebelstacks under unicorn with every engine call
+    stubbed in Python (the walk, GetTerrain, GetField, field.Get, GetPartyPosition, GetParty and
+    AddArmy, written from their disassembly). Checks the stacks entered and their slots, the militia
+    slot, the cleared wall bytes, ESP and the callee-saved registers, for both column parities. Also
+    checks the terrain-list clamp and the occupier's adjacent-stack filter (foreign neighbours stay
+    out; the seven-party case returns slot 7)."""
+    from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE
+    from unicorn import x86_const as X
+    code = cave_rebelstacks[:REBELSTACKS_CODE]
+    dirs = {0: [(1,0),(0,1),(-1,0),(-1,-1),(0,-1),(1,-1)], 1: [(1,1),(0,1),(-1,1),(-1,0),(0,-1),(1,0)]}
+    def walk(cx, cy, n):                      # HSEngine.InitHNWalk/WalkToNextHN, rings 0 and 1
+        out = [(cx, cy)]; x, y = cx, cy - 1; out.append((x, y))
+        for d in range(5):
+            dx, dy = dirs[x & 1][d]; x += dx; y += dy; out.append((x, y))
+        return (out + [(-99, -99)] * n)[:n]
+    def slot_of(sx, sy, ax, ay):              # GetPartyPosition: walk index if adjacent, else 7
+        ring = walk(sx, sy, 7)
+        return ring.index((ax, ay)) if (ax, ay) in ring else 7
+    s32 = lambda v: v - (1 << 32) if v >> 31 else v
+    REG = {n: getattr(X, "UC_X86_REG_" + n.upper()) for n in ("eax","ebx","ecx","edx","esi","edi","ebp","esp")}
+
+    def scenario(label, cx, cy, fp, stacks, first, want_added, want_slot,
+                 owners=None, terr_count=8):
+        mu = Uc(UC_ARCH_X86, UC_MODE_32)
+        mu.mem_map(0x55700000, 0x100000); mu.mem_map(CAVE_REBELSTACKS & ~0xFFF, 0x1000)
+        mu.mem_write(CAVE_REBELSTACKS, code)
+        mu.mem_map(0x10000000, 0x100000); mu.mem_map(0x20000000, 0x10000)
+        w32 = lambda a, v: mu.mem_write(a, struct.pack("<I", v & 0xFFFFFFFF))
+        r32 = lambda a: struct.unpack("<I", mu.mem_read(a, 4))[0]
+        H = 0x10000000
+        CITY, OWN, LEV, RES, TL, VMT, FVMT = H, H+0x100, H+0x200, H+0x300, H+0x400, H+0x1000, H+0x2000
+        COMBAT, CD, PL = H+0x6000, H+0x6100, H+0x6200
+        w32(CITY, VMT); w32(CITY+4, OWN); w32(CITY+8, RES); mu.mem_write(CITY+0x10, bytes([cx, cy]))
+        mu.mem_write(CITY+0x30, b"\x01")      # city owner = occupier player 1
+        w32(OWN+4, LEV); w32(LEV+0xC, 64); w32(LEV+0x10, 64); w32(RES+0x28, TL)
+        w32(VMT+0x7C, 0x55790000); w32(VMT+0x54, 0x55790010); w32(FVMT+0x80, 0x55790020)
+        w32(COMBAT+0xC, CD); w32(CD+0x3C, PL)
+        hexes = walk(cx, cy, 8)
+        field = {h: H+0x3000+i*0x10 for i, h in enumerate(hexes)}
+        for f in field.values(): w32(f, FVMT)
+        hs = {h: H+0x4000+i*0x40 for i, h in enumerate(stacks)}
+        for i, h in enumerate(stacks):
+            w32(hs[h]+0x1C, H+0x5000+i*0x40)
+            mu.mem_write(H+0x5000+i*0x40+0x12,
+                         bytes([(owners or {}).get(h, 1)]))   # owning player
+        army2hex = {H+0x5000+i*0x40: h for i, h in enumerate(stacks)}
+        fld2hex = {f: h for h, f in field.items()}
+        parties = {0: H+0x7000}               # cave_towerraze entered the first stack at slot 0
+        added = []
+        def walk_init(r):
+            b = r["eax"]; w32(b+8, 0); w32(b+0x10, r["edx"]); w32(b+0x14, r["ecx"]); return b
+        def walk_next(r):
+            b = r["eax"]; n = r32(b+8) + 1; w32(b+8, n); x, y = hexes[n] if n < len(hexes) else (-99, -99)
+            w32(b+0x10, x); w32(b+0x14, y); return b
+        def get_pos(r):
+            assert r32(r["esp"]+4) == 2, "level index"
+            return slot_of(cx, cy, s32(r["edx"]), s32(r["ecx"]))
+        def get_party(r):
+            assert r["eax"] == PL; return parties.get(r["edx"] & 0xFF, 0)
+        def add_army(r):
+            sp = r["esp"]; l, y, x = r32(sp+4), r32(sp+8), r32(sp+12)
+            assert r["eax"] == COMBAT and r["ecx"] & 0xFF == 0 and l == 2, "AddArmy arguments"
+            pos = slot_of(cx, cy, s32(x), s32(y))
+            if pos in parties: raise RuntimeError(f"CombatParty already exists! (slot {pos})")
+            p = H+0x7000+0x40*(pos+1); parties[pos] = p; mu.mem_write(p+0x18, b"\x01")
+            assert army2hex[r["edx"]] == (s32(x), s32(y)), "army entered at another hex"
+            added.append((army2hex[r["edx"]], pos)); return p
+        stubs = {0x55790000: (lambda r: 2, 0), 0x55790010: (lambda r: terr_count, 0),
+                 0x55790020: (lambda r: hs.get(fld2hex[r["eax"]], 0), 0),
+                 INITHNWALK: (walk_init, 4), WALKTONEXTHN: (walk_next, 0),
+                 GETTERRAIN: (lambda r: 0 if r["edx"] in fp else 0xFE, 0),
+                 GETFIELD: (lambda r: field[(s32(r["edx"]), s32(r["ecx"]))], 0),
+                 GET_PARTY_POS: (get_pos, 4), GET_PARTY: (get_party, 0), ADD_ARMY: (add_army, 0xC)}
+        RET = 0x55791000
+        def hook(u, addr, size, _):
+            if addr in stubs:
+                fn, retn = stubs[addr]
+                eax = fn({n: u.reg_read(v) for n, v in REG.items()})
+                sp = u.reg_read(X.UC_X86_REG_ESP); ra = r32(sp)
+                u.reg_write(X.UC_X86_REG_EAX, eax)
+                u.reg_write(X.UC_X86_REG_ECX, 0xDEAD0001); u.reg_write(X.UC_X86_REG_EDX, 0xDEAD0002)
+                u.reg_write(X.UC_X86_REG_ESP, sp + 4 + retn); u.reg_write(X.UC_X86_REG_EIP, ra)
+        mu.hook_add(UC_HOOK_CODE, hook)
+        sp0 = 0x20008000; w32(sp0, RET); mu.reg_write(X.UC_X86_REG_ESP, sp0)
+        saved = {"ebx": 0x11111111, "esi": 0x22222222, "edi": 0x33333333, "ebp": 0x44444444}
+        for n, v in saved.items(): mu.reg_write(REG[n], v)
+        mu.reg_write(X.UC_X86_REG_EAX, COMBAT); mu.reg_write(X.UC_X86_REG_EDX, CITY)
+        mu.reg_write(X.UC_X86_REG_ECX, hs[first])
+        mu.emu_start(CAVE_REBELSTACKS, RET, count=100000)
+        regs_ok = all(mu.reg_read(REG[n]) == v for n, v in saved.items())
+        esp_ok = mu.reg_read(X.UC_X86_REG_ESP) == sp0 + 4
+        walls_ok = all(mu.mem_read(parties[s]+0x18, 1) == b"\x00" for _, s in added)
+        slot = mu.reg_read(X.UC_X86_REG_EAX)
+        got = sorted(added, key=lambda t: t[1])
+        ok = regs_ok and esp_ok and walls_ok and got == sorted(want_added, key=lambda t: t[1]) and slot == want_slot
+        print(f"{'PASS' if ok else 'FAIL'}  {label}: entered {got}, militia slot {slot}"
+              + ("" if regs_ok and esp_ok and walls_ok else f"  regs {regs_ok} esp {esp_ok} walls {walls_ok}"))
+        return ok
+
+    allok = True
+    for cx, cy in ((10, 10), (11, 10)):
+        n = dict(zip(["A", "N", "NE", "SE", "S", "SW", "NW"], walk(cx, cy, 7)))
+        par = "even x" if cx % 2 == 0 else "odd x"
+        C4, C3 = {0, 1, 2, 6}, {0, 5, 6}
+        cases = [
+            ("CITY4, a stack on every hex", C4, ["A", "N", "NE", "NW"], "A",
+             [("N", 1), ("NE", 2), ("NW", 6)], 3, {}, 8),
+            ("CITY4, stacks on both side hexes only", C4, ["NE", "NW"], "NE", [("NW", 6)], 1, {}, 8),
+            ("CITY4, one stack", C4, ["N"], "N", [], 1, {}, 8),
+            ("CITY4, N first, NE", C4, ["N", "NE"], "N", [("NE", 2)], 1, {}, 8),
+            ("CITY4, A first, N takes slot 1", C4, ["A", "N"], "A", [("N", 1)], 2, {}, 8),
+            ("CITY3, A, SW, NW", C3, ["A", "SW", "NW"], "A", [("SW", 5), ("NW", 6)], 1, {}, 8),
+            ("CITY4, a foreign neighbour is left out", C4, ["A", "S"], "A", [], 1, {"S": 2}, 8),
+            ("CITY4, the occupier's neighbour joins", C4, ["A", "S"], "A", [("S", 4)], 1, {}, 8),
+            ("CITY1, a short terrain list still walks the ring", {0}, ["A", "S"], "A",
+             [("S", 4)], 1, {}, 1),
+            ("CITY4, all seven hexes occupied", C4, ["A", "N", "NE", "SE", "S", "SW", "NW"], "A",
+             [("N", 1), ("NE", 2), ("SE", 3), ("S", 4), ("SW", 5), ("NW", 6)], 7, {}, 8),
+        ]
+        for label, fp, st, first, want, slot, own, tc in cases:
+            allok &= scenario(f"{par} {label}", cx, cy, fp, [n[s] for s in st], n[first],
+                              [(n[h], p) for h, p in want], slot,
+                              owners={n[k]: v for k, v in own.items()}, terr_count=tc)
+    print("\nemulation: " + ("ALL PASS" if allok else "FAILURES"))
+    sys.exit(0 if allok else 1)
+
+if "--emulate-stage13" in sys.argv:
+    emulate_stage13()
 
 path = os.path.join(GAME,"AoWEPACK.dpl")
 print()

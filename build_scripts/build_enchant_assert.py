@@ -98,6 +98,7 @@ import sys
 import shutil
 import struct
 import argparse
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -194,8 +195,7 @@ def main():
             print("DRY RUN (--undo). Add --apply to write.")
             return
         data[off(VA_JG):off(VA_JG) + 2] = STOCK
-        with open(DLL, "wb") as f:
-            f.write(data)
+        write_atomic(DLL, data)
         print("UNDONE. No .pre-* backup was touched.")
         return
 
@@ -214,8 +214,7 @@ def main():
         print("backup already exists (kept): %s" % BAK)
 
     data[off(VA_JG):off(VA_JG) + 2] = FIXED
-    with open(DLL, "wb") as f:
-        f.write(data)
+    write_atomic(DLL, data)
     print("APPLIED.")
 
 

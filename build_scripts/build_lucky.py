@@ -14,7 +14,7 @@ THE ONE HP STEP
     C   0x55726C8A (10 B, `cmp ebx,edi / jle / mov ebp,edi / jmp / mov ebp,ebx`) -> cave_clamp:
         the same min; when it is lethal (damage >= HP > 0) and the target is a combat unit holding
         0xC9 whose slot byte B_LUCKY is still 0, the byte is set and dealt = HP - 1.  Resume
-        0x55726C94.  (build_panic_cleardamage.py owns the function's entry, 0x55726C58.)
+        0x55726C94.
     S   0x55768A05 (6 B) TSelfDestructCA.Execute's `call [ecx+0x124]` on the user (its full HP) ->
         call cave_selfd + nop: spends the luck first, so a holder's own blast still kills it.
     Lucky does not cover deaths that are not damage: a unit destroyed with the object it is bound

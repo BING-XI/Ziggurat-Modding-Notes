@@ -184,6 +184,7 @@ GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import zigexe                                   # mod binary names (AoWz.exe)
+from aowepack_patch import write_atomic
 
 EXES = list(zigexe.EXES)
 BACKUP_SUFFIX = ".pre-shipyarddisplay"
@@ -1008,8 +1009,7 @@ def main():
     for exe, (path, d) in files.items():
         if results[exe] == "nothing to do":
             continue
-        with open(path, "wb") as f:
-            f.write(d)
+        write_atomic(path, d)
         print("  %-14s %s" % (exe, results[exe]))
 
     # ---- post-write verification ----

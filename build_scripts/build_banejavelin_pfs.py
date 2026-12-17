@@ -57,7 +57,8 @@ KEY = ABIL_ID + 10
 SFX_DONOR, IMG_DONOR = 0x39 + 10, 0x3A + 10          # Shoot Bolt, Throw Javelin
 MASK = struct.pack("<H", 0x03FF)
 COST = struct.pack("<I", 4)
-DESC = "Fires a %d/%d javelin tainted with death magic at long range." % (B.ATK, B.DAM)
+# 2026-11-21: no numbers -- the card's generated line shows them (build_abilcard_lines.py).
+DESC = "Fires a javelin tainted with death magic at long range."
 
 
 def ilb_refs(v, name):

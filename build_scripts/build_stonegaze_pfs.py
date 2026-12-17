@@ -44,9 +44,12 @@ DOOM_KEY = 0x37 + 10
 COST = struct.pack("<I", 32)
 STONE_DESC = ("At the start of an enemy's turn in battle, if it is within 6 hexes and each stands in "
               "the other's front arc, it may be turned to stone: a 50% chance, then a resistance roll "
-              "against attack 8. In auto-resolve, every enemy in melee reach. Magic Immunity, war "
+              "against attack 8. In auto-combat, every enemy in melee reach. Magic Immunity, war "
               "machines and other Stone Gaze units are immune.")
-PETRIFIED_DESC = ("Turned to stone for the rest of the battle: the unit cannot act and its Defense is 8 "
+# 2026-12-17: "auto-combat" for "auto-resolve" in STONE_DESC (build_card_texts_2026_12_17.py wrote
+# the live text; this constant carries the same).
+# 2026-11-21: no numbers -- the card's generated line shows them (build_abilcard_lines.py).
+PETRIFIED_DESC = ("Turned to stone for the rest of the battle: the unit cannot act and its Defense is "
                   "higher. It counts as fallen when the battle is decided; after a won battle it turns "
                   "back to flesh, after a lost one it dies. Dispel Magic or Remedy restores it.")
 
@@ -68,8 +71,9 @@ def build(d):
     out = {}
     for key, (_name, donor, keep, new) in RECORDS.items():
         f = dict(C.fields_of(C.body_of(d, base, span, donor)))
-        assert f[C.TAG_DESC].startswith(b"/\x00\x00\x00Reduces movement" if donor == 13 else
-                                        b"T\x00\x00\x00The unit is dazed"), "donor %d moved" % donor
+        # text only, not its length: Stunned's card lost its "(-4)" on 2026-11-21 (build_abilcard_lines.py)
+        assert f[C.TAG_DESC][4:].startswith(b"Reduces movement" if donor == 13 else
+                                            b"The unit is dazed"), "donor %d moved" % donor
         assert all(t in f for t in keep), "donor %d lacks a kept tag" % donor
         if C.TAG_IMG in keep:
             assert f[C.TAG_IMG] == C.EMPTY_IMAGES, "donor %d draws an overhead icon" % donor

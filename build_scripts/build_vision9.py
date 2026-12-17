@@ -13,10 +13,8 @@ on the engine's multi-level framework, so the ceiling is a single immediate and 
 TWO FILES: five patches + three cave blocks in AoWEPACK.dpl, and one length-changing field rewrite
 in Release/Ability.pfs. No exe patch, so no AoWCompat lockstep.
 
-The unit data is deliberately NOT rescaled. Unitres.pfs / HEROES.PFS / ITEMS.PFS keep the Vision
-levels they already assign, so every existing holder simply sees less (level IV goes 11 -> 7). That
-nerf is the intended balance change, not an oversight; levels V..IX are headroom. Do not add a
-rescale path.
+Unit types' Vision levels are build_vision_levels.py's (re-graded 2026-11-05).  HEROES.PFS and
+ITEMS.PFS keep the levels they assigned before this change, so those holders see less than they did.
 
 A. CAP 4 -> 9.  `TVisionAbility.Create` @0x557B9864 seeds the ceiling:
        557B9889  c7 46 28 04 00 00 00     mov dword [esi+0x28], 4
@@ -163,6 +161,7 @@ Idempotent, verify-before-write, free-space asserted, dry-run by default / --app
 import os, re, sys, shutil, struct, zlib, importlib.util
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -922,7 +921,7 @@ def process(path, commit=False, quiet=False):
             data[o:o + len(orig)] = orig
             done.append(f"[u ] {va:08X} {desc}")
         try:
-            open(path, "wb").write(data)
+            write_atomic(path, data)
         except PermissionError:
             print("[x] LOCKED -- close AoW.exe / AoWCompat.exe / AoWDevEd.exe (nothing written)")
             return False
@@ -983,7 +982,7 @@ def process(path, commit=False, quiet=False):
         data[o:o + len(new)] = new
         done.append(f"[w ] {va:08X} {desc}")
     try:
-        open(path, "wb").write(data)      # log only once the bytes are actually on disk
+        write_atomic(path, data)      # log only once the bytes are actually on disk
     except PermissionError:
         print("[x] LOCKED -- close AoW.exe / AoWCompat.exe / AoWDevEd.exe (nothing written)")
         return False

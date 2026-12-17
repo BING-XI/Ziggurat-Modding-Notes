@@ -39,8 +39,10 @@ ICON = 163
 MANA, UPKEEP, RESEARCH, SPHERE, TIER, FAMILY = 30, 5, 160, 7, 2, 4
 TAG_UPKEEP = 0x0E
 SPELL_DESC = "Units which begin their turn next to or atop water gain Physical Protection for 1 turn."
-STATUS_DESC = ("Blessing of Stygia: Physical Protection until the start of its next turn, renewed "
-               "while the unit starts its turns on or beside water.")
+# 2026-12-17: no "Blessing of Stygia: " at the start -- the card's header prints the name
+# (build_card_texts_2026_12_17.py wrote the live text; this constant carries the same).
+STATUS_DESC = ("Physical Protection until the start of the unit's next turn, renewed while it "
+               "starts its turns on or beside water.")
 
 
 def build_spell_body(donor):

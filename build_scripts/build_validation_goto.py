@@ -31,7 +31,8 @@ Modding Resources/Validation_Dialog_Clickable_Entries.md)
             find LAST '(' ; parse "x, y, z)" (spaces optional, ints capped 999)
       TMainForm.SetMapLevel(mainform, z)   ; 0x429C68 -- no-op if already there,
                                            ; updates the level UI, BOUND-guarded
-                                           ; (shortint) hence the z <= 7 sanity cap
+                                           ; (shortint) hence the z <= 29 sanity cap
+                                           ; (the last shared slot; 7 until 2026-11-01)
       THSMEdit.CenterView(ctrl, x, y, z)   ; thunk 0x402E28; ctrl = mainform+0x22C
                                            ; (EAX=ctrl, EDX=x, ECX=y, push level;
                                            ; clamps to map edges itself)
@@ -55,6 +56,7 @@ the .vgo caves.
 Needs: pip install keystone-engine capstone
 """
 import argparse, os, shutil, struct, sys
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -78,7 +80,9 @@ ONDBL_DATA_OFF   = 0xB0       # TControl.FOnDblClick.Data
 EM_GETLINE       = 0xC4
 EM_LINEFROMCHAR  = 0xC9
 MAX_COORD        = 999        # parse cap (any real x/y/level is far below)
-MAX_LEVEL        = 7          # sanity cap before SetMapLevel (BOUND is shortint)
+MAX_LEVEL        = 29         # sanity cap before SetMapLevel (BOUND is shortint): the last
+                              # shared slot (Dungeon XXIV), 2026-11-01; was 7 (the editor's z cap)
+OLD_MAX_LEVELS   = (7,)       # earlier caps: --apply re-tunes such a .vgo body in place
 
 # ---- caves ----------------------------------------------------------------------
 def install_src(handler_va):
@@ -93,7 +97,7 @@ def install_src(handler_va):
 
 # frame: [ebp-4]=x [ebp-8]=y [ebp-0xC]=z [ebp-0x10]=len [ebp-0x14]=digits
 #        [ebp-0x120 .. ebp-0x21] = 256B line buffer (EM_GETLINE cap 254)
-HANDLER_SRC = f"""
+HANDLER_SRC_T = f"""
         push ebp
         mov  ebp, esp
         sub  esp, 0x120
@@ -165,7 +169,7 @@ HANDLER_SRC = f"""
 
     goto_loc:
         mov  eax, dword ptr [ebp - 0xC]
-        cmp  eax, {MAX_LEVEL}
+        cmp  eax, {{MAX_LEVEL}}
         ja   done
         mov  edx, eax
         mov  eax, dword ptr [{MAINFORM_GVAR:#x}]
@@ -240,6 +244,10 @@ HANDLER_SRC = f"""
         ret
 """
 
+def handler_src(max_level=MAX_LEVEL):
+    return HANDLER_SRC_T.replace("{MAX_LEVEL}", str(max_level))
+
+
 def asm_src(ks, src, va):
     """keystone (LLVM) has no ';' comments in Intel mode -- strip them first."""
     clean = "\n".join(ln.split(";", 1)[0] for ln in src.splitlines())
@@ -295,10 +303,14 @@ def main():
     base_va = 0x400000 + newva
 
     handler_va = base_va                       # handler first (install refs it)
-    hcode = asm_src(ks, HANDLER_SRC, handler_va)
-    install_va = base_va + align(len(hcode), 16)
-    icode = asm_src(ks, install_src(handler_va), install_va)
-    body = hcode + b"\x90" * (install_va - base_va - len(hcode)) + icode
+
+    def build_body(max_level):
+        hc = asm_src(ks, handler_src(max_level), handler_va)
+        iva = base_va + align(len(hc), 16)
+        ic = asm_src(ks, install_src(handler_va), iva)
+        return hc, iva, ic, hc + b"\x90" * (iva - base_va - len(hc)) + ic
+
+    hcode, install_va, icode, body = build_body(MAX_LEVEL)
 
     patched_hook = b"\xE8" + struct.pack("<i", install_va - (HOOK_VA + 5))
 
@@ -306,7 +318,39 @@ def main():
           f"install {len(icode)}B @ {install_va:#x} (section .vgo rva {newva:#x})")
 
     if have_sect and hook_now == patched_hook:
-        print(f"[{EXE}] already patched (.vgo present, hook installed) - no-op")
+        # Other scripts own bytes inside .vgo (build_deved_valcircle.py retargets the CenterView
+        # call at 0x5900E4, build_taskbar_icon.py owns the tail), so the re-tune compares and
+        # writes only the level-cap compare: the one place the builds differ.
+        sec = [x for x in F["secs"] if bytes(d[x[4]:x[4]+4]) == SECT_NAME[:4]][0]
+        raw = sec[2]
+        diffs = []
+        for m in OLD_MAX_LEVELS:
+            oh = build_body(m)[0]
+            assert len(oh) == len(hcode), "an old cap changed the handler's length"
+            diffs += [i for i in range(len(hcode)) if oh[i] != hcode[i]]
+        lo, hi = min(diffs), max(diffs) + 1
+        cmp_at = hcode.rfind(b"\x83\xF8", 0, lo + 1)          # cmp eax, imm8
+        assert cmp_at >= 0 and cmp_at + 3 >= hi, "the builds differ beyond the level cap"
+        new3 = hcode[cmp_at:cmp_at + 3]
+        cur3 = bytes(d[raw + cmp_at:raw + cmp_at + 3])
+        if cur3 == new3:
+            print(f"[{EXE}] already patched (.vgo present, hook installed, cap {MAX_LEVEL}) - no-op")
+            return 0
+        if cur3 not in [build_body(m)[0][cmp_at:cmp_at + 3] for m in OLD_MAX_LEVELS]:
+            print(f"[{EXE}] .vgo+{cmp_at:#x} holds {cur3.hex()} - not a level cap this script "
+                  f"wrote; refusing to touch")
+            return 1
+        if not args.apply:
+            print(f"[{EXE}] an older level cap is installed ({cur3.hex()} at .vgo+{cmp_at:#x}) - "
+                  f"--apply re-tunes it in place to {MAX_LEVEL}")
+            return 0
+        d[raw + cmp_at:raw + cmp_at + 3] = new3
+        try:
+            write_atomic(path, d)
+        except PermissionError:
+            print(f"[{EXE}] LOCKED - close the editor and retry")
+            return 1
+        print(f"[{EXE}] re-tuned in place: level cap {MAX_LEVEL}")
         return 0
     if have_sect != (hook_now == patched_hook):
         print(f"[{EXE}] INCONSISTENT STATE: section present={have_sect}, "
@@ -352,7 +396,7 @@ def main():
     d[hook_off:hook_off+5] = patched_hook
 
     try:
-        open(path, "wb").write(d)
+        write_atomic(path, d)
     except PermissionError:
         print(f"[{EXE}] LOCKED - close the editor and retry")
         return 1

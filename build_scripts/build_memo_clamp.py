@@ -83,6 +83,7 @@ import os
 import shutil
 import struct
 import sys
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -156,7 +157,7 @@ def main(argv):
             print("\nalready vanilla -- nothing to undo")
             return 0
         d[off:off + len(OLD)] = OLD
-        open(DLL, "wb").write(bytes(d))
+        write_atomic(DLL, bytes(d))
         print("reverted (16 bytes restored, no backup touched)")
         return 0
 
@@ -178,7 +179,7 @@ def main(argv):
     before = len(d)
     d[off:off + len(NEW)] = NEW
     assert len(d) == before, "length changed -- must never happen"
-    open(DLL, "wb").write(bytes(d))
+    write_atomic(DLL, bytes(d))
     d2 = bytearray(open(DLL, "rb").read())
     assert bytes(d2[va2off(d2, SITE):va2off(d2, SITE) + len(NEW)]) == NEW, "read-back failed"
     print("patched aowInt.dpl; read-back verified.")

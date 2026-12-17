@@ -4,7 +4,8 @@ build_satchels.py -- Dwarven Satchels, the Earth/Fire dual tier-1 unit enchantme
 it grants, Throw Explosive Flask.  AoWEPACK.dpl half (the manual-combat half: build_satchels_tc.py).
 Owner's design 2026-10-25 (05-spells-added.md, "Earth/Fire -- agreed design"): 16 mana, no upkeep,
 Enchanter, castable on the map and in battle on one of your units, one per unit, kept until thrown.
-The flask: 10 ATK against DEF, 15 fire damage, range 4 (band 1), one shot, a lob; the blast strikes
+The flask: 10 ATK against DEF, 15 fire damage, range 4 (band 1; Hurl Boulder's 12 when the thrower
+has Hurl Boulder 0x18, build_flask_range.py), one shot, a lob; the blast strikes
 every unit within one hex of where it lands; one throw, then the satchel is gone.
 
 THREE REGISTRATIONS (package init -- prove by launching the exe)
@@ -28,7 +29,8 @@ THREE REGISTRATIONS (package init -- prove by launching the exe)
   range ladders (2026-10-25), so no ceiling script moves.
 
 SITES (TEnchantWeapon hard-codes its enchantment 0x9A; the spell's own id picks)
-  X1  0x557E6E81  ExecuteSpell `mov edx,0x9A` -> call cave_sel   (EBX = the spell: 84 -> 0x4E)
+  X1  0x557E6E81  ExecuteSpell `mov edx,0x9A` -> call cave_sel   (EBX = the spell: 84 -> 0x4E;
+                   since 2026-12-15 143 -> 0xD1, Spirit Sight, build_spirit_sight.py)
   X2  0x557E6E94  ExecuteSpell `mov edx,0x9A` -> call cave_sel
   V   0x557E6ED0  ValidTargetUnit entry (6 B) -> jmp cave_vtu: id 84 -> TUnitSpell.ValidTargetUnit,
                   refuse a unit that already carries E, and, for an AI caster ([player+0xA7]), a
@@ -45,6 +47,9 @@ AUTO-COMBAT (cave_fcexec, F's fcExecuteCombatCommand)
 
 Slot 0x558BA800-0x558BAFFF, exclusive.  PIC.  Surgical --undo.
 
+2026-12-15: the flask's id 0x4F is build_flask_range.py's key (it hooks the two range-getter call
+sites of TRangedAttackAbility, not this cave); build_satchels_pfs.py owns its card text.
+
     python build_scripts/build_satchels.py            dry run + state
     python build_scripts/build_satchels.py --apply
     python build_scripts/build_satchels.py --undo
@@ -58,6 +63,7 @@ from piccave import pic, ansistr
 
 SPELL_ID, SPELL_NAME = 84, "Dwarven Satchels"
 ENCH, ENCH_NAME = 0x4E, "Dwarven Satchels"
+SPIRIT_ID, SPIRIT_ENCH = 143, 0xD1          # Spirit Sight's ExecuteSpell, same sel cave (2026-12-15)
 FLASK, FLASK_NAME = 0x4F, "Throw Explosive Flask"
 MANA, RESEARCH, UPKEEP, SPHERE, TIER, LEVEL = 16, 80, 0, 7, 1, 2
 ATK, DAM, SHOTS, BAND, TYPES, FC_ICON = 10, 15, 1, 1, 0x0001, 0x70
@@ -111,11 +117,19 @@ EXEC_CA = find_exec_ca()
 
 
 def build_sel(va):
+    # The combat log's sel_cave reader parses this shape; keep each named branch in its own
+    # cmp/jne/mov/ret (the 84 branch ends in ret, the 143 branch falls to s_out).  The default
+    # for every other TEnchantWeapon spell is still Enchant Weapon's 0x9A.
     return asm(f"""
         mov  edx, 0x9a
         cmp  dword ptr [ebx + 0x10], {SPELL_ID}
-        jne  s_out
+        jne  s_spirit
         mov  edx, {ENCH:#x}
+        ret
+    s_spirit:
+        cmp  dword ptr [ebx + 0x10], {SPIRIT_ID}
+        jne  s_out
+        mov  edx, {SPIRIT_ENCH:#x}
     s_out:
         ret
     """, va)

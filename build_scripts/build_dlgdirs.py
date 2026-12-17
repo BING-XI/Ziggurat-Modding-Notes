@@ -328,6 +328,7 @@ Usage:
 import argparse, os, shutil, struct, sys
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -1191,7 +1192,7 @@ def process(name, mode, show_disasm=False):
 
 def write_file(path, d, name):
     try:
-        open(path, "wb").write(d)
+        write_atomic(path, d)
     except PermissionError:
         print(f"[{name}] LOCKED - close AoW/AoWCompat/AoWDevEd/AoWEd and retry")
         return False

@@ -67,6 +67,7 @@ sys.path.insert(0, os.path.join(GAME, "Modding Resources", "re_tools"))
 import ilb                                                    # noqa: E402
 import dfm_edit                                               # noqa: E402
 from ilb_rle16 import rgb565_to_rgb, rgb_to_rgb565            # noqa: E402
+from aowepack_patch import write_atomic                       # noqa: E402
 
 DLL    = os.path.join(GAME, "AoWEPACK.dpl")
 EDITOR = os.path.join(GAME, "AoWDevEd.exe")
@@ -127,7 +128,8 @@ COPPER_RAMP = [(0, (0, 0, 0)), (40, (46, 20, 10)), (90, (105, 52, 24)), (140, (1
 # once heroic), and build_heroicchoice.py, which reads "heroic" as GetNextRankExperience == 0, adds
 # heroic's own stat totals over gold's (reading STAT_TABLES' gold entries at run time, so re-tuning
 # them here is safe) and offers the unit type's options.  None = off (the 2026-08-24..10-20 install).
-HEROIC = 30
+HEROIC = 30                     # FORWARD HAZARD: build_mentor.py bakes it (its heroic floor) and
+                                # verifies 0x55813080; after a re-tune, re-run its --apply
 ICON_HEROIC = 9                                               # the other hole in COMBAT.ILB's ids
 HEROIC_SUBID = 146
 HEROIC_RAMP = [(0, (0, 0, 0)), (40, (20, 14, 48)), (90, (50, 42, 112)), (140, (88, 80, 172)),
@@ -918,7 +920,7 @@ def main():
         assert len(data) == size0, "DLL size changed -- aborting"
         f, a, r, p = check_dll(data)
         assert not p and f == 0 and r == 0, "post-write verification failed"
-        open(DLL, "wb").write(data)
+        write_atomic(DLL, data)
         print("AoWEPACK.dpl patched (%d sites + cave @0x%08X)." % (len(DESCS), CAVE_VA))
 
     if ed_state == "todo":
@@ -933,7 +935,7 @@ def main():
             ed[foff:foff + len(new)] = new
         assert len(ed) == size_before, "AoWDevEd.exe size changed -- aborting"
         assert check_editor(ed)[0] == "target", "post-write verification failed (editor)"
-        open(EDITOR, "wb").write(ed)
+        write_atomic(EDITOR, ed)
         print("AoWDevEd.exe patched (%d sites)." % len(patches))
 
     for path, built in ilb_work:

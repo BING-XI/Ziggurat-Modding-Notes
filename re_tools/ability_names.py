@@ -131,6 +131,27 @@ MODDED = {0x9F: "Path of Sand", 0x38: "Assassin", 0xAB: "Drillmaster",
           0xCB: "Stone Gaze",
           # build_stonegaze.py -- its status: a TStunnedAbility instance for the whole battle, +8 DEF.
           0xCC: "Petrified",
+          # build_thaumaturgy.py, applied 2026-11-01 -- levels I..VIII, +1 attack per level on every
+          # special effect the holder inflicts.
+          0xCD: "Thaumaturgy",
+          # build_channeling.py, applied 2026-12-13 -- levels I..IV, +10 casting points per level
+          # on a unit with Spell Casting.
+          0xCE: "Channeling",
+          # build_dreadaura.py, applied 2026-12-13 -- panics enemies within 3 hexes at the start of
+          # each combat round, attack 8/6/4 by distance.
+          0xCF: "Dread Aura",
+           # build_horrorshriek.py -- a breath weapon with no damage: each unit in the cone may
+           # panic, 15 against Resistance.
+          0xD0: "Horror Shriek",
+           # build_spirit_sight.py, applied 2026-12-15 -- the Spirit Sight enchantment
+           # (Life/Cosmos dual tier 2): True Seeing plus two Vision levels in the sight calculation.
+          0xD1: "Spirit Sight",
+          # build_thunderstrike.py, applied 2026-11-20 -- a long-range lightning strike that lands
+          # within 2 hexes of its aim with half damage around it; a gap id below vanilla's top.
+          0x21: "Thunderstrike",
+          # build_liberated.py, applied 2026-11-27 -- the status a thrall carries for the rest of the
+          # battle once its master's death frees it; the last gap id below 0xCD.
+          0x6E: "Liberated",
           # build_satchels.py, applied 2026-10-25 -- spell 84's enchantment and the one throw it grants.
           0x4E: "Dwarven Satchels",
           0x4F: "Throw Explosive Flask",
@@ -143,7 +164,17 @@ MODDED = {0x9F: "Path of Sand", 0x38: "Assassin", 0xAB: "Drillmaster",
           0x51: "Blessing of Stygia",
           # build_airwater_ench.py, applied 2026-10-26 -- the enchantments of spells 88 and 90.
           0x54: "Mistform",
-          0x55: "Static Shield"}
+          0x55: "Static Shield",
+          # build_voidsickness.py, applied 2026-11-02 -- one Void Sickness stack per turn left; the
+          # game names all three "Void Sickness" and adds the level and the turns on the card.
+          0x66: "Void Sickness (1 turn)", 0x67: "Void Sickness (2 turns)",
+          0x68: "Void Sickness (3 turns)",
+          # build_eldritch.py, applied 2026-11-02 -- a strike that may add a Void Sickness level.
+          0x69: "Eldritch Strike",
+          # build_mentor.py, 2026-11-05 -- held at 200 XP, spent on one 40 -> 30 XP transfer.
+          0x86: "Mentor",
+          # build_inspiration.py, 2026-11-09 -- spell 132's enchantment: +4 XP a turn, +8 for a hero.
+          0x85: "Inspiration"}
 
 # Vanilla ids the constructor scan cannot reach cleanly (set via movement-type tables or a
 # shared enhancement path, not a T<Name>Ability.Create). Sourced from Investigation_Combat.md
@@ -172,6 +203,21 @@ DOC_NAMES = {0x17: "Sailing", 0x1A: "Trail of Darkness", 0x3F: "Dragon"}
 #        vanilla name.
 DISPLAY_OVERRIDES = {0x1A: "Mantle of Gloom", 0x39: "Shoot Bolt", 0x8B: "Cave Concealment",
                      0x92: "Holy Champion", 0x93: "Unholy Champion"}
+
+# ⚠ names() IS A LOOKUP KEY, NOT ONLY A LABEL. Patch scripts resolve an ability by the name
+# names() gives it (build_heroic_options.py, build_heroic_rebalance.py, heroic_units.py:
+# "ability name 'Poison Breath' resolves to []" when a name moves), so a value there must not
+# change when the game's text does. The names the game shows today that names() does not give
+# are kept apart, here, and only display_names() applies them (the manual calls that).
+#   0x1E 0x23 0x3F  renamed through Dict/ResStr.mld: "Flame Throwing" -> "Witchfire", "Invoke
+#        Death" -> "Reap Soul", "Dragon" -> "Monster" (read from the live .mld 2026-12-17).
+#   0x3E 0x5A 0x76 0x7D 0x42  the DLL's own RT_STRING texts, in the live and the vanilla image:
+#        "Venomous Spit", "Gas Breath", "Life Stealing", "Construct", "Pass Wall". The names
+#        names() gives ("Poison Spit", "Poison Breath", "Lifestealing", "Construct/Builder",
+#        "Wall Passage") occur in no game file.
+SHOWN_NAMES = {0x1E: "Witchfire", 0x23: "Reap Soul", 0x3F: "Monster",
+               0x3E: "Venomous Spit", 0x5A: "Gas Breath", 0x76: "Life Stealing",
+               0x7D: "Construct", 0x42: "Pass Wall"}
 
 # a handful of class-derived names read better spelled out than as the class stem
 CLASS_NAME_FIX = {
@@ -744,6 +790,14 @@ def names():
         m.update(MODDED)
         _CACHE = m
     return dict(_CACHE)
+
+
+def display_names():
+    """{ability id: the name the game shows today}: names() with SHOWN_NAMES on top. For text
+    a player reads. Look an ability up by names(), whose values stay put."""
+    m = names()
+    m.update(SHOWN_NAMES)
+    return m
 
 
 # Caps are mod-tunable immediates read live out of the DLL, so this must not be sized to whatever

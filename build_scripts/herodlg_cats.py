@@ -44,7 +44,13 @@ so give it one in AoWDevEd. Mod-added so far:
     201 Lucky            -> 1 Resistances  (build_lucky.py, tag 6 = 8 since 2026-10-22)
     202 Smoky Haze       -> 2 Melee        (build_smokyhaze.py, tag 6 = 12 since 2026-10-22)
     203 Stone Gaze       -> 4 Magic        (build_stonegaze.py, tag 6 = 32 since 2026-10-22)
+    205 Thaumaturgy      -> 4 Magic        (build_thaumaturgy.py, tag 6 = 6 since 2026-11-01)
+    206 Channeling       -> 4 Magic        (build_channeling.py, tag 6 = 4 since 2026-12-13)
+    207 Dread Aura       -> 2 Melee        (build_dreadaura.py, tag 6 = 12 since 2026-12-13)
+    208 Horror Shriek    -> 3 Ranged      (build_horrorshriek.py, tag 6 = 8 since 2026-12-13)
+     33 Thunderstrike    -> 3 Ranged       (build_thunderstrike.py, tag 6 = 16 since 2026-11-20)
      82 Living Flame     -> 1 Resistances  (build_livingflame.py, tag 6 = 20 since 2026-10-22)
+    105 Eldritch Strike  -> 2 Melee        (build_eldritch.py, tag 6 = 16 since 2026-11-02)
 Still MISSING from this table (they fall into Magic today, which may or may not be wanted):
 170 Magebane, 171 Drillmaster, 172-175 the caster-cost abilities. Left alone deliberately --
 placing them is the owning feature's call, not this file's.
@@ -125,8 +131,12 @@ ABILITY_CATS = {
     200: (2, "Rime Aura"),
     # mod-added (build_smokyhaze.py, id 0xCA): enemies within 2 hexes roll to be poisoned each turn.
     202: (2, "Smoky Haze"),
+    # mod-added (build_eldritch.py, id 0x69, a gap below vanilla's top): a strike that may add a
+    # level of Void Sickness.  Beside the other strikes.
+    105: (2, "Eldritch Strike"),
 
-    # ---- 3 Ranged: shots, bolts, breaths (23: 20 vanilla + Bane Javelin, Flaming Skull, Extra Shots)
+    # ---- 3 Ranged: shots, bolts, breaths (24: 20 vanilla + Bane Javelin, Flaming Skull, Extra Shots,
+    #      Thunderstrike)
     22:  (3, "Archery"),              24:  (3, "Hurl Boulder"),
     25:  (3, "Hurl Stones"),          32:  (3, "Marksmanship"),
     44:  (3, "Fire Cannon"),          45:  (3, "Fire Musket"),
@@ -144,8 +154,15 @@ ABILITY_CATS = {
     191: (3, "Hurl Flaming Skull"),
     # mod-added (build_extrashots.py, id 0xC1): each missile shot may grant another.
     193: (3, "Extra Shots"),
+    # mod-added (build_thunderstrike.py, id 0x21, a gap below vanilla's top): a lightning strike
+    # that lands within 2 hexes of its aim, half damage around it.
+    33:  (3, "Thunderstrike"),
+    # mod-added (build_horrorshriek.py, id 0xD0): a breath weapon with no damage; each unit in the
+    # cone may panic (15 vs RES).  Magic Bolts' column, as the owner asked.
+    208: (3, "Horror Shriek"),
 
-    # ---- 4 Magic: spells, mind control, party buffs (18: 16 vanilla + Rally, Stone Gaze) -
+    # ---- 4 Magic: spells, mind control, party buffs (19: 16 vanilla + Rally, Stone Gaze,
+    #      Thaumaturgy) -
     27:  (4, "Web"),                  28:  (4, "Dominate"),
     29:  (4, "Seduce"),               30:  (4, "Flame Throwing"),
     31:  (4, "Call Flames"),          35:  (4, "Invoke Death"),
@@ -158,6 +175,12 @@ ABILITY_CATS = {
     194: (4, "Rally"),
     # mod-added (build_stonegaze.py, id 0xCB): Doom Gaze's column; petrifies a facing enemy.
     203: (4, "Stone Gaze"),
+    # mod-added (build_thaumaturgy.py, id 0xCD): levels I..VIII, +1 attack per level on its effects.
+    205: (4, "Thaumaturgy"),
+    # mod-added (build_channeling.py, id 0xCE): levels I..IV, +10 casting points per level.
+    206: (4, "Channeling"),
+    # mod-added (build_dreadaura.py, id 0xCF): the other auras' column; panics enemies nearby.
+    207: (2, "Dread Aura"),
 }
 
 TABLE_SIZE = 256          # lookup indexed directly by ability id; ids >= this use DEFAULT_CAT

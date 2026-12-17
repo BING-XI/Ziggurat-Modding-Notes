@@ -88,6 +88,7 @@ import sys
 
 import capstone
 import keystone
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -212,8 +213,7 @@ class PEFile:
         return None
 
     def save(self):
-        with open(self.path, "wb") as fh:
-            fh.write(self.data)
+        write_atomic(self.path, self.data)
 
 
 # ---------------------------------------------------------------------------

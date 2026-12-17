@@ -4,7 +4,7 @@ get_symbols(modname) -> (pe, base, {va: name}, iat {slot_va: name})
  - dpl: names from export table
  - exe: names from Delphi VMT scan (class names) + published method tables
 """
-import os, re, struct, sys
+import os, re, struct, sys, hashlib
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -59,8 +59,48 @@ def _vmts(pe):
                     out.append((vmt, cn))
     return out
 
+def module_path(modname):
+    """The module's path in GAME. Scripts name packages as Windows spells them ("VCL30.dpl"); on
+    Linux the file may differ in case ("vcl30.dpl"), so fall back to a case-insensitive match."""
+    p = os.path.join(GAME, modname)
+    if os.path.exists(p):
+        return p
+    folder, leaf = os.path.split(p)
+    try:
+        hits = [f for f in os.listdir(folder) if f.lower() == leaf.lower()]
+    except OSError:
+        hits = []
+    return os.path.join(folder, hits[0]) if len(hits) == 1 else p
+
+
+# _symbols() results by a digest of the module's bytes: {digest: (base, syms, iat)}, at most
+# _SYMS_MAX of them, oldest first. See get_symbols().
+_SYMS = {}
+_SYMS_MAX = 8
+
+
 def get_symbols(modname):
-    pe = PE(os.path.join(GAME, modname))
+    """(pe, base, {va: name}, iat {slot_va: name}) for a module of the game.
+
+    ⚠ Memoised on the module's CONTENT for the life of the process. A dozen tools and some twenty
+    build scripts ask, and the manual's build asked 15 times, each call re-reading the file and
+    walking every dword of its CODE section. The key is a digest of the bytes, so a file rewritten
+    under a running script is read afresh. Nothing of the memo is handed out: `pe` is built on
+    every call as before, and the two dictionaries are copies, so a caller may edit them.
+    """
+    pe = PE(module_path(modname))
+    key = hashlib.blake2b(pe.data, digest_size=16).digest()
+    hit = _SYMS.get(key)
+    if hit is None:
+        hit = _symbols(pe)
+        if len(_SYMS) >= _SYMS_MAX:               # a walk over every module must not pile up
+            _SYMS.pop(next(iter(_SYMS)))
+        _SYMS[key] = hit
+    base, syms, iat = hit
+    return pe, base, dict(syms), dict(iat)
+
+
+def _symbols(pe):
     base = pe.image_base
     syms = {}
     for name, frva in pe.exports():
@@ -88,4 +128,4 @@ def get_symbols(modname):
                 p += size
         except Exception:
             pass
-    return pe, base, syms, _iat(pe)
+    return base, syms, _iat(pe)

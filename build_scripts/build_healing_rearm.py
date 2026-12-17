@@ -74,6 +74,7 @@ import os
 import shutil
 import struct
 import sys
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -215,7 +216,7 @@ def main(argv):
             return 0
         wr(HOOK, HOOK_ORIG)
         wr(CAVE_VA, b"\0" * CAVE_MAX)
-        open(DPL, "wb").write(bytes(d))
+        write_atomic(DPL, bytes(d))
         print("\nreverted: prologue restored, cave zeroed, no backup touched")
         return 0
 
@@ -238,7 +239,7 @@ def main(argv):
         print("backup written: %s" % os.path.basename(BACKUP))
     wr(CAVE_VA, blob)
     wr(HOOK, hook_bytes())
-    open(DPL, "wb").write(bytes(d))
+    write_atomic(DPL, bytes(d))
 
     d2 = bytearray(open(DPL, "rb").read())
     assert bytes(d2[va2off(d2, HOOK):va2off(d2, HOOK) + 5]) == hook_bytes(), "read-back failed"

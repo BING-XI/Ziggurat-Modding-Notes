@@ -3,7 +3,9 @@ r"""
 build_marksmanship_atk2.py -- Marksmanship ATK bonus +1/level -> +2/level (5% conversion).
 
 ⚠⚠ DO NOT APPLY -- owner ruling 2026-09-24: Marksmanship stays +1 ATK per level.  Kept for the
-cave analysis below; its dry run reporting CLEAN is the intended state.
+cave analysis below.  Since 2026-11-01 its dry run aborts ("original rel32 does not reach
+GetLocation"): build_firmament_rangedmalus.py v2 retargets the body's GetLocation call to its
+loc_cls stub (0x558CD000).  Applying this would need that call re-encoded to loc_cls instead.
 
 WHY
 ---
@@ -54,6 +56,7 @@ USAGE
     python build_marksmanship_atk2.py --undo     surgical revert (shift back, restore the rel32)
 """
 import os, sys, io, json, struct, shutil, argparse, subprocess
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -217,7 +220,7 @@ def main():
         struct.pack_into("<i", body, CALL_OFF + 1, CALL_DEST - (CAVE + CALL_OFF + 5))
         d[off:off + BODY_LEN] = body
         d[off + BODY_LEN:off + BODY_LEN + 2] = b"\x00\x00"   # re-zero the slack we used
-        open(TARGET, "wb").write(bytes(d))
+        write_atomic(TARGET, bytes(d))
         sync_manifest(False)
         print("UNDONE -- body shifted back, rel32 restored, slack re-zeroed.")
         return
@@ -231,7 +234,7 @@ def main():
         shutil.copy2(TARGET, BACKUP); print("  backup -> %s" % os.path.basename(BACKUP))
     new = build_new(cur)
     d[off:off + len(new)] = new
-    open(TARGET, "wb").write(bytes(d))
+    write_atomic(TARGET, bytes(d))
     sync_manifest(True)
     print("APPLIED -- Marksmanship now grants +2 ATK per level.")
     if a.dis:

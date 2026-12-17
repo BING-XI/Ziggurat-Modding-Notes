@@ -163,6 +163,7 @@ GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import zigexe                                   # mod binary names (AoWz.exe)
+from aowepack_patch import write_atomic
 SUFFIX = ".pre-abilceilings"
 BACKUP_DIR = os.path.join(GAME, "backups")      # ⚠ backups/, never the game root -- rule 2026-09-03
 
@@ -171,7 +172,7 @@ BACKUP_DIR = os.path.join(GAME, "backups")      # ⚠ backups/, never the game r
 # accepts any of them as a starting state, which is what makes a bump an in-place rewrite rather
 # than a revert-and-re-apply. APPEND to this, never replace -- and keep it equal to
 # build_tcablist_ceiling.py's LADDER.
-LADDER = (0xAA, 0xB1, 0xB2, 0xB3, 0xBA, 0xBB, 0xBD, 0xBE, 0xBF, 0xC0, 0xC1, 0xC2, 0xC4, 0xC6, 0xC7, 0xC8, 0xC9, 0xCA, 0xCB, 0xCD)
+LADDER = (0xAA, 0xB1, 0xB2, 0xB3, 0xBA, 0xBB, 0xBD, 0xBE, 0xBF, 0xC0, 0xC1, 0xC2, 0xC4, 0xC6, 0xC7, 0xC8, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xD0, 0xD1, 0xD2)
 VANILLA, TARGET = LADDER[0], LADDER[-1]
 
 # ⚠ the mod exes were renamed AoWz*/AoWzEd on 2026-09-09; a list that stops at AoW/AoWCompat/
@@ -181,12 +182,9 @@ AOW_PROCS = list(zigexe.LOCKING_PROCESSES)
 
 def kill_aow():
     """Game files are locked while any AoW binary runs; the editor loads the DLLs too.
-    Standing authorization to kill them -- the game autosaves per turn."""
-    killed = [n for n in AOW_PROCS
-              if subprocess.run(["taskkill", "/F", "/IM", n + ".exe"],
-                                capture_output=True, text=True).returncode == 0]
-    if killed:
-        print("  killed running: " + ", ".join(killed))
+    aowepack_patch's, which works on Linux too (taskkill here failed there, 2026-12-13)."""
+    from aowepack_patch import kill_aow as _kill
+    _kill()
 
 # (file, VA, expected opcode bytes with the immediate zeroed, immediate offset, description)
 SITES = [
@@ -309,7 +307,7 @@ def main(argv):
     for fn, off, cur, desc in todo:
         blobs[fn][off] = want
     for fn in sorted({p[0] for p in todo}):
-        open(os.path.join(GAME, fn), "wb").write(bytes(blobs[fn]))
+        write_atomic(os.path.join(GAME, fn), blobs[fn])
         print("wrote %s" % fn)
 
     for fn, off, _cur, _desc in todo:

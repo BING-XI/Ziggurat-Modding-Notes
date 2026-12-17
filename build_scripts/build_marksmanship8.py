@@ -198,6 +198,7 @@ Idempotent, verify-before-write, free-space asserted, dry-run by default / --app
 import os, re, sys, shutil, struct, zlib, importlib.util
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -929,7 +930,7 @@ def process(path, commit=False, quiet=False):
             data[o:o + len(orig)] = orig
             done.append(f"[u ] {va:08X} {desc}")
         try:
-            open(path, "wb").write(data)
+            write_atomic(path, data)
         except PermissionError:
             print("[x] LOCKED -- close AoW.exe / AoWCompat.exe / AoWDevEd.exe (nothing written)")
             return False
@@ -984,7 +985,7 @@ def process(path, commit=False, quiet=False):
         data[o:o + len(new)] = new
         done.append(f"[w ] {va:08X} {desc}")
     try:
-        open(path, "wb").write(data)      # log only once the bytes are actually on disk
+        write_atomic(path, data)          # log only once the bytes are actually on disk
     except PermissionError:
         print("[x] LOCKED -- close AoW.exe / AoWCompat.exe / AoWDevEd.exe (nothing written)")
         return False

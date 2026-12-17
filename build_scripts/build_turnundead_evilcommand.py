@@ -374,6 +374,7 @@ import shutil
 import struct
 import subprocess
 import sys
+from aowepack_patch import write_atomic
 
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -1943,8 +1944,7 @@ def apply(undo=False):
                                        "ON" if strip_on[0] else "OFF"))
 
     try:
-        with open(DLL, "wb") as f:
-            f.write(d)
+        write_atomic(DLL, d)
     except PermissionError:
         sys.exit("  LOCKED — an AoW binary is still holding AoWEPACK.dpl. Re-run.")
     print("  AoWEPACK.dpl  %s  (%d sites + cave zone)"

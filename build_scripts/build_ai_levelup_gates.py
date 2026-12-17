@@ -2,6 +2,9 @@
 r"""
 build_ai_levelup_gates.py -- the AI hero level-up offers a stat whenever it can afford it.
 
+RETIRED 2026-12-16: build_ai_levelup_split.py retargeted the only call to ExecuteUpgradeHeroAI, so
+the gates below are dead code.  Left applied; it no longer needs a run after a re-price.
+
 WHAT
 ----
 `THero.ExecuteUpgradeHeroAI @0x55787A24` builds the AI's shortlist of stat purchases.  Per stat:
@@ -46,6 +49,7 @@ USAGE
     python build_ai_levelup_gates.py --undo     gates := the hand-edit 4/16/8/8/3
 """
 import os, sys, struct, argparse, subprocess
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -130,12 +134,12 @@ def main():
     for w in want:
         assert 1 <= w <= 30, "implausible gate value %d" % w
     kill_aow()
-    with open(TARGET, "r+b") as f:
-        for (stat, off, g, _p), w in zip(rows, want):
-            if g != w:
-                f.seek(off)
-                f.write(bytes([w]))
-                print("  %-4s gate %2d -> %2d" % (stat, g, w))
+    buf = bytearray(d)
+    for (stat, off, g, _p), w in zip(rows, want):
+        if g != w:
+            buf[off] = w
+            print("  %-4s gate %2d -> %2d" % (stat, g, w))
+    write_atomic(TARGET, buf, expect=d)
     back = open(TARGET, "rb").read()
     for (stat, off, _g, _p), w in zip(rows, want):
         assert back[off] == w, "%s write did not stick" % stat

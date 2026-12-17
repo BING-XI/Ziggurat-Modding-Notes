@@ -4,14 +4,15 @@ build_fly_levels.py -- a party of flyers changes map level by clicking the Flyin
 AoWEPACK.dpl only.  Owner design 2026-09-26.
 
 THE RULES (owner rulings 2026-09-26)
-    * Level order, top to bottom: Firmament (3), Surface (0), Caverns (1), Depths (2), and a
-      future Abyss (4).  UP_T / DN_T below are that order as two lookup tables; a level index
-      at or above the map's level count is refused, so the Abyss row is inert until it exists.
-      Since 2026-09-27 a level DISABLED in the map's mask ([map+0x41C], build_maplevel4.py v4)
-      is skipped: the walk continues past it in the same direction (fly_next), so with Caverns
-      off a Surface flyer goes down to Depths.  The Yes/No prompt text is indexed by the pair
-      (up target, down target) for the same reason.  The dry run executes the assembled
-      fly_next against the Python fly_next() for every level, direction, mask and count.
+    * Level order, top to bottom: Firmament (3), Surface (0), Caverns (1), Depths (2), Abyss
+      (4), Dungeon I..XXIV (6..29); the Faery (5) is off the chain until it is built.  Since
+      2026-11-01 (the shared numbering) fly_next is a jmp to build_maplevel4.py v6's walk
+      (twin_strict 0x55844100 -> strict6, model-checked there), which skips missing slots and
+      slots DISABLED in the map's dword mask [map+0x41C]: with Caverns off a Surface flyer goes
+      down to Depths.  --apply refuses unless that walk is installed.  The Yes/No prompt is
+      assembled at run time from a 30-entry name table ("Fly up to the Firmament? Choose No to
+      fly down to Dungeon I."), @LStrCat3 / @LStrCat into a local string that @LStrClr frees
+      after TStringList.Add took its reference.
     * UP is allowed when the hex directly above is Sky (0x0E) or Chasm (0x0B).
     * DOWN is allowed when the hex you stand on is Sky or Chasm AND the hex below is not
       Earth (7), Rock (8) or the border ring (0x0F) -- every down-flight is the exact reverse
@@ -81,7 +82,7 @@ TWO ENGINE GATES THE MOVE HAS TO PASS
      step cost to equal the pathfinder's cost for that hex.  The pathfinder's only vertical
      links are caves, so a fly path fails on every peer.  Hook the epilogue @0x55746979
      (`8B C3 59 5A 5D 5F`, 6 B) -> cave_vp: when vanilla said no, a two-node path whose nodes
-     share x,y, whose levels are UP_T / DN_T neighbours and whose terrain obeys the rule above
+     share x,y, whose levels are fly_next neighbours and whose terrain obeys the rule above
      is accepted.  Map state only, so every peer agrees.  Everything else is untouched.
      FORWARD HAZARD: build_flight_fall.py's fall battles queue a TArmyCombatMoveTE on exactly such
      a path (Sky/Chasm hex -> the hex below); undo this and every fall battle fails Validate and
@@ -118,13 +119,16 @@ WARP PARTY (2026-09-27, owner ruling: Warp Party follows the flying order)
 Rolls: none.  PIC: rel32 calls, one call/pop anchor per entry point, BSS / data / IAT through
 the load delta.  Slot 0x5584F800-0x558507FF (grown from 0x800 on 2026-09-27, relaid out after
 a surgical --undo), exclusive.  Surgical --undo.
+FORWARD HAZARD: build_wings_fly.py jumps to cave_gct + 10 and cave_act + 10.  A re-layout moves
+them: undo build_wings_fly.py first, re-apply it after (2026-11-01 the old layout was undone from
+its live hook bytes, because the script had already been edited).
 """
 import struct
 import sys
 sys.dont_write_bytecode = True
 from aowepack_patch import asm, jmp_to, run
 
-SLOT = (0x5584F800, 0x55850800)   # grown +0x800 on 2026-09-27 (fly_next + the pair texts)
+SLOT = (0x5584F800, 0x55850800)   # grown +0x800 on 2026-09-27
 BASE = SLOT[0]
 
 # ---- engine ------------------------------------------------------------------
@@ -157,11 +161,19 @@ ABIL_FLY     = 1
 SKY, CHASM   = 0x0E, 0x0B
 EARTH, ROCK, BORDER = 7, 8, 0x0F
 
-# level order Firmament 3 / Surface 0 / Caverns 1 / Depths 2 / Abyss 4, as up/down tables
-NO = 0xFF
-UP_T = [3, 0, 1, NO, 2]
-DN_T = [1, 2, 4, 0, NO]
-NAME = {0: "Surface", 1: "Caverns", 2: "Depths", 3: "Firmament", 4: "Abyss"}
+# The level walk is build_maplevel4.py's (v6): twin_strict 0x55844100 -> strict6, the chain
+# 3 -> 0 -> 1 -> 2 -> 4 -> 6 -> ... -> 29, skipping missing and masked slots.  EAX = slot,
+# DL != 0 down -> EAX = the next open slot or -1; preserves all but EAX.  fly_next is a jmp to it.
+TWIN_STRICT = 0x55844100
+MAX_SLOTS = 30
+ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV",
+         "XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI", "XXII", "XXIII", "XXIV"]
+# as the prompt names them: "Fly up to the Firmament?" / "fly down to Dungeon I."
+NAME = {0: "the Surface", 1: "the Caverns", 2: "the Depths", 3: "the Firmament", 4: "the Abyss",
+        5: "the Faery"}
+NAME.update({6 + i: "Dungeon " + r for i, r in enumerate(ROMAN)})
+assert len(NAME) == MAX_SLOTS
+IAT_LSTRCAT3, IAT_LSTRCAT, IAT_LSTRCLR = 0x558FB654, 0x558FB658, 0x558FB67C   # VCL30 System
 
 # BSS: the popup class clone
 CLONE      = 0x558FAA30        # VMT-0x40 .. VMT+0x88
@@ -199,52 +211,29 @@ MSGS = {
     "nofly": "Every selected unit must be able to fly.",
     "nomp":  "Every selected unit needs 4 movement points.",
 }
-MASK_OFF = 0x41C               # the map's disabled-levels mask (build_maplevel4.py v4)
-
-
-def fly_next(level, down, mask, count):
-    """What the fly_next cave computes: walk UP_T / DN_T from `level`, skipping a
-    level disabled in the map's mask; a missing level (>= count) ends the walk."""
-    t = level
-    while True:
-        if not 0 <= t <= 4:
-            return -1
-        t = (DN_T if down else UP_T)[t]
-        if t == NO or t >= count:
-            return -1
-        if not (mask >> t) & 1:
-            return t
-
-
-# The Yes/No prompt appears only when BOTH directions are open, and with levels
-# skipped the pair of targets is no longer a function of the current level, so the
-# text table is indexed [up target * 5 + down target].  Every pair any mask/count
-# can produce gets a string; the rest stay 0 and the cave shows no prompt for them.
-PAIRS = sorted({(fly_next(lv, 0, m, n), fly_next(lv, 1, m, n))
-                for lv in range(5) for m in range(0, 64, 2) for n in range(1, 7)
-                if fly_next(lv, 0, m, n) >= 0 and fly_next(lv, 1, m, n) >= 0})
-POPUP = {p: "Fly up to the %s? Choose No to fly down to the %s." % (NAME[p[0]], NAME[p[1]])
-         for p in PAIRS}
-TXT_OFF = 0x10                 # 25 dwords
-STR_OFF = 0x78
+# The Yes/No prompt appears only when BOTH directions are open.  Its text is assembled at run
+# time: "Fly up to " + NAME[up] + "? Choose No to fly down to " + NAME[down] + "."
+PROMPT = ("Fly up to ", "? Choose No to fly down to ", ".")
+NAMETAB_OFF = 0                # 30 dwords: slot -> the name's chars (link VA)
+STR_OFF = 4 * MAX_SLOTS
 
 
 def layout():
-    """Data block: UP_T @+0, DN_T @+8, pair text table @+0x10 (25 dwords), strings from +0x78."""
+    """Data block: the name table @+0 (30 dwords), strings from +0x78."""
     data = bytearray(STR_OFF)
-    data[0:5] = bytes(UP_T)
-    data[8:13] = bytes(DN_T)
     addr = {}
-    for key, s in list(MSGS.items()) + [(("pop", k), v) for k, v in POPUP.items()]:
+    items = list(MSGS.items()) + [(("pr", i), s) for i, s in enumerate(PROMPT)] \
+        + [(("name", k), v) for k, v in sorted(NAME.items())]
+    for key, s in items:
         addr[key] = BASE + len(data) + 8            # the chars, past refcount + length
         data += astr(s)
-    for (u, d) in PAIRS:
-        struct.pack_into("<I", data, TXT_OFF + 4 * (u * 5 + d), addr[("pop", (u, d))])
+    for k in NAME:
+        struct.pack_into("<I", data, NAMETAB_OFF + 4 * k, addr[("name", k)])
     return bytes(data), addr
 
 
 DATA, STR = layout()
-UPT, DNT, TXT = BASE, BASE + 8, BASE + TXT_OFF
+NAMETAB = BASE + NAMETAB_OFF
 
 
 def anchor(reg, at):
@@ -260,38 +249,10 @@ def anchored(prefix, reg, at):
 def sources(a):
     """Every cave body, given the address map `a` (pass 1 uses placeholders)."""
     S = {}
-    # ---- fly_next: eax=level dl=0 up / 1 down ebp=delta -> eax = next open level or -1 -------
-    # Walks UP_T / DN_T, skipping levels disabled in the map's mask; a missing level (>= the
-    # level count) or NO ends the walk.  Preserves everything but eax.
+    # ---- fly_next: eax=level dl=0 up / 1 down -> eax = next open level or -1 ---------------
+    # build_maplevel4.py's shared walk (twin_strict -> strict6).  Preserves everything but eax.
     S["fly_next"] = f"""
-        push ecx
-        push esi
-        mov  ecx, [ebp+0x{MAPVAR:X}]
-    fn_loop:
-        cmp  eax, 4
-        ja   fn_no
-        test dl, dl
-        jne  fn_dn
-        movzx eax, byte ptr [ebp+eax+0x{UPT:X}]
-        jmp  fn_t
-    fn_dn:
-        movzx eax, byte ptr [ebp+eax+0x{DNT:X}]
-    fn_t:
-        cmp  eax, {NO}
-        je   fn_no
-        mov  esi, [ecx+0x10]
-        cmp  eax, [esi+0x14]
-        jge  fn_no
-        movzx esi, byte ptr [ecx+0x{MASK_OFF:X}]
-        bt   esi, eax
-        jb   fn_loop
-        jmp  fn_ret
-    fn_no:
-        or   eax, -1
-    fn_ret:
-        pop  esi
-        pop  ecx
-        ret
+        jmp  0x{TWIN_STRICT:X}
     """
     # ---- fly_dir: ebx=army ebp=delta dl=0 up / 1 down -> eax = target level or -1 ----------
     S["fly_dir"] = f"""
@@ -576,27 +537,43 @@ def sources(a):
         call 0x{a['fly_next']:X}
         test eax, eax
         js   p_out
-        imul edi, eax, 5
+        mov  edi, eax
         mov  eax, esi
         mov  dl, 1
         call 0x{a['fly_next']:X}
         test eax, eax
         js   p_out
-        add  edi, eax
-        mov  edi, [ebp+edi*4+0x{TXT:X}]
-        test edi, edi
-        je   p_out
-        add  edi, ebp
+        push 0
+        push eax
+        lea  eax, [esp+4]
+        lea  edx, [ebp+0x{STR[('pr', 0)]:X}]
+        mov  ecx, [ebp+edi*4+0x{NAMETAB:X}]
+        add  ecx, ebp
+        call dword ptr [ebp+0x{IAT_LSTRCAT3:X}]
+        lea  eax, [esp+4]
+        lea  edx, [ebp+0x{STR[('pr', 1)]:X}]
+        call dword ptr [ebp+0x{IAT_LSTRCAT:X}]
+        pop  edx
+        mov  edx, [ebp+edx*4+0x{NAMETAB:X}]
+        add  edx, ebp
+        mov  eax, esp
+        call dword ptr [ebp+0x{IAT_LSTRCAT:X}]
+        mov  eax, esp
+        lea  edx, [ebp+0x{STR[('pr', 2)]:X}]
+        call dword ptr [ebp+0x{IAT_LSTRCAT:X}]
         xor  ecx, ecx
         mov  dl, 1
         lea  eax, [ebp+0x{CLONE_VMT:X}]
         call 0x{MSGLOG_NEW:X}
         mov  esi, eax
         mov  [esi+0x28], ebx
-        mov  edx, edi
+        mov  edx, [esp]
         mov  eax, [esi+0x20]
         mov  ecx, [eax]
         call dword ptr [ecx+0x2C]
+        mov  eax, esp
+        call dword ptr [ebp+0x{IAT_LSTRCLR:X}]
+        pop  eax
         mov  byte ptr [esi+0x25], 3
         push 0
         push 0
@@ -831,7 +808,7 @@ def sources(a):
         mov  eax, edx
         shr  eax, 16
         movzx esi, al
-        cmp  esi, 4
+        cmp  esi, {MAX_SLOTS - 1}
         ja   v_done
         movsx eax, cl
         movsx ecx, ch
@@ -998,43 +975,13 @@ check_anchors()
 
 
 def check_fly_next():
-    """EXECUTE the assembled fly_next (build_maplevel4's interpreter) against fly_next()
-    for every level -2..7, both directions, every mask over levels 1..5, counts 1..6."""
-    from capstone import Cs, CS_ARCH_X86, CS_MODE_32
-    from build_maplevel4 import _Mini
-    md = Cs(CS_ARCH_X86, CS_MODE_32)
-    mem, code = {}, {}
-    for name, va, blob in CAVES:
-        for i, x in enumerate(blob):
-            mem[va + i] = x
-        if name == "fly_next":
-            for ins in md.disasm(blob, va):
-                code[ins.address] = ins
-    emu = _Mini(code, mem)
-    fake_map, fake_cont = 0x10000, 0x20000
-
-    def setw(at, v):
-        for i, x in enumerate((v & 0xFFFFFFFF).to_bytes(4, "little")):
-            mem[at + i] = x
-
-    runs = 0
-    for count in range(1, 7):
-        for mask in range(0, 64, 2):
-            setw(MAPVAR, fake_map)
-            mem[fake_map + MASK_OFF] = mask
-            setw(fake_map + 0x10, fake_cont)
-            setw(fake_cont + 0x14, count)
-            for lv in range(-2, 8):
-                for d in (0, 1):
-                    got = emu.run(ADDR["fly_next"], {"eax": lv, "edx": d, "ebp": 0})
-                    if got != fly_next(lv, d, mask, count):
-                        sys.exit("ABORT: fly_next L=%d dir=%d mask=%02X n=%d -> %d"
-                                 % (lv, d, mask, count, got))
-                    runs += 1
-    return runs
+    """fly_next must be exactly the jmp to twin_strict: the walk itself is build_maplevel4.py's
+    (model-checked there)."""
+    blob = dict((n, b) for n, _va, b in CAVES)["fly_next"]
+    assert blob == asm("jmp 0x%X" % TWIN_STRICT, ADDR["fly_next"]), "fly_next is not the shared walk"
 
 
-FLY_NEXT_RUNS = check_fly_next()
+check_fly_next()
 
 caves = CAVES
 hooks = [
@@ -1051,4 +998,6 @@ interior = [
 ]
 
 if __name__ == "__main__":
+    from aowepack_patch import require_shared_walk
+    require_shared_walk()
     run("build_fly_levels", hooks, caves, SLOT, interior, reloc_ok=(GCT_SLOT, ACT_SLOT))

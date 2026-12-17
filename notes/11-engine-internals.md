@@ -28,13 +28,16 @@ features all had to learn about the engine underneath them.
 | Renaming spells / abilities / UI text | ✅ CONFIRMED WORKING (2026-08-29) | `build_resstr_names.py` | `Dict/ResStr.mld`, `Dict/ResStr.txt` |
 | `.pfs` string/typo edits (generic tool) | tool, not a feature | `build_pfs_typos.py` | any `.pfs` |
 | `Unitres.pfs` ability-record-list repair | ✅ CONFIRMED WORKING (2026-08-14) | `build_unitres_reclist.py` | `Release/Unitres.pfs` |
+| Holy-man costs: Chanter +5, each race's tier-2 holy man +10 | applied 2026-12-10 | `build_holy_man_costs.py` | `Release/Unitres.pfs` |
 | Mind Decay — MP determinism + nil-check | 🔨 APPLIED, UNTESTED (2026-09-03) | `build_minddecay_oos.py` | `AoWEPACK.dpl` |
 | Stack size 8 → 12 | SPECULATIVE / **SHELVED** (2026-08-16, owner decided against it) | none | `AoWEPACK.dpl`, `AoWz.exe`, `AoWTCPCK.dpl`, `AoWDevEd.exe`, `AoWEd.exe` |
 | `TGeneral` slot-array overflow (vanilla bug, found while researching the above) | SPECULATIVE — fix fully specified, nothing built | `build_generalslots.py` (does not exist yet) | `AoWz.exe` |
 | Movement-predictor fix (context only — see the booby trap below) | 🔨 APPLIED, UNTESTED (2026-07-05, never retested) | `build_patch.py` — **never re-`--apply`** | `AoWEPACK.dpl` |
 | Seduce / Charm / Dominate → two stacks on one hex | SPECULATIVE — mechanism diagnosed (v2), unconfirmed in-game | none | `AoWEPACK.dpl` |
 | Transport-boarding: a stack left by a manual battle stays "moving" (vanilla) | 🔨 APPLIED 2026-10-29 — cause captured live | `build_combat_moveflag.py` | `AoWEPACK.dpl` |
+| A faulting manual-combat touch shows one error box and ends, instead of repeating every tick (vanilla) | applied 2026-11-03 | `build_touchtoken_errend.py` | `AoWTCPCK.dpl` |
 | Map/save instances are frozen ability snapshots | informational — ruled "not a bug" | none | `.hsm` / `.asg` / `.csm` |
+| A surrendering hero or leader drops its items as on death (AoWx 1.37.434) | already so in vanilla — tested 2026-11-21, no patch | none | — |
 | Firmament map level (a 4th map level, index 3) | 🔨 APPLIED, UNTESTED (2026-09-06) — DLL half, v2; editor New-Map dialog and the map-gen tools still to do | `build_maplevel4.py` (v2), plus in-place re-tunes of `build_shipyard_income.py` and `build_waterheal.py` (v6); UI half `build_skylevel_ui.py` | `AoWEPACK.dpl` (+ `AoWz.exe` for the UI half) |
 | Firmament ↔ Surface caves (placed on the Firmament, lower mouth on Surface) | 🔨 APPLIED, UNTESTED (2026-09-30) | `build_maplevel4.py` (v5) | `AoWEPACK.dpl` |
 | Firmament cities and structures use surface art | 🔨 APPLIED, UNTESTED (2026-10-01) | `build_firmament_structart.py` | `AoWEPACK.dpl` |
@@ -149,8 +152,8 @@ Hero effective-stat getters (clamps re-verified live 2026-08-31, `build_hero_cla
 
 | stat | getter (VMT) | formula | clamp | items |
 |---|---|---|---|---|
-| Attack | `GetAttack@0x55788360` (+0xC4) | res+0x24 + Σability + `THeroItems.GetAttack` + hero+0x6a | [0,40] | Route A¹ + B |
-| Defense | `GetDefense@0x557883e8` | res+0x25 + Σability + items + hero+0x6b + morale | [0,40] | Route A¹ + B |
+| Attack | `GetAttack@0x55788360` (+0xC4) | res+0x24 + Σability + `THeroItems.GetAttack` + hero+0x6a + morale ladder (`build_morale_hero_atk.py`, cave `0x55818200`, since 2026-08-27) | [0,40] | Route A¹ + B |
+| Defense | `GetDefense@0x557883e8` | res+0x25 + Σability + items + hero+0x6b + morale (the table is zeroed since 2026-08-27: adds 0) | [0,40] | Route A¹ + B |
 | Damage | `GetDamage@0x55788484` | res+0x26 + Σability + items + hero+0x1b | [2,40] | Route A¹ + B |
 | Resistance | `GetResistance@0x5578850c` | res+0x29 + Σability + items + hero+0x6f + morale | [0,40] | Route A¹ + B |
 | **Max HP** | **`GetHits@0x5578859c`** (+0xD0) | res+0x27 + hero+0x6d | [2,**100**] | **NONE (vanilla)** |
@@ -248,6 +251,34 @@ done. ⚠ **`ExpandAbility` does not call `CanExpand`** — every caller must ga
 for any future "let the AI learn more skills" patch. Data anomalies noted in passing in `Unitres.pfs`
 (none patched): the four Dispel Magic records above; Highman Chariot's bitless Turn Undead record;
 Carrack gold's corrupt tag-`0x32` sub-record.
+
+### Where a fallen or surrendering hero's items go (2026-11-21, no patch)
+
+AoWx 1.37.434 made "items survive a surrender"; Ziggurat already does, with no patch.
+
+- **Manual death and surrender share one path.** The Surrender button (`AoWz.exe`
+  `TDWin.yesBtnClick` mode 6) calls `AoWTCPCK` `TAoWCombatMap.Surrender` `0x41CC84`, which queues a
+  `TCEndCombatTE`; its Execute calls `TCombatUnit.Surrender` `0x557257B8` for every enabled unit of
+  the player. Surrender → KillUnit (vmt `+0x138`) → `THero.Killed` `0x55787164` (a `TLeader` gets
+  there through `TLeader.Killed`, which defers GameOver while `[map+0x120]` holds a combat) →
+  `ExecutePlaceItem(hero, id, 0xE)` per carried and worn item → the combat map's
+  `TAoWCombatMap.DropHeroItem` `0x41C9DC` puts each on the hero's battlefield hex → when the combat
+  map is released, `TCItemHS.DeActivate` `0x41CD14` moves them to the world-map battle hex
+  (`TCombatData` `+8/+0xC/+0x10`), or, in an item-site or dungeon battle (`[combat+0x40]` = 1), into
+  the site's item list `[combat+0x44]` (set by `TItemExplorationSite`/`TDungeon.SetupCombat`; nil at
+  other sites, where a death's items are lost).
+- **Auto-combat** has no surrender. `TFastCombatUnit.KillUnit` `0x55743A78` drops a dead hero's items
+  on the world-map battle hex itself (`THero.DropItemsOnMap`), because battle units are out of their
+  armies until `TCombatUnit.Finalize` puts them back, so a drop by the hero's own location finds no hex.
+- **A hero riding as cargo** (`[cu+0x54]`) is never surrendered: `TCombatUnit.GetEnabled` is false
+  for it, so `TCEndCombatTE` skips it; it stays aboard and takes `build_flight_fall.py`'s put-back
+  rules.
+- **Tested in a hidden copy** of the live build: two surrenders on the current build (3 carried, then
+  3 carried + 6 worn items) put every item on the world-map battle hex; a trial cave that drops them
+  before KillUnit, and the same cave with `THero.Killed`'s own drop calls blanked, gave the same.
+  AoWx 1.37.433's `AoWEPACK.dll` changes `TCombatUnit.Surrender` (its leader-soul class test) and
+  `THero.Killed` (a cave on `TAbstractUnit.Killed`), so the loss AoWx fixed probably came from its own
+  changes.
 
 *(Tool-bug note, so it isn't hit twice: `re_tools/pfs.py`'s `tags` CLI once ignored
 `Ability.pfs`/`Spells.pfs`'s no-classid shape, returning `0 tags` or a parse error for some records.
@@ -840,11 +871,52 @@ how the wrong map shipped once already):
 | `0x14` | level | **RES** — no starting-level field on a hero chassis |
 
 **Derive a new file's tag map from its own `ReadWrite`; never inherit one, never confirm from one
-sample.** `HERORES.PFS` has **38 records** in three 12-race blocks (mounted hero 0–11, infantry hero
-18–29, leader 36–47 — leader block's tag `0x0C`=2, others 0) plus two specials (Mind Vessel, Dragon
-Golem, 54–55); key by **position**, not name (`Lizard` vs `Lizardman` disagree with themselves across
-blocks). Anything that **changes a record's length** (renaming, editing a description) is a different,
+sample.** `HERORES.PFS` has **65 records**: three 12-race blocks (mounted hero 0–11, infantry hero
+18–29, leader 36–47 — leader block's tag `0x0C`=2, others 0), two specials (Mind Vessel, Dragon
+Golem, 54–55), the owner's Reborn Dragon 56 and its 26 clones 57–82 (`build_reborn_chassis.py`); key
+by **id**, not name (`Lizard` vs `Lizardman` disagree with themselves across blocks). The engine's
+list is indexed by id too, with nil gaps (`01-combat-maths.md` §5). Anything that **changes a record's length** (renaming, editing a description) is a different,
 harder job — rebuilding its table, every later offset, and the root index; use the editor for that.
+
+### Unit gold cost (tag `0x1B`) — what it prices, and the holy-man costs (2026-12-10)
+
+Tag `0x1B` is `TUnitResource +0x4C`, a u32: the gold a city pays for the unit. It is also
+`TUnit.GetObtainValue` (`TUnitResource.GetObtainValue @0x55784D58`), the value the AI puts on a unit and
+the arena's random-army budget (`build_arena.py`), and the mercenary price is 100 / 75 / 50 % of it at
+Neutral / Polite / Friendly ("Mercenaries" below). Upkeep does not follow it:
+`TAbstractUnit.GetUpkeep @0x5577FC64` = 2 × `GetUnitLevel` (`TUnit`: resource `+0x2F`, the level byte),
+0 for a Summoned unit. The manual's unit table reads the tag live.
+**Open, for the owner (2026-12-17):** the computer's estimate of a unit's upkeep when it plans
+production, `TProductionControl.UnitProductionGoldUpkeep @0x5575D604`, still returns vanilla's
+(level + 1) × 2 (`movsx eax, byte [eax+0x2F] / inc eax / add eax,eax`, the same bytes as the root
+file), while `GetUpkeep` charges level × 2 (`imul eax,eax,2` at `0x5577FC84`; vanilla
+`inc eax / add eax,eax`). The computer counts 2 gold a turn too much for each unit it considers
+building. Bring the estimate in line with the charge, or leave it?
+
+**Holy men** (`build_holy_man_costs.py`, owner 2026-12-10: the Chanter +5, each race's tier-2 holy
+man +10). A race's holy man is its priest, cleric or shaman: the racial unit with Spell Casting and
+True Seeing.
+
+| rid | unit | level | gold |
+|---|---|---|---|
+| 127 | Highman Chanter | 1 | 25 → 30 |
+| 1 | Human Priest | 2 | 28 → 38 |
+| 19 | Azrac Yakamajal | 2 | 30 → 40 |
+| 37 | Frostling Shaman | 2 | 28 → 38 |
+| 55 | Lizardman Shaman | 2 | 30 → 40 |
+| 73 | Elf Cleric | 2 | 28 → 38 |
+| 91 | Halfling Cleric | 2 | 24 → 34 |
+| 109 | Dwarf Cleric | 2 | 28 → 38 |
+| 145 | Dark Elf Storm Priest | 2 | 28 → 38 |
+| 163 | Orc Shaman | 2 | 28 → 38 |
+| 181 | Goblin Shaman | 2 | 20 → 30 |
+| 199 | Undead Doom Priest | 2 | 32 → 42 |
+
+Record 127 was vanilla's level-2 Highman Saint; Ziggurat made it the level-1 Chanter, so the Highmen
+have no tier-2 holy man. The Highman Paladin (128, level 2: Charge, Healing, Turn Undead, no Spell
+Casting) is a knight and the Necromancer (239) is raceless; neither changed. ⚠ Undo this script before
+`build_thunderstrike_units.py --undo`: that script compares the whole of record 145 with its embedded
+original, so with these costs applied it reports 145 "RE-SAVED SINCE" and leaves it alone.
 
 ### Editing ability sets on a unit — length-changing edits are tractable, and one already shipped broken
 
@@ -2236,7 +2308,7 @@ has no such call-form site). ⚠ A bare `fieldrefs.py … 0x12` sweep is nearly 
 | `Storms.TStormSpell.AICastSpellPriority +0x3F` → `0x557CDF88` | the AI half of the same rule | **PATCHED (v2)** — moved with the one above, as it must, or the AI mis-values storms. ⚠ `jne` form: inverted polarity |
 | `GlobalSpells.TBirdsView.CanActivate +0x3F` → `0x557EAB90` | Bird's View underground | **PATCHED (v2)** — also its own class. These three plus TGlobalTargetSpell are the *only* users of `CannotCastSpellInUndergoundRStr` (`0x558E8FE4`) |
 | `Tower.TTowerConstructionControl.CanConstruct +0x34` → `0x557C390D` | tower construction underground | ⚠ **the gate is already dead on this install** — see below |
-| `VMT_TBuildRoadsControl +0x400` → `0x55770EE5` | road building underground | left — no roads on the Firmament |
+| `VMT_TBuildRoadsControl +0x400` → `0x55770EE5` (`TBuildRoadsControl.CanConstruct`) | road building underground | **PATCHED 2026-11-21** — the `jne` at `0x55770EE9` is nop-ed, so every level builds roads, the Firmament included (owner ruling, as AoWx 1.37.431); `build_roads_underground.py`, `10-ai-and-structures.md` §20 |
 | `TAoWHSMap.CenterOnLeader +0x4F` → `0x55778E70` | camera centring | left — presentation only |
 | `Shipyard.TShipyardConstructionControl.StructureResource +0x0F` → `0x557C769C` | picks resource `0x3C` (surface) vs `0x6B` (underground) for the shipyard's art | left — a Firmament shipyard would wear the cave sprite. Cosmetic |
 | `THero.ValidateHeroUpgrade +0x16` → `0x55787D6F` | **false positive** — `ebp` is the hero object here, not a frame pointer, so `[ebp+0x24]` is a hero field; the level went to `[esp+2]` | n/a |
@@ -2259,7 +2331,7 @@ repairing one; treat it as a design question for the owner, not a defect.
 
 **Left as `!= 0 ⇒ underground` on purpose** (unchanged by this feature): Path of Life / Path of Decay
 `0x557801A4` / `0x557801C4`, `TAbstractUnit.ConcealedOnMapF @0x55780564`, Raise Terrain's underground
-arm, the terrain-change and road gates.
+arm, the terrain-change gates. (The road gate is gone for every level since 2026-11-21, row above.)
 
 **Tactical vision needs no patch** (this was the open question in the spec).
 `TCombatUnit.GetVisibilityRange @0x55724AD0` halves on `cmp byte [eax+0x40],1` with
@@ -2455,14 +2527,10 @@ the re-applied DLL is SHA-256-identical to the pre-undo one (`1fb61a7c…`). `bu
 Bird's View refusal (`== 0 or 3`), fill (`== 3 ? Sky : EarthWall`), +3 Firmament sight (`== 3`),
 earth-elemental heal (`≠ 0 and ≠ 3` → heals) and air (`== 0 or 3` → does not), Raise Terrain's
 underground arm (`≠ 0`), `build_fly_levels.py` (its `UP_T`/`DN_T` already carried the Abyss row:
-up 4→2, down 2→4), and the ranged malus. The malus uses parity: `test al,al / jp` treats even
-parity as surface, and 4 = `100` has odd parity, so the malus applies. ⚠ That trick fails at a
-sixth level, because 5 = `101` has even parity and would read as surface.
+up 4→2, down 2→4), and the ranged malus (by slot since 2026-11-01: "Shared level numbering"
+below).
 
-⚠ **FORWARD HAZARD — three scripts encode the level set.** `build_maplevel4.py` (order +
-cap), `build_townquake_retune.py` and `build_firmament_rangedmalus.py` (both "not 0 and not 3"),
-plus the two display tables. A sixth level needs all of them, and the parity site needs a real
-compare. (`build_shipyard_income.py` holds 8 levels and needs nothing below that.)
+The level set beyond slot 4 is covered by "Shared level numbering and hidden placeholders" below.
 
 Not done: the Ziggurat Map Generator and `deved_bridge.py` know three levels only; a generated map
 gets Surface/Caverns/Depths from the New Map checkboxes and nothing else.
@@ -2518,6 +2586,123 @@ unchanged. Checklist: from Depths a warp lands on Caverns or the Abyss, from the
 from Surface on Caverns or the Firmament, and never on a switched-off level.
 
 The game's World Map strip shows a blank cell for a switched-off level since `build_skylevel_ui.py` v5 ("World Map level strip v5" below).
+
+### Shared level numbering and hidden placeholders (2026-11-01)
+
+Owner rulings 2026-11-01, agreed with Inioch (AoWx adopts the same numbering; the spec he copies is
+`Inioch/Shared_Level_Numbering.md`). A slot is the level's identity: **0 Surface, 1 Caverns,
+2 Depths, 3 Firmament, 4 Abyss, 5 Faery (reserved, not built), 6–29 Dungeon I–XXIV.** One Abyss.
+Flyer morale on a Dungeon is Depths' −10; the World Map strip gets no Dungeon cell for now.
+
+**Format — `build_maplevel4.py` v6.** `TAoWHSMap` 0x420 → **0x424**.
+- Disabled mask = the **dword** `[map+0x41C]`, written as property `0x10062` (AoWx's id) and as
+  its low byte `0x60` (older builds). Read: rwInteger into the mask, rwByte `0x60` into a
+  temporary, OR the two (both stock readers zero their target when the property is absent).
+- Property **`0x63`** = numbering version, `[map+0x420]`, always written as 1. A map with no
+  `0x63` and more than 5 levels is an AoWx legacy map (renumbered on load: not built yet).
+- `strict6` (`0x55844404`, reached through `twin_strict` `0x55844100`) walks
+  3 → 0 → 1 → 2 → 4 → 6 → … → 29, skipping missing and masked slots; Faery is off the chain.
+  Model check: 149 544 executed runs, counts 3–30, dword masks.
+- Teleporter read fix: hook `0x557A4DF6` (`tp_read`) turns a stored destination `0xFF` (AoWx's
+  save of slot 3) into 3.
+- **Cap byte `05` → `0x1E`** (`build_maplevel4.py` **v7**, the last step): `AddMapLevel` accepts
+  slots up to 29, so the Map Levels popup and New Map append Dungeons.
+
+**Hidden placeholders — `build_level_flyweight.py`.** A masked level holding only terrain shrinks to
+one field right after it is read (TAoWMapLevel VMT `+0x18` → `lvl_rw`): fields 1..N−1 and their
+hexagons are destroyed, the block is ReallocMem'd to one field, every x offset is 0 and every
+y row points at field 0. A 127 × 127 placeholder drops from ~1.2 MB to one field and one hexagon.
+- A field may list a second, borrowed child: `TBorderHexagon.SetOwner` also adds a border hexagon
+  to the field above its own. On a masked Caverns, 2 777 of 16 129 fields list two children; none
+  owns two. `TEObject.Destroy` calls `SetOwner(nil)`, which detaches the hexagon from both fields
+  through `GetField`, so all hexagons die before any field does.
+- Write: the stock loop writes field 0 once; `lvl_rw` writes it again as ids `0x65…`, so the file
+  holds a full W × H level of field 0's hexagon (an older build reads it as a normal level).
+- `tp_guard` (`TTeleport.CanTeleportArmy` `0x557A5082`) refuses a masked destination; a saved
+  view on a hidden level resets to Surface.
+- Driven in `AoWzEd.exe` 2026-11-01 on a 127 × 127 three-level map with Caverns off: shrinks on
+  open, saves (43 818 → 40 260 B) and reopens shrunk, rebuilds to 16 129 fields when switched on,
+  shrinks again after switch-off + save + reopen. A level switched off stays full until the map is
+  next read.
+
+**Editor — `build_levelset.py` v3.** The Map Levels popup gains "Dungeon levels:" 0–24 (slots
+6..5+N, contiguous; one confirmation for all removed Dungeons). Switching a hidden placeholder on
+calls `lvl_rebuild` (`0x558CC008`) first. New Map is unchanged until stage 5.
+
+**AoWx maps in the old numbering (`build_aowx_levels.py`, 2026-11-02).** A map without the `0x63`
+marker and with more than five levels was saved by AoWx before the agreement (its extra levels at
+5–28). It is read in its own numbering, then translated before anything is Loaded: levels 5–28 and
+their fields move up one slot, mask bits 5–28 move up one, the saved view moves, and a one-field
+placeholder (`TAoWMapLevel`, class id `0x20013`, created as `AddLevel` creates one) fills slot 5.
+Army locations, players' view locations and teleporter destinations are translated as they are
+read, under a flag (BSS `0x558FAED3`) set when the map's own properties show no marker. Audit
+of what a map stores as a level: the script's docstring. Driven in the editor: an 8-level map
+with its marker removed reopened as 9 levels, slot = index, mask `0x3A` → `0x7A`. Saves are not
+supported (their AI and log state is not translated).
+
+**Rules for slots 5–29 (2026-11-01).** Vanilla only tests level `== 0` or `0xFF`, so a Dungeon
+behaves as a cave wherever the stock engine decides (vision, spell refusals, fill, cave art), and
+every Ziggurat rule written as "not 0 and not 3" already includes it. The rest:
+- **One walk.** `build_fly_levels.py`'s `fly_next`, `build_chasm_climb.py`'s `k_next`,
+  `build_surtrs_chasm.py`'s `c_next` and `build_flight_fall.py`'s `below` are jumps or calls to
+  `twin_strict` (`0x55844100`). Their copied 0–4 tables and byte-mask reads are gone. `k_next` and
+  `below` are padded to their old sizes, so no hook target moved. Each script's `--apply` refuses
+  unless the shared walk is installed (`aowepack_patch.require_shared_walk`).
+- **Fly prompt** names any pair: built at run time from a 30-slot name table ("Fly up to the
+  Firmament? Choose No to fly down to Dungeon I."). The 25-entry pair-text table is gone;
+  `cave_vp`'s level bound is 29.
+- **Flyer morale** (`build_cave_flyer_morale.py`): Dungeons −10, as Depths.
+- **Ranged malus** (`build_firmament_rangedmalus.py` v2): applies on slots 1, 2, 4, 6–29. The
+  parity trick could not express it, so the cave's `call GetLocation` goes to `loc_cls`
+  (`0x558CD000`), which turns the level byte into 1 (malus) or 0; v1's `test al,al / jp` stays.
+  The caller passes `@x` as `esp+3` after its push: the top byte of its own pushed `@level`, so
+  `GetLocation`'s x write corrupts that pointer. `loc_cls` keeps `@level` in EBX from before the
+  call (v2.1, 2026-11-02; v2 re-read it and faulted loading any game with ranged units).
+- **Path of Sand** does nothing on slots 1, 2, 4, 6–29: a mask test in the same 16 bytes.
+- **Shipyard income** (`build_shipyard_income.py`): `MAX_LEVELS` 8 → 30. The header keeps its
+  `0x100` window: W and H became byte arrays (`0x48 + 30 × 6` = 0xFC).
+- Unchanged: `build_townquake_retune.py` ("not 0 and not 3"), the vision, fill and spell gates,
+  Blazing Moon (Surface and Firmament only).
+
+**Game UI (2026-11-01).** `build_skylevel_ui.py` v6 (`AoWz.exe`): PgUp / PgDn call `twin_strict`
+from the viewed level, and again from every level that is not drawn (unexplored), so they walk
+the Dungeons too. The World Map strip is left alone (owner ruling): a Dungeon has no cell, and
+viewing one selects none. The drawn-level scan covers 30 levels and reads the dword mask.
+
+**Editor (2026-11-01).** `AoWDevEd.exe`, then `build_zigeditor.py` for `AoWzEd.exe`:
+- **Level Up / Level Down** (`build_deved_levelnav.py` v4) call `twin_strict` through
+  `[0x0043289C]` + the link-time difference, so they walk the shared chain over missing and
+  masked slots. Every level but 0 and 3 gets the underground palette page.
+- **New Map** (`build_levelset.py` v4) has the Map Levels popup's "Dungeon levels:" row and
+  writes the dword mask.
+- **Teleport Properties** (`build_deved_tpnames.py`, new): the "L:" spinner is replaced by a
+  drop-down of level names in chain order. It lists the slots that exist and are switched on,
+  plus the stored slot, which stays selected until the user picks another.
+- **Picture drop** (`build_deved_pngdrop.py`): any slot 0–29, named in the question; the level
+  reaches the `.bat` as one or two digits.
+- **Validation go-to** (`build_validation_goto.py`): level cap 7 → 29. One byte, re-tuned in
+  place; `build_deved_valcircle.py` owns the call beside it.
+
+Driven in `AoWzEd.exe` 2026-11-01:
+- New Map shows the Dungeon edit and up-down.
+- On a map with Caverns masked, Level Down from Surface lands on Depths, a second Level Down
+  stays there, and Level Up returns to Surface.
+- The Map Levels popup is unchanged.
+
+Unproven: the Teleport Properties drop-down (static checks only). The driven test could not
+open a map with a teleporter: two vanilla scenarios and a community map did not load in the
+driven editor, with no exception in `LoadHSMEx` and no dialog. That cause is not established.
+
+⚠ **FORWARD HAZARDS.** `build_level_flyweight.py` reads v6's dword mask, and `build_levelset.py`
+v3 calls `lvl_rebuild`: undo levelset before the flyweight, the flyweight before maplevel4 v6.
+The four DLL walkers above, `build_deved_levelnav.py` v4 and `build_skylevel_ui.py` v6 call
+`twin_strict`: undo them before maplevel4. `build_aowx_levels.py` reads maplevel4's marker and mask,
+calls the flyweight's `lvl_shrink`, and hooks `0x557A4E05`, the byte `tp_read` jumps to: undo it
+first.
+
+The game starts with all of it (`launch_proof.py`, 2026-11-01). Unproven: play on a map with
+Dungeons; an object placed on a hidden level by a path that bypasses the guards would sit on every
+hex of it, and the write path then refuses to copy field 0.
 
 Checklist for this part:
 1. Options > Map Levels on an old map shows its levels ticked; OK with no change does nothing.
@@ -2636,7 +2821,7 @@ tests, both now treating level 3 as surface. Three in-place rewrites, no cave:
 
 Applied 2026-10-23 to `Ziggurat/AoWTCPCK.dpl`; launch-tested. The script's docstring holds every
 address; `--emulate` runs the caves themselves under unicorn on a fake combat map and on four real
-walled templates (73 checks), `--test` checks the line-walk model. Revert: `--undo`
+walled templates (84 checks), `--test` checks the straight-line model against the floating-point line. Revert: `--undo`
 (surgical).
 
 ### Rules (owner's rulings, 2026-10-23)
@@ -2646,6 +2831,16 @@ walled templates (73 checks), `--test` checks the line-walk model. Revert: `--un
   (owner, 2026-10-26): 2 for Vision 0 or I, 3 for II; Night Vision keeps 3 + Vision. The engine's
   getter (`TCombatUnit.GetVisibilityRange @0x55724AD0`) rounds down, so `csight` re-reads the base
   through the Vision level query and subtracts the engine's half.
+- **A raze battle is a world battle** (owner, 2026-11-25): world-battle sight, the start flood,
+  obstacles that do not block exploration, and a defending AI that acts from the first turn.
+  `build_razebattle_tower.py` makes every raze combat kind 1 (`TCombat+0x40`), the kind vanilla
+  gives exploration sites, and the engine's getter halves sight for kind 1. `fogon` sets `O_RAZE`
+  (BSS `0x46C741`) at `RandomMap` when a kind-1 battle's hex holds a `TCity` (`0x20108`) or
+  `TTower` (`0x2043E`), read from `RandomMap`'s frame (`[ebp-0x3B]` kind 1, `[ebp-0x44]` the
+  structure). The four site tests (`csight`, `worldflood`, `explore`'s obstacle flag, `aispot`)
+  skip a raze, and `csight` rebuilds 3 + Vision before tripling it. Until then a Vision I unit saw
+  2 hexes in a raze, the map started dark, and the defenders stayed put until the attacker had
+  explored near them. Not tested in a battle.
 - **Every tactical combat** starts unexplored. A unit explores every hex within its combat sight
   **+ 8** that it has a clear line to when it moves or is activated, and every unit does so at once
   when a wall, gate or building drops to 0 hit points; explored stays explored.
@@ -2666,10 +2861,42 @@ walled templates (73 checks), `--test` checks the line-walk model. Revert: `--un
   not the streets; defenders, whose flood passes their walls, see both.
 - A hex is **seen** while one of the seated player's **own** units has it within combat sight and a
   clear line. Allied armies share no vision.
+- **A clear line is the straight line between the two hex centres** (owner, 2026-11-26): no blocker
+  on the hexes it crosses. The line is nudged a hair to each side, and a line running along a hex edge
+  is clear when either side is. `los` does it in integers: in axial coordinates intermediate *i* of *N*
+  is the viewer plus (target − viewer) · *i*/*N*, nudged by ±(1, 2, −3)/8*N* and cube-rounded over
+  8*N* (`lround`); the hexes form an adjacent chain and the answer is the same both ways, so a solid
+  wall chain is never crossed. A blocker's shadow widens with distance (a tree next to a unit hides a
+  60° wedge out to 12 hexes, one 6 hexes away about 8 hexes), and a gate shows a fan. Until then the
+  test walked two bent shortest paths, one grid direction and then the other and the reverse, and
+  took either: even the closer strayed 3 hexes from the line at distance 12, so a lone tree or
+  one-hex house hid nothing off the grid's six lines from the viewer, and the view through a gate ran
+  in straight columns and diagonals (<git-name>'s report, 2026-11-26). Not tested in a battle.
 - An explored hex nobody sees shows its terrain under the fog shade and keeps its **decorations**:
   walls and gates in any state, trees, rocks, houses, corpses, blood, ooze, fire, dropped items
   (`DECOR` in the script). Units, unit shadows and effects are not drawn there, and hover, clicks and
   the camera ignore it. Unexplored hexes stay black.
+- **Fog lies over the ground and under what stands on a seen hex** (owner, 2026-11-05): a seen wall
+  is drawn whole over the shade and the black of the hexes behind it; before, the top of a wall was
+  shaded by those hexes. A decoration on an unseen hex stays under the fog of every hex it covers,
+  and so does a fire's flame over the hex behind it.
+- **Cave rock under the fog** (2026-12-08, <git-name>'s report: streaks and black holes along the cave walls
+  of an underground battle). A lair map's rock hex is a static `TIsometricCombatHexagon`; when a
+  neighbour is open floor, `TUpperIsometricHexagon.UpdateTransitions` gives it a dynamic
+  `TDynamicIsometricHexagon` (HSEPack VMT `0x55618F40`, `[hex+0x10]`, a child of its own hex only,
+  `[obj+4]` = the static hexagon, layer 26) that draws the black rock floor, the rock tops and the root
+  walls (`H_Earth.ILB`), and the static `Show` then draws nothing. `uds` copied only `T_DECOR` classes
+  on an explored hex nobody sees, so such a hex had no image: the fog shaded whatever the screen held
+  there, which showed as streaks dragged in by scrolling and as black holes where walls belonged (in the
+  test battle 15 of 160 rock hexes). `decor` now adds that class, and `ddhs` raises a fogged hex's key
+  over the cave rock of the hex itself and of every unseen neighbour whose hex is explored: the root
+  walls rise about 35 px into the hex behind and reach 18 px into the others. A seen rock hex raises
+  nothing, so it is drawn over the fog behind it. Known compromise: a fogged hex raised over the rock in
+  front of it also shades the part of a seen hex's object with a lower key that reaches into it (plant
+  tips on three hexes of the test battle), as an unseen tree's raise already did. Tested in a hidden
+  copy on <git-name>'s lair battle (Howling Desolation, day 2): streaks and holes gone, fogged walls shaded.
+  The wall art's variant comes from the object's address (`ShowDynamic`: `(self >> 8) & 3`), so the same
+  battle loaded twice can show different root walls.
 - **Move orders** (owner, 2026-10-25): a move may target any explored hex, seen or not; its route is
   planned as if units the player cannot see were not there. A plain move stops when its next hex is
   occupied (vanilla's own rule), and also as soon as the moving unit sees an occupied hex further
@@ -2733,9 +2960,11 @@ walled templates (73 checks), `--test` checks the line-walk model. Revert: `--un
   look-ahead scanned path[0] too, so such a move stopped before its first step, and the AI
   re-issued it every `EvalBattle` cycle (~6 a second; observed: an AI Pikeman on a wall, a Bone
   Horror holding the gate, caught with execution breakpoints on `stepchk`'s stop label). The loop
-  exit `cmp [esp+4],0 / jl` became `jle` (`0x442B08`, one byte). ⚠ Forward hazard: the tactical AI
+  exit `cmp [esp+4],0 / jl` became `jle` (one byte; `0x442B28` since the 2026-11-05 re-layout). ⚠ Forward hazard: the tactical AI
   re-plans a move that makes no progress, identically, without end. Any gate on a move's steps
-  must let the AI's first step through, or the AI turn never ends.
+  must let the AI's first step through, or the AI turn never ends. Vanilla has the same loop for a
+  one-step `aiMoveRanged` onto an occupied hex and guarded only walls and gates;
+  `build_ai_moveranged_guard.py` closes it (2026-11-02, `10-ai-and-structures.md` §14).
 
 - Both flags on in every combat (two in-place bytes in `RandomMap`).
 - `fogon` takes `RandomMap`'s `SetFogEnabled` call (`0x424FD5`, `call [ecx+0x100]`), after the template
@@ -2780,20 +3009,37 @@ walled templates (73 checks), `--test` checks the line-walk model. Revert: `--un
   explored hex nobody sees adds only the dynamic objects whose VMT is a decoration class, an unexplored
   hex adds nothing. A field's children split into static (`[0, [field+0xE])`) and dynamic; walls,
   trees and corpses are dynamic, which is why vanilla's explored-only copy lost them in fog.
+- **The fog is drawn inside the object pass** (`ddhs`, 2026-11-05). Vanilla drew it after the whole
+  scene (`DrawFog`, one shade or black sprite per hex), so a tall sprite on a seen hex was shaded
+  wherever it reached over a fogged hex behind it. `TAoWCombatMap`'s `DrawDynamicHS` (VMT `+0x9C`)
+  now draws the visible list (a `TEInverseSortNode` of (key, object) pairs, drawn from the lowest
+  key) with each fogged hex merged in by key. The key is `layer << 26 + (y + row offset) << 13 + x
+  + column offset` in `HXtoHP` pixels; units, walls, gates, houses and most trees are layer 26,
+  fire `0x6C000000`, ground cover layer 10, shadows negative. A fogged hex sorts at `0x67FFFFFF`
+  (after the ground, before layer 26), raised to the key of any decoration covering it whose own
+  hex is not seen, and of a fire on an unseen hex in front of it. `DrawFog` draws each hex through
+  a 1 × 1 view rectangle, so the sprites are vanilla's. `drawfog` skips its pass on such frames.
+  Not yet seen in a battle; the emulator runs it on a fake scene against a Python model.
 - The ten `GetExplored` calls: the nine input/camera ones answer "explored and seen" (and treat a nil
   hex as 0 — `DefaultMove`'s could pass nil, which the real routine dereferences); the AI's one
   (`TCAI.EvalBattle 0x4183B7`) keeps vanilla semantics inside a site and answers 1 elsewhere, so open
   battles play as before for the AI. A visibility test there parks every AI unit the human cannot see.
-  When the AI plays for the seated player — `build_unit_ai.py`'s Space or vanilla's Auto checkbox,
-  i.e. `[TCombatData+0x31]` (the combat player EvalBattle moves) `== [map+0xEC]` — a unit enters the
-  AI's lists only if its own hex is seen, so auto-played units know only the enemies their player
-  sees. The test reads EvalBattle's ring index at `[ebp-0xC]` (0 = the unit's own hex).
+  The AI playing for the seated player (`build_unit_ai.py`'s Space, vanilla's Auto checkbox) gets the
+  same answers, so it knows every enemy (owner, 2026-11-25). From 2026-10-23 to 2026-11-25 it knew
+  only enemies on seen hexes, and in a siege its attackers withdrew: `EvalBattle` sets a per-unit
+  leave mark (`[unit+0x66]`) on every side-0 unit each cycle, `CheckUnit` clears it only on a target
+  the unit can hurt (`0x4154F5`, `0x415AA1`, `0x416EA6`, `0x417461`), and a marked unit gets an exit
+  move scored 110 000 000 − 10 × distance (`0x41A2DE`), above every attack. With every defender
+  behind standing walls there was no target. Vanilla's whole-army rule is separate and kept:
+  `[cai+0x35]` is set for side 0 while the battle has walls and none has fallen, and cleared when
+  one of its units has Flying, Wall Climbing, Wall Passage or Wall Crushing or a wall-capable spell
+  or ability (`0x4185A1`–`0x4185EB`, `0x418B6C`, `0x4195BA`, `0x41969B`, `0x419744`).
 - The five unit-on-hex lookups of local input (`MouseMoveEvent` hover, four in `MouseDownEvent`) find
   nothing on an unseen hex.
 - **MP:** synchronised parts are the flags, the battle-start flood, `explore` and `wallhp` (TE code, synchronised inputs only); the
   counter, drawing and input are per machine. The inside map is computed from the template on every
   machine. A watching non-participant (seat `0xFF`) sees everything.
-  The tactical AI stays omniscient. No random draws.
+  The tactical AI stays omniscient, also when it plays the seated player. No random draws.
 
 ### Consequences the rules imply
 
@@ -2810,10 +3056,11 @@ walled templates (73 checks), `--test` checks the line-walk model. Revert: `--un
 ### Known leaks and unproven risk
 
 - `build_group_move_tc.py`'s cluster search skips hexes held by any unit, hidden ones included. The
-  AI playing your units (Space, Auto) paths with full knowledge. Sounds of hidden units play on
-  purpose (owner, 2026-10-23).
+  AI playing your units (Space, Auto) knows every enemy (owner, 2026-11-25). Sounds of hidden units
+  play on purpose (owner, 2026-10-23).
 - ⚠ `build_group_move_tc.py` owns `TTacticalCombatUnitHS` VMT `+0xD4`; `canover` now holds that slot
-  and chains to its `cave_unit`, so that script reports MIXED and refuses to apply or undo. Undo
+  and chains to its `cave_unit`. Since 2026-11-29 that script reports the slot as chained, re-tunes
+  its caves in place and keeps `cave_unit` at `0x439F90`, but refuses `--undo`. To remove both, undo
   `build_tactical_los.py` first; re-apply in the reverse order.
 - Combat-log lines name hidden units. Not filtered: four independent ring writers build their own
   names (`build_combatlog_dll.py`'s worker, `build_effectroll.py`, `build_razorplate.py`, and
@@ -2833,6 +3080,25 @@ walled templates (73 checks), `--test` checks the line-walk model. Revert: `--un
   that branch a synchronised answer first.
 - Unproven: the per-frame cost on a full 65 × 59 map (blocker scan every frame, recount on change) and
   that every multi-hex house blocks all its hexes. No in-game run.
+
+## A faulting touch shows one error and ends — `build_touchtoken_errend.py` (2026-11-03)
+
+Player report 2026-11-03: Dispel Magic froze a battle; then "Error during Token ExeStrike / Error -
+TCTouchToken 60" (60 = Dispel Magic `0x3C`). Cause not found; no save or details. Every modded site
+on the Dispel path was read and none faults on an intact install. The player's install may have been
+damaged by antivirus.
+
+- **The loop (vanilla).** `CombatTE.TCAbTouchMoveTE.LastMove @0x409C80` is a state machine on
+  `[TE+0x31]` and returns `[ebp-5]` (1 = again next tick, 3 = finished). Each state's except handler
+  shows the box, calls `@DoneExcept` and rejoins the tail with 1 and the state unchanged, so a fault
+  repeats every tick and the battle looks frozen. Captions: Start, StepUp, InitStrike, **ExeStrike =
+  state 4**, which builds and executes the touch's action (Dispel: `CreateCA` → `Generate` → touch
+  roll → `ExecuteCombatAction`) and then the failed touch's strike back (`AoWE.CreateStrikeCA`).
+- **The fix.** The six state handlers' and the outer handler's `call @DoneExcept` become jumps to two
+  caves (`0x0044D000`) that make the call, set 3, and continue past the ending when the toucher or its
+  HS is gone. One box, then the battle goes on.
+- Unproven risk: a touch that faults after its action executed keeps that effect; its strike back is
+  skipped.
 
 ## Map-field messages and the moving HN array — `build_fieldmsg_hn.py` (2026-11-16)
 
@@ -2857,6 +3123,615 @@ damage messages only at HN 0.
   `FHSList`/`FCapacity` every iteration. No RNG, no state, no `.reloc` or foreign jump in the range.
 - Unproven: the other per-field loops that cache the same address (`FieldInfo` walks,
   `GetTerrain`/`GetOverlay` scans) were left alone — none of their callbacks is known to add a sprite.
+- Unproven, left as vanilla: `AddHS` inserts in sort order (`[vmt+0x8C]`), so a sprite added below
+  the index being dispatched shifts the entries under it. The countdown then skips one sprite and
+  delivers the message to the new one.
+- Applied 2026-11-17 (a contributor's pull request): 85 bytes changed, `0x55607948`–`0x5560799C`.
+  Emulated with the real bytes of both copies on a field whose second handler grows it: vanilla
+  hands the next sprite HN 48 (grown in place, the low byte of the new sprite pointer) or 0 (block
+  moved); the fixed body hands it its own HN. No battle has been played with it.
+
+## Hero offers — when a hero emerges, which one, and what it costs (read 2026-12-03)
+
+Static reading of the live `AoWEPACK.dpl`, each routine byte-diffed against the root copy. Every
+number below is the live one; the vanilla value follows in brackets where the two differ. The
+differences are the owner's 2020–25 hand edits (`[LIVE-PATCH] … hand edit` in the Ghidra layer)
+and two scripts of 2026-12-03 (owner's rulings): `build_hero_neutral_join.py` (heroes of a race
+the player is Neutral with join too) and `build_fame.py`, which replaced the waiting periods, the
+1-in-4 roll and the level cap with rules based on Fame (next section). The three subsections "The
+per-turn test", "The waiting periods" and "The level cap" describe the game **without**
+`build_fame.py`, i.e. what `--undo` restores; their code is still in the file and no longer runs.
+
+### Routines
+
+| routine | address | job |
+|---|---|---|
+| `TPlayer.MsgProc` | `0x55752F08` | on message `0x20020003` (this player's turn starts) calls `UpdateTurnInfo`, then `UpdateHeroJoin` unless the player index is 0 (`0x557530B7`) |
+| `TPlayer.UpdateHeroJoin` | `0x5575295C` | the per-turn test |
+| `TPlayer.GetHeroCountMax` | `0x55752374` | hero cap |
+| `TPlayer.GetIdealHeroJoinDay` / `GetIdealHeroEmergeDay` | `0x557523FC` / `0x5575247C` | the two waiting periods |
+| `TPlayer.GetHeroJoinLevelMax` / `GetHeroJoinChance` | `0x55752ACC` / `0x55752A80` | level cap, and the chance figure used as pick weight |
+| `TPlayer.MakeHeroEmerge` | `0x55752520` | builds the candidate list, picks, places the hero, files the event |
+| `THero.CanJoin` / `OfferToJoin` / `EmergedToPlayer` | `0x55786D7C` / `0x55786EB4` / `0x55786E68` | per-hero tests (vmt `+0x194`, `+0x19C`) |
+| `TAbstractUnit.JoinAmount`, `THero.GetObtainValue` | `0x55782324`, `0x55786C18` | price (vmt `+0x198`, `+0x174`) |
+| `THeroEmergeEventLog.*`, `THeroJoinEventLog.*` | `0x55785AF8`–`0x55785E84`, `0x55785834`–`0x55785A1C` | the offer in the event log, its window, the AI's answer |
+| `TProcessEventlogAIPA.Process` | `0x55735CE4` | a computer player answers its offers |
+| `GlobalSpells.TCallHero.FindCallHero`, `TResurrectHero.ExecuteTE` | `0x557ECBDC`, `0x557EC014` | the two spells that reuse `OfferToJoin` |
+
+`TPlayer` fields, all saved (`TPlayer.ReadWrite`, ids in brackets): `+0x6C` target hero level
+(`0x24`), `+0x70` base day (`0x25`), `+0x74` id of the hero currently on offer (`0x32`), `+0x78` day
+of the last emergence (`0x26`), `+0x7C` highest level any of the player's heroes has reached
+(`0x27`). `+0x80` is the hero list; the leader is in it, so every "hero count" below includes the
+leader. All five start at 0 on a new map.
+
+### The per-turn test
+
+`UpdateHeroJoin` runs once at the start of each turn of every player except the independents, human
+or computer, in this order:
+
+1. `+0x7C` = the highest level among the player's heroes, never lowered.
+2. Target level `+0x6C` = `TPlayerList.GetAverageHeroLevel @0x55754544`: the average level of every
+   hero and leader owned by players 1..n, rounded down. If that is 0 it is
+   `THeroControl.GetMinFreeHeroLevel @0x5578A63C`: the lowest level among living roster heroes owned
+   by nobody or by the independents (30 if there are none). Then, if `+0x7C` is not 0,
+   target = (target + `+0x7C` + 1) div 2.
+3. If hero count = `GetHeroCountMax`, base day `+0x70` = today.
+4. `+0x74` = 0: the previous turn's offer lapses.
+5. On day 1, with exactly one hero in the list and Leaders off (`map[+0x148] = 0`):
+   `MakeHeroEmerge(hemFirstHero)` and return. See "First hero" below.
+6. If today ≥ `GetIdealHeroEmergeDay`: `TAoWHSMap.Random(4) = 1`, a 25 % roll on the synchronised
+   generator. On success `MakeHeroEmerge(hemNormal)`.
+
+Nothing in the path reads the leader's position or health, the player's income, or the turn number
+apart from the day comparisons below. Gold enters only through the price test.
+
+### The waiting periods
+
+`mine` = own hero count, `avg` = `TPlayerList.GetAverageHeroCount @0x557545D4` (sum over players
+1..n divided by n, rounded down; defeated players still count in n), `max` =
+`GetMaxHeroCount @0x55754620`.
+
+```
+GetIdealHeroJoinDay  = base day
+     + 9 [15]   if avg < max and mine = max
+     + 6 [10]   else if avg <= mine and mine <> 0 and day > 10 [15]
+     + 3 [5]    otherwise
+GetIdealHeroEmergeDay = GetIdealHeroJoinDay
+     + 9 [15]   if avg < max and mine = max
+     + 6 [10]   else if avg <  mine and mine <> 0 and day > 5 [10]
+     + 3 [5]    otherwise
+   and never earlier than (day of the last emergence, +0x78) + 5
+```
+
+Sum of the two periods after day 10: 6 days when below the average, 9 when everyone is level, 12
+when above the average but not top, 18 when top [10 / 15 / 20 / 30]. From that day the 25 % roll
+runs every turn, so the mean extra wait is 4 turns.
+
+The base day is set to today by `TPlayer.ResetBaseHeroJoinDay @0x55752510` in two places: step 3
+above, and `THero.SetPlayer @0x557873A1` whenever any hero or leader comes under the player. An
+emergence that is refused does not move the base day; only the 5-day floor applies, so refusing
+brings the next offer sooner than accepting.
+
+### The hero cap
+
+`GetHeroCountMax` reads the total army strength from the newest turn-statistics record
+(`TTurnInfoItem +0x14`, the sum of `TAbstractUnit.GetStrengthMax @0x5577F924` over every unit the
+player owns, written by `UpdateTurnInfo @0x55752D70` just before):
+
+| strength | < 10 | < 40 | < 80 | < 120 | < 200 | ≥ 200 |
+|---|---|---|---|---|---|---|
+| cap | 2 [1] | 4 [2] | 6 [3] | 8 [4] | 10 [5] | 12 [5] + (strength − 200) div 100 |
+
+and then takes the smaller of that and `map[+0x10C]`, the editor's Map Settings → Settings →
+Restrictions → **Player heroes** (`TMapSettingsDlg.NumberOfHeroesEdit`, 0–99; `TAoWHSMap.Create`
+sets 5; saved under id `0x1B`; shown in the game's scenario description at `AoWz.exe 0x41C017`).
+One unit's strength is (best attack rating + 10) × (DEF + RES + 20 [10]) × (HP + 20 [10]), at
+least 4,000 [1,000], so the table gives 50 [13] or more as soon as the player owns a unit. The map
+setting is the cap in practice, and it counts the leader.
+
+### The level cap
+
+```
+d = day - GetIdealHeroJoinDay
+GetHeroJoinLevelMax = target                                   if d = 0
+                    = target + d div 5                         if d > 0
+                    = max(0, target + ROUND((target*d + 2.5) * 0.2))   if d < 0
+                    at least 3 on day 1 with Leaders off
+```
+
+An emergence needs d ≥ 3 [5], so the cap at emergence is the target level plus one for every five
+days since the ideal join day. A roster with no hero at or under the cap yields no offer until the
+cap has grown.
+
+### Which hero
+
+`MakeHeroEmerge(hemNormal)` walks the map's hero roster (`THeroControl`, `map[+0xF8]`) and keeps a
+hero when all of these hold:
+
+- not dead (`hero[+0x55]` bit 0 clear);
+- owned by nobody or by the independents (`hero[+0x24] <= 0`);
+- not standing on the map (`hero[+0x04] = nil`);
+- `CanJoin(player)`: the hero has a race, the player's relation with that race is Neutral, Polite
+  or Friendly [Polite or Friendly] (`TRace.GetPlayerRelation @0x5574CE2C` returns 2, 3 or 4
+  [3 or 4], relation value above 40 [60] after the Harmony/Hatred offset `TRaceList[+0x10]`),
+  hero count < cap, level ≤ level cap. A hero with
+  the Resurrected ability (`0x80`) who died under this player no more than two of the player's
+  turns ago passes without the cap tests;
+- `JoinAmount` < the player's gold, strictly.
+
+Weight = chance², with `GetHeroJoinChance` = min(40, ROUND((level cap + 4 [2]) / (level + 2) × 20)).
+A hero at the cap has chance 33 at cap 1, 26 at cap 5, 23 at cap 10 [always 20]; a hero at half
+the cap or lower has 40. The pick is
+`Engine.TDoubleItemList.RandomChanceItemB` (`EngineP.dpl 0x55517868`, weight-proportional).
+Alignment is not read; race relation is the only filter of that kind. The hero comes exactly as the
+roster holds it: level, skills, items and spells are not scaled or rolled. `THero.UpdateSettings
+@0x55788720` only refills hit points, movement and casting points.
+
+The roster is the map's own list, saved in the `.hsm` (`THeroControl.ReadWrite @0x5578A304`).
+`TAoWHSMap.InitializeNewMap @0x55777590` fills a new map's roster with the default hero library
+(`THeroLibraryManager[+0x08]`). A roster hero that belongs to a library is refreshed from the
+installed library when the game starts (`THero.Activate @0x557873E8` → `UpdateFromLibrary` while
+the day counter is 0), and dropped if its library entry is gone and it is unplaced
+(`ValidateLibraryHeroes @0x5578A480`).
+
+### Where the hero appears
+
+`MakeHeroEmerge` lists the player's cities (`TCity`, class id `0x20108`, in `player[+0x1C]`); since
+`build_fame.py` only those of his largest size or one below it. With no city there is no offer, and
+the roll is repeated next turn. One city is drawn with `TAoWHSMap.Random(count)`. `TAbstractUnit.Place @0x557810FC` (flags 5, owner 0) then walks the
+engine's hex spiral from the city's anchor hex, at most 30 hexes, and puts the hero in a new
+independent army on the first hex that is not owned by a player, holds no army and is terrain the
+hero can stand on. The offer text names the city (`XEmergedAtYAndOffersToJoinYouForZgpRStr`).
+
+### The price, accepting, refusing
+
+Price = `TArmy.JoinAmount @0x5578FAD0` over the hero's one-unit army =
+ROUND(0.75 × `THero.GetObtainValue`), and `GetObtainValue` = 12 × level + 12 [50 × level + 75].
+Live price = **9 × level + 9** gold: 18 at level 1, 54 at level 5, 99 at level 10
+[94, 244, 431]. Upkeep is `THero.GetUpkeep @0x557872C0` = level [2 × level + 5] gold a turn.
+
+- The offer is a `THeroEmergeEventLog` added to the player's event log. For the seated human it
+  opens at once if the hero-join bit (`0x80`) of the pop-up events option is set
+  (`THeroJoinEventLog.Execute @0x55785834`); otherwise it waits in the event log.
+- Accept: `TJoinEventLog.Accept @0x5572C1C8` refuses with "not enough gold" when gold < price;
+  otherwise a `TNegotiateTE` takes the gold and the army changes owner where it stands.
+- Refuse: `TJoinEventLog.Reject` does nothing. The hero stays on the map as an independent.
+- Until the player's next turn starts, `OfferToJoin` answers true for that player and false for
+  every other player (`EmergedToPlayer`), so nobody else can take the hero that day.
+- Afterwards the hero is an ordinary independent hero, covered by "Heroes standing on the map".
+  At the end of the independents' next turn `TArmy.UpdateGroupBehavior @0x5578C72C` puts an
+  ungrouped independent hero into a Scout group (behaviour 4).
+- A computer player answers in `TProcessEventlogAIPA.Process` → `THeroJoinEventLog.ExecuteAI
+  @0x55785900`: it accepts whenever `TAIBudgetManager.RequestBudgetExpense` covers the price.
+
+### First hero (Leaders off)
+
+`map[+0x148]` is the scenario setup's "Leaders on map" box (`TScenSetup.LeadersOnMapCB` →
+`TSetupSettings[+0x26]` → `SetupMap @0x557E0FF1`). When it is off the leader is taken off the map
+on day 1 (`TPlayer.MsgProc 0x55752FC9`) but stays in the hero list, which is why step 5 tests for a
+count of 1. `MakeHeroEmerge(hemFirstHero)` keeps living, unowned, unplaced roster heroes that have
+Spell Casting (`0x34`), are level 2 or 3, have a race the player is Neutral, Polite or Friendly
+with [Polite or Friendly], and cost less than the player's gold. Weight = (level − 2) × 1000 + 1, so a level-3 hero comes unless
+none qualifies. Hero cap and level cap are not tested. City, placement, price and event are as
+above.
+
+### Heroes standing on the map
+
+A player's army that moves onto an independent army gets the join window instead of a battle when
+`TArmy.GetJoinSelection @0x5578FA74` finds a unit whose `OfferToJoin` is true
+(`TArmy.GetMoveAction @0x5578F98C`). The price is the sum of `JoinAmount` over the units that
+`CanJoin`. For a hero:
+
+| hero's state | `CanJoin` | `OfferToJoin` | price |
+|---|---|---|---|
+| in an AI group with behaviour Refuge (5) | relation only | yes | 0 |
+| in any other AI group — live | relation only (`0x55786DE3` `je`→`jmp`) | yes (`0x55786F1E` `je`→`jmp`) | 9 × level + 9 |
+| in any other AI group — vanilla | relation, hero cap, level cap | day-seeded roll, chance = `GetHeroJoinChance` % | 37.5 × level + 56.25 |
+| in no AI group (either build) | relation, hero cap, level cap | the same roll | as above |
+
+"Relation" is Neutral or better in the live game [Polite or better].
+
+Every independent army gets its group on day 1 (`TArmy.InitializeGroupBehavior @0x5578C630`, from
+`army[+0x24]`, the editor's army Behaviour box) or at the end of the independents' turn, so in the
+live game any independent hero met on the map joins a player who is Neutral or better with its
+race, whatever the hero cap and level cap say. That covers heroes a mapmaker placed, emerged heroes
+who were refused, and heroes a player dismissed (`TDisbandUnitTE.Execute @0x5574B494` turns a
+disbanded unit independent unless it is Summoned, `0x9B`, which dies).
+
+The Behaviour box for an independent army is filled at run time
+(`TArmyEditForm.PlayerComboBoxChange`, `AoWzEd.exe 0x419F1D`–`0x41A07A`): Auto 0, Patrol 1,
+Guard 2, Guard Area 3, Scout 4, Refuge 5, Raid 6, Suicidal 10. Auto becomes Patrol or Guard Area
+outside a structure and Passive inside one.
+
+- **Call Hero** (`FindCallHero`): among independent heroes standing on the map, weight 10 if
+  `OfferToJoin(caster's player)` and 1 otherwise; only if there is none, the same over unowned,
+  unplaced roster heroes. The hero is moved beside the caster as an independent.
+- **Resurrect Hero**: a uniform synchronised pick among dead roster heroes that are not leaders
+  and whose level ≤ the caster's player's target level + 2; placed beside the caster; then
+  `OfferToJoin` decides between the "was resurrected and offers to join" event and a refusal text.
+
+### Randomness
+
+| draw | generator |
+|---|---|
+| the 25 % per-turn roll | `TAoWHSMap.Random(4)` — synchronised |
+| which hero | `RandSeed := TAoWHSMap.Random(0xFFFFF)`, then one raw `RandInt` inside `RandomChanceItemB` — a synchronised draw seeds the raw one, so every peer picks the same hero |
+| which city | `TAoWHSMap.Random(count)` — synchronised |
+| `OfferToJoin`'s roll | `RandSeed := (map[+0x22C] + day + hero id × 16) and 0xFF8`, `RandInt(100) < chance`, old seed restored (P5 reseed-from-state): one fixed number per hero per day, the same for every player |
+
+### Turn modes
+
+- Classic turns: `TPlayerControl.NewTurn @0x557553C4` runs for each player as their turn comes up.
+- Simultaneous: `TSimultaniousPlayerControl.NewDay @0x55759288` runs `NewTurn` for every player in
+  index order at the start of the day, so all the rolls of a day are made together.
+- PBEM: `TPBEMPlayerControl.NewTurn @0x55757E48` saves and sends the file before a human's
+  `NewTurn` and sets bit 0 of the player's PBEM flags; `StartLoadedEmailGame @0x5575858C` runs the
+  `NewTurn` on the recipient's machine. The synchronised seed (`map[+0x230]`) is in the file, so
+  the roll and the pick are fixed by the file. Computer players' turns run on the sender's machine.
+- With `map[+0x139]` set (read as "humans share this machine": hot seat and PBEM; the byte was not
+  traced to its writer) `TTurnPlayerControl.NewTurn @0x55756714` empties the seat before `NewTurn`
+  runs, so the offer is filed and then shown by `ReplayLogbook @0x55756C94` when the player takes
+  the seat.
+
+### Live against vanilla — the hand edits
+
+| address | routine | vanilla → live |
+|---|---|---|
+| `0x55752397`–`0x557523CA`, `0x557523E0` | `GetHeroCountMax` | caps 1/2/3/4/5 and +5 → 2/4/6/8/10 and +12 |
+| `0x5575243C`, `0x55752464`, `0x5575246D`, `0x55752472` | `GetIdealHeroJoinDay` | +15 / day > 15 / +10 / +5 → +9 / day > 10 / +6 / +3 |
+| `0x557524C2`, `0x557524EA`, `0x557524F3`, `0x557524F8` | `GetIdealHeroEmergeDay` | +15 / day > 10 / +10 / +5 → +9 / day > 5 / +6 / +3 |
+| `0x55752A92` | `GetHeroJoinChance` | (cap + 2) → (cap + 4) |
+| `0x55786DE3` | `THero.CanJoin` | `je` → `jmp`: any AI-grouped hero passes on relation alone |
+| `0x55786F1E` | `THero.OfferToJoin` | `je` → `jmp`: any AI-grouped hero offers without the roll |
+| `0x55786C25`, `0x55786C28` | `THero.GetObtainValue` | 50 × level + 75 → 12 × level + 12 |
+| `0x557872CA` | `THero.GetUpkeep` | 2 × level + 5 → level |
+| `0x5577F725`, `0x5577F744` | `UpdateDefensiveStrength` | +10 → +20 in both factors |
+| `0x5574B647`, `0x5574B654` | `TDisbandUnitTE.Execute` | a dismissed unit's behaviour: Guard Area 10 % / Scout 60 % / Raid 30 % → always Scout |
+
+`build_hero_neutral_join.py` (2026-12-03) owns the relation test in two places, both
+`add al,-3 / sub al,2` → `add al,-2 / sub al,3`: `THero.CanJoin 0x55786DC2` and the first-hero
+branch of `MakeHeroEmerge 0x557526AB`. `CanJoin` also answers for the offer's own window, Call
+Hero, Resurrect Hero and contact with an independent hero, so all of those accept Neutral. No
+roll is added or moved. `--undo` restores Polite/Friendly. Launched to the main menu; no game
+was played with it.
+
+The other script-owned patches inside these routines change no rule: `THero.SetPlayer 0x557872DF`
+(`build_realm_herocols.py`, stamps the join day in `hero[+0x9A]`), `THero.NewDay 0x55786CB3` and
+`THero.NewTurn 0x55787FD7`/`0x55787FE7` (level-up and AI item scripts).
+
+### Not settled
+
+- Whether an independent Scout group moves when the map's Independent AI is Off.
+- How long an offer stays in the event log (`TPlayer.UpdateLogbook @0x55752D1C` was not read).
+- What `MakeHeroEmerge` does when `Place` finds no hex within the 30: the event is still filed for a
+  hero with no army. Not traced further.
+- `map[+0x11A] = 1` keeps the leader when Leaders is off; the value was not identified (campaign is
+  the likely reading).
+- The PBEM claim rests on reading the code. No turn file was reloaded to compare.
+
+## Fame — `build_fame.py`, `build_fame_card.py` and `build_fame_pay.py` (2026-12-03)
+
+A per-player reputation after Master of Magic, on the owner's rulings of 2026-12-03 (kept verbatim
+in the session notes, `fame-rulings-2026-12-03.md`). The three docstrings hold every address, the
+cave layouts and the tunables; this section is the summary and the couplings. Launched to the main
+menu; no game was played with it.
+
+**The value.** Fame = the leader's level + earned fame. The leader counts while he stands on the
+map. Earned fame is a new saved dword and never drops below 0. `TPlayer` grew `0xDC` → `0xF0`
+(instance-size dword `0x5570C4EC`): `+0xDC` earned fame, `+0xE0` the mercenary mark, `+0xE4` and
+`+0xE8` the merchant's item and hero, `+0xEC` the battle XP balance; property ids `0x70`–`0x74`,
+streamed with `rwInteger` from a
+retargeted call in `TPlayer.ReadWrite` (`0x5575315A`). A build without the script ignores the ids;
+a file from before it reads 0.
+
+**What it does.**
+
+| effect | rule | hook |
+|---|---|---|
+| upkeep | `TPlayer.GetUpkeep` = max(0, army upkeep − fame): the turn charge, the AI's headroom and the exe's displays follow. The Realm window's list row reads `[player+0xC8]` and shows the unreduced total | `0x557520C4` |
+| hero level | a hero joins when his level ≤ fame (`GetHeroJoinLevelMax` → `fame_get`) | `0x55752ACC` |
+| hero offers | each turn start, unless a hero emerged in the last 2 days (owner, 2026-12-03; first value 5): per mille min(300, 100 + 2 × fame) × 2 / (2 + heroes, leader included) against `TAoWHSMap.Random(1000)`. A hero the player cannot pay for emerges all the same: `MakeHeroEmerge`'s two gold tests are NOPs | `0x55752A5C`; `0x557525E0`, `0x557526C7` |
+| offer city | heroes and mercenaries appear only at cities of the player's largest size or one below | `0x5575270D` |
+| mercenaries | from day 2, per mille min(750, 250 + 5 × fame) per turn (owner, 2026-12-03; first value 120 + 2 × fame, cap 320); see below | same cave |
+| item merchants | from day 2, per mille min(70, 20 + fame / 2) per turn; see below | same cave |
+
+**How it changes.**
+
+| event | fame | hook |
+|---|---|---|
+| town changes owner | new owner + (size − 1), old owner − (size − 1); a raze or loot is not a loss, a rebuild is not a gain | `TCity.StructureCaptured 0x557AA0A4` |
+| raze, loot | Good − size, Evil + size, Neutral 0 (the player's race alignment) | `0x557AB467`, `0x557A86E1` |
+| battle | (XP gained by the player's side − XP gained by the enemy side) / 50, ten times as much in an arena fight; XP gained by a unit that then dies counts; nothing else (owner, 2026-12-03, replacing the first rule of 4 kills / a tier-4 kill) | `TCombatUnit.SetExperience 0x55725504`, `TCombat.Finalize 0x55727E81` |
+| a player eliminated in battle | the other side's first player +10 | `TPlayer.SetGameOverStatus 0x55751888` |
+
+**Battle XP.** Every in-battle XP award goes through `TCombatUnit.SetExperience` (`0x55725504`,
+VMT slot `+0x9C`; `TFastCombatUnit` shares it and `AoWTCPCK`'s `TTacticalCombatUnit` imports it),
+which passes the new total to the strategic unit `[unit+0x4C]`. Its callers: the kill award — a
+hand-edit cave at `0x5580C390` behind `TCombatObject.DoDamage 0x55726B6F`, min(victim level, 10)² +
+half the victim's XP [vanilla: the victim's level] — and `TDamageEffectCA.Execute`,
+`TCommandCA.Execute`, `TMindDecayCA.Execute`. The hook at its entry takes gain = new − old; a gain
+above 0 in the map's own battle (`[unit+8]` = `[map+0x120]`) is multiplied by 10 when the combat's
+context `[combat+0x30]` is a `TArena` (`build_arena.py` sets it, with a nil callback
+`[combat+0x2C]`), added to the balance `player[+0xEC]` of the unit's side's first player and
+subtracted from the other side's. `TCombat.Finalize` then turns balance / 50 (toward zero) into
+fame for both first players and leaves the remainder in the balance for the next battle. Every
+real battle passes `Finalize` once (auto-resolve, manual, site, raze, arena). No winner is looked
+at. A hero's death costs fame through the XP its killer gains. `TAoWHSMap.CreateCombat 0x55778714`
+makes the combat by class id (`0x202B0` fast, `0x220110` tactical) and stores it in `map[+0x120]`;
+`TCombat.CreateCombatUnit 0x557273D8` makes `TFastCombatUnit`s, and a combat object's `+8` is its
+`TCombat`, whose `+0xC` is the `TCombatData`.
+
+**Mercenaries.** Power rating up to fame / 4 (at least 1, at most 25), drawn in the upper half;
+a race the player is Neutral or better with, each equally likely; units drawn tier by tier from the
+race's list (`raceRes[+0x38]`, humanoids and creatures, no transporters), rating −= tier², at most 8
+units, whatever the player's gold (an offer he cannot pay for still appears); price 100 / 75 / 50 %
+of gold cost at Neutral / Polite / Friendly. The group is built with the Crusade recipe as an independent army beside the city and
+gets Scout, Guard Area or Raid at once (one in three each): that is what it does if nobody hires
+it. `player[+0xE0]` = first unit id | race << 28 marks it "on offer" until the player's next turn
+start. While marked, `TUnit`'s `CanJoin` / `OfferToJoin` / `JoinAmount` (VMT cells `0x55710E40`,
+`0x55710E48`, `0x55710E44`, repointed) answer for the offered player only, at the mercenary price;
+otherwise they fall through to vanilla. The offer is a `THeroEmergeEventLog` filled by hand; its
+`Execute` (`0x55785E84`) and the AI's call (`0x55735D68`) branch on "the logged unit is not a
+`THero`": a human gets the exe's party window through a `TNegotiateRequestEventLog` with no moving
+army, a computer player a `THeroJoinEventLog.ExecuteAI`. One stack per offer.
+
+**Item merchants.** A dialogue only, at one of the player's heroes (or his leader) drawn among
+those on the map. The item is `TItemControl.GenerateItem`'s weighted pick among the map's unowned
+registered items, seeded from a synchronised draw as vanilla does; it creates nothing, so a map
+whose items are all placed gives no offers. Price = `TItem.GetObtainValue`. When the price is above
+the player's gold + 2 × mana there is no offer and one is owed (`player[+0xE4]` = 0 with
+`player[+0xE8]` = −1): the next turn skips the roll and draws only among items he can pay for, and
+stays owed while there is none. `player[+0xE4]` = item id + 1 and `player[+0xE8]` = the hero's unit
+id mark an offer until the next turn start. The stored event is again a `THeroEmergeEventLog`, with
+mode byte `[+0x24]` = 2, which both hooks test first: a human gets a `TMessageEventLog` (item name,
+price, the exchange rate; Pay with Gold / Pay with Mana / Cancel) executed queued with a close
+callback, which sends a `THeroUpdateTE` with the new command 4 and the choice in `[+0x1C]`. A
+computer player sends it, gold first, when its gold is three times the price.
+`THeroUpdateTE.Execute`'s dispatch (`0x55789D57`) runs command 4 on every machine: `pay`, then
+`THero.AutoPlaceItem` (the item's own slot if empty, else the backpack), else `DropHeroItem` at the
+hero's hex.
+
+**Payment in gold and mana** (owner, 2026-12-03). Every priced hire or purchase a human player
+accepts can be paid in gold, in mana, or both, at 1 mana for 2 gold: a hero's offer, a mercenary
+offer, an independent party or hero met on the map, a city, a merchant. The chosen resource is
+spent first and the other makes up the shortfall. Gold first rounds the mana up and gives one gold
+back when that overpays; mana first takes price / 2 mana and the odd gold, or one more mana when
+that gold is missing. Nothing is taken unless gold + 2 × mana covers the price; a click without it
+shows "Not enough gold and mana". Computer players keep the vanilla gold test and payment.
+
+| step | what | where |
+|---|---|---|
+| which logs | `offer_mana(log)`: a `THeroJoinEventLog` or a `TNegotiateRequestEventLog` (kind 1 a city, kind 2 an army) with a price, for a human player | `0x55891B00` (called by the exe too) |
+| the click | the funds test in the two `Accept` routines | `0x55785A24`, `0x5572C7D7` |
+| the choice | the exe's mana button writes the log's byte `+0x35` (padding in `TJoinEventLog`); `Accept` copies it into `TNegotiateTE` flags `[+0x2D]`: `0x40` mana may pay, `0x80` mana first. The engine only bit-tests that byte (bits 0–2) and streams it raw | `0x55785AB9`, `0x5572C832` |
+| the payment | `TNegotiateTE.Accept`'s entry, on every machine: an event with `0x40` pays through `pay(player, price, mode)` | `0x5572C42C` |
+| a city | `TCity.IncommingNegotiateOffer` tests the player's gold itself before the city changes hands: gold + 2 × mana for an event with `0x40` | `0x557AD2EA` |
+
+**The buttons** (`build_fame_pay.py`: `AoWz.exe` and `Int\Fonts\Age10.ILB`; layout logic in
+`build_fame.py`'s `ui_offer`, `ui_click`, `ui_merchant`, because the exe's cave space is spent).
+Owner, 2026-12-05, from a screenshot of the hero offer: gold and mana icons in place of "Hire with
+…", and the third button in the third large slot, reading "Refuse".
+
+- *Glyphs.* A button draws its three-piece image and one line of text; `ILIcon` replaces the
+  image, so it cannot draw an icon beside text. The font is an image library indexed by character
+  code and its text loop draws whatever image a code has, so the icons are two glyphs added to
+  Age10: `0x80` the gold pile (`Int\LBIcon.ILB` 31, top row dropped to 16×12) and `0x81` the mana
+  crystal (`Int\Icons.ILB` 5, scaled to 12×12), as Sprite16 records, which the font's palette
+  recolouring leaves alone. 12 px is the font's height; a taller glyph would raise the line height
+  of every Age10 text. A caption is `IntToStr(price) + ' ' + glyph`; the mana price is
+  (price + 1) div 2.
+- *Forms.* `THEROJOINDLG`, `TPARTYJOINDLG` and `TCITYJOINDLG` each get a fourth `TAOWButton`,
+  `ManaBtn`, hidden: a copy of the form's accept button. All four buttons become `awLeft` at their
+  vanilla places so that code can move them. The rewrite is length-neutral, as in
+  `build_tower_reroll_exe.py`; the pristine form comes from the vanilla `AoW.exe` in the game root,
+  checked by SHA-1. No published field names `ManaBtn`: `ui_find_mana` finds it among the form's
+  `Components` by name.
+- *The row,* set on every show by `ui_offer(form, descriptor, SetGText)`:
+
+  | case | row |
+  |---|---|
+  | not an `offer_mana` log (prisoners, a free join, a computer player) | accept, Attack, Cancel at the vanilla places; `ManaBtn` hidden |
+  | `offer_mana`, Attack not shown (a hero's offer, a mercenary group) | gold, mana, Refuse on the three vanilla places |
+  | `offer_mana`, Attack shown (a party or hero met on the map, a city) | gold, mana, Attack, Cancel on four places: hero 71 / 156 / 241 / 326 × 84, party 32 / 126 / 221 / 316 × 92, city 32 / 131 / 230 / 328 × 95 |
+
+  A button's end caps are part of its image (24 px each on `GenericB` 19–21), so touching buttons
+  draw their own knots and text has about width − 24 px: "Hire with Mana" (91 px) was clipped on
+  the first layout's 108 px buttons. `ui_place` uses the button's own `SetWinLeft`, `SetWidth` and
+  `SetSize` and writes the alignment's `LeftOffset`.
+- *Clicks.* `ManaBtn` fires the accept button's own method; the stub at that method's entry calls
+  `ui_click(log, Sender)`, which writes the log's byte `+0x35`.
+- *Merchant.* `TMessageDlg`'s case 3 calls `ui_merchant`: price + gold glyph, mana price + mana
+  glyph, "Refuse". Other Yes / No / Cancel messages get their own captions back.
+- *Hooks:* the fill calls `0x0043880F`, `0x004388F4`, `0x004389C3` (hero), `0x00437CA1`,
+  `0x00437DAF` (party), the city show `0x004374CA`, the click entries `0x004389FC`, `0x00437DE0`,
+  `0x00437514`, and `0x0040E9D0`. Stubs and the three descriptors in `.ibnr`
+  `0x0063C600`–`0x0063C9FF`.
+
+**`aowInt.dpl` is the game's interface package** (base `0x59800000`); `AoWInterface.dpl` beside it is
+another build with other offsets, and the first version of the pay buttons took a caption offset
+from it. From `aowInt`: `TAoWComponent` `+0x75` Visible, `+0x7C` Width, `+0x80` Height, `+0x84`
+WinLeft, `+0x88` WinTop, `+0xCC` parent, `+0xD4` the `TAOWAlignment` (`+0x04` WidthPercent, `+0x08` /
+`+0x0C` left / right percent, `+0x18` / `+0x1C` LeftOffset / RightOffset, `+0x28` AlignWidth: 1
+awLeft, 2 awRight, 3 awBoth, 4 awCenter); `TAOWBaseButton` `+0x90` the caption; `TAOWButton` VMT
+`0x59810DC0`: `+0x2C` Validate, `+0x30` SetSize, `+0x34` ReAlign, `+0x58` SetWinLeft, `+0x5C`
+SetWinTop, `+0x60` SetWidth, `+0x6C` SetVisible, `+0x80` Draw. Button text is drawn by
+`TImageLibraryFont` (`Ilpack` `0x55214320`; width `0x552142A0`): glyph width + `CharacterDistance`
+(1 for Age10) per character, 5 + that for a code with no glyph.
+
+`THeroJoinDlg` has three show routines: `0x0043877C` for a `THeroJoinEventLog` (the hero offer),
+`0x00438848` for a party request whose group holds a hero (Accept / Attack / Cancel) and
+`0x00438930` (Accept / Reject). `TPartyJoinDlg` has `0x00437BE8` (request) and `0x00437CEC`
+(prisoners); `TCityJoinDlg` has one, `0x004373FC`, and never writes its button captions. All three
+forms are created in the program's start-up block, so a launch loads them. `TMessageDlg`'s show routine is `0x0040E89C`; its buttons byte `[log+0x25]` picks the
+panel: 0 OK, 1 OK / Cancel, 2 Yes / No, 3 Yes / No / Cancel; results in `[log+0x26]`: 1 OK,
+2 Cancel, 3 Yes, 4 No. In vanilla `TArmy.IncommingNegotiateOffer` joins the units first and calls
+`TNegotiateTE.Accept` afterwards, and `Accept` returns without charging when the gold is short;
+only the sender's funds test stands in front of that.
+
+**The card.** `build_fame_card.py`: the leader's Info tab shows image 51 of `Int\Scenes\RelFr.ILB`
+(added; the Call Hero horn in the game's badge style), the caption "Fame" and the number, for every
+leader a player can open. Two `SetGText` calls in `UpdateUnitWindow` (`0x0040802F`, `0x00408077`)
+are retargeted to a cave in `.ibnr` `0x0063C400`–`0x0063C5FF` that calls `fame_get` through the
+rebase delta.
+
+**The manual.** `build_ziggurat_manual.py` carries the rules as text: `NEWMECH_FAME` (New Mechanics
+→ Fame), two `MAJOR` entries (Fame, Hiring with mana), the Arena entry, one `LATEST` line, and two
+`HERO_NOTE_FIX` overrides for the workbook's hero-offer lines that Fame supersedes. Its numbers
+are copies of `build_fame.py`'s tunables: change both. The public page is rebuilt at release.
+
+**Couplings.**
+- `build_fame_card.py` needs `build_fame.py`'s `fame_get` at `0x55890000` and `build_fame_pay.py`
+  its `offer_mana` at `0x55891B00`: apply the engine script first, undo the two exe scripts first.
+- `build_taskbar_coords.py` owns `.ibnr` from `0x00633000`: its `--apply` from any state other than
+  INSTALLED zero-fills both exe caves, and its `--undo` truncates the section. Undo the two exe
+  scripts before either.
+- `build_aowx_sky_render.py` (and the sky scripts sharing its slot) declare `0x55852200`–`0x55899FFF`
+  although their code ends at `0x55886000`. Their `--undo`, and an `--apply` that rewrites,
+  zero-fill the whole range, `build_fame.py`'s slot included, and leave its hooks pointing at
+  nothing. Undo `build_fame.py` before either, then re-apply it.
+- The arena's tenfold rule reads two fields `build_arena.py`'s `cave_fight` sets on its combat:
+  context `[combat+0x30]` = the `TArena`, callback `[combat+0x2C]` = nil. Neither script calls the
+  other; the Arena window's opening line states the rule in the owner's words, "Arena fights
+  grant tenfold Fame."
+- `build_hero_neutral_join.py` is independent (the relation test in `THero.CanJoin`).
+- `fame_add` calls `TPlayer.SetArmyUpkeep` with the unchanged value to fire the upkeep event, so the
+  main screen's gold-per-turn figure redraws when fame changes.
+- Every player in a PBEM game needs the same build: fame changes upkeep and offers.
+
+**Unproven.** Whether a replay's combat units reach the XP hook at all (the `[map+0x120]` test is
+there in case they do). What `TCommandCA.Execute` writes as XP was not read; if it raises a unit's
+XP, that counts as a gain. The last-army elimination reads the combat while it is being
+destroyed. A city that flips owner twice inside one battle resolution pays the defender back, which
+is a gain when his earned fame was 0. Loading a save that holds a contested city may fire the town
+hook once. Unhired mercenaries stay as independents beside the player's largest cities. Whether
+`THeroUpdateTE` passes its current-player test in simultaneous turns was not traced, so a merchant
+purchase there may be refused. `TMessageDlg`'s Yes / No / Cancel layout is vanilla's own, but
+nothing in the mod had shown it before the merchant. Of the button rows only the first layout of
+the hero offer was seen (the owner's screenshot, 2026-12-05); the glyph captions, the four-button
+rows and the merchant's box were not. A sign-extended `push 0xFFFF` (keystone's imm8 form) made
+`GenerateItem`'s value ceiling −1 in the first draft; it is `mov eax, 0xFFFF / push eax` now.
+
+## A defeated human's turn always ends — `build_defeated_turn_end.py` (2026-12-05)
+
+Player reports: Shizznitski's PBEM turns stalled after his leader died on his own turn, Hamardis
+(2026-11-29) and Highpass (2026-12-05). Records: Mod Updater notes
+`hamardis-defeated-turn-stall-2026-11-29.md`, Misc Fixes notes `highpass-defeat-stall-2026-12-05.md`.
+Why his defeat screen never closed is still open (most likely his fullscreen Windows setup); this
+fix makes the stall harmless whatever the cause.
+
+- **The stall (vanilla).** With humans sharing the machine (`map+0x139 != 0`) a defeat on the
+  player's own turn ends it only when the defeat screen closes: `AoWz.exe 0x4293EE` →
+  `TGameOverEventLog.Handled` → `TAoWHSMap.GameOverEventHandled @0x55776690` →
+  `TTurnPlayerControl.GameOverEventHandled @0x5575738C` sets `+0x45 = 2`, rebuilds the player lists
+  and queues the end of the turn through `0x5574752C`. Without that close the player stays at
+  `+0x44 = 2`, `+0x45 = 1`. End Turn (`TTBWindow.TurnButtonChange`, exe `0x4574DC`) and Ctrl+E /
+  Ctrl+Enter (`TAoWHSMapKeyboard.KeyDown`, `0x55773F72`/`0x55773F81`) both reach
+  `TAoWHSMap.EndTurn @0x5577838C` → `0x5574757C`, which refuses because `TPlayer.GetBusy` calls any
+  defeated player busy. The state is saved, so every reload idles.
+- **The test.** STUCK: shared machine, and the current player is human, defeated and still active.
+  QUIET: he is also seated, no battle, the game-over lock is free, no defeat is parked
+  (`map+0x1CC`) and the event-log queue (`map+0x1D4`) is empty. The exe's defeat close calls
+  `Handled` before it takes its entry off that queue, so both never hold while a real defeat screen
+  is queued or showing: the fix cannot hand the turn on twice.
+- **End Turn.** TAoWHSMap.EndTurn's call to `0x5574757C` (`0x557783B6`) goes to a cave that calls
+  `GameOverEventHandled(map, current)` when STUCK and QUIET, else the vanilla routine. `GetBusy` is
+  unchanged.
+- **Load.** The three calls of `TPBEMPlayerControl.StartLoadedEmailGame` (`0x55758886`, `0x55758A72`
+  in `ValidateLoadedMap`; `0x557586D5` in `ContinueRestartedGameCallBack`, behind the "This game
+  isn't the original game" warning) arm a flag (map pointer and day, BSS `0x558FAD18`/`0x558FAD1C`)
+  when STUCK. `TAoWHSMap.NewFrame`'s call to `UpdateExecuteEventLogDelay` (`0x55777D3F`) checks it
+  each frame and makes the same call once QUIET holds. Both load branches unseat the player and queue
+  a dialog ("Your turn continues" after `StartLoadedMapEx`, the new-turn dialog after `NewTurn`)
+  whose callback seats whoever is current when it is clicked; ending the turn before that click
+  could seat the next player on the defeated player's machine. A defeat filed during another
+  player's turn and replayed on the new-turn branch closes the vanilla way first and disarms the
+  flag.
+- **Tested in a hidden copy (2026-12-05).** `Highpass in.asg` and `Highpass 2026 bugged.asg`: each
+  load stops at "Your turn continues"; one click passes the turn to the Dwarf AI (player 7), then the
+  Send Email Game dialog for player 8 appears, and the seat stays empty in between. The restart
+  warning's Yes path does the same. With the load hooks reverted in the copy, both files idle as
+  Shizznitski's did; the End Turn button (`in`) and Ctrl+E (`bugged`) then pass the turn the same
+  way.
+- Unproven risk: hot seat (no PBEM load) gets the End Turn half only; not run.
+
+## AoWx unit ids load as the nearest Ziggurat unit — `build_aowx_unit_swap.py` (2026-12-11)
+
+Owner's ruling 2026-12-11: "Swap on load". `TUnit.ReadWrite` reads a unit's type id (tag `0xA`, u16)
+at `0x55782D9A`, looks it up with `GetUnitResource` (`0x55785050`: EAX = the Unitres list
+`[[0x558FA044]+0x5C]`, EDX = id; nil when the id is out of range or its slot is empty), stores the
+result at `[unit+0x40]` and on nil raises "unit resource missing (N)" (`0x55782DB7`), which stops the
+map or save from loading. AoWx numbers 31 units at ids empty in Ziggurat; 20 of them are placed in
+20 of the 112 `Scenario/XMaps` maps.
+
+- **Hook:** the `call GetUnitResource` at `0x55782DA9` calls `cave_swap` (`0x558AC000`, 180 B) instead.
+  The cave calls `GetUnitResource`; on nil it finds the id in a table of u16 pairs after its code
+  (reached by call/pop, so it runs rebased) and calls it again with the Ziggurat id. The unit then
+  holds the Ziggurat unit's resource, so the next save stores the Ziggurat id. A Ziggurat id resolves
+  on the first call, so only empty ids are swapped; an id in neither still raises the error.
+- **Table** (the 20 map ids by the owner's ruling, the rest by the same nearest-unit rule): Undead
+  Archer, Minotaur, Hydra, Druid, Elf Druidess, Ent, Carrack, Azrac Javelineer → Ziggurat's own;
+  Undead Abomination → Bone Horror; Succubus → Demon; Stormlord → Titan; Greater Spirit Puppet →
+  Spirit Puppet; Dire Wolf → Wolf; Wild Mammoth → Frostling Mammoth Rider; Crocodile → Giant Frog;
+  A.M.C. and Guild Drill → Drill; Shadow and Resurrected Dragon → Black Dragon; Frost Dragon →
+  Mercury Dragon; Forest and Ancient Feral Dragon → Red Dragon; Elder Dragon → Gold Dragon; Frost
+  Blower Ram → Frost Blower; Lizardman Spear Thrower → Lizardman Javelineer; Human Greatsword →
+  Zweihander; Human Engineers → Builder. Left out (no clear Ziggurat unit, no map uses them): 273
+  Frostling Spear Thrower, 277 Dark Elf Night Guard, 278 Elf Sentry, 279 Highman Sentinel.
+- **Not covered:** ids both mods use for different units (AoWx's Necromancer at Ziggurat's Undead
+  Archer id 198, and nine more in the findings note §6) resolve, so they load as Ziggurat's unit of
+  that id, as before.
+- Regular units take the Ziggurat unit's abilities on day 1 (`TUnit.NewDay` rebuilds them from
+  Unitres). Unproven: saved hit points, experience and level are kept as stored, so a swapped unit can
+  start above or below the Ziggurat unit's maximum; heroes keep their stored abilities.
+- Static: every unit id in the 112 XMaps maps now resolves; with `08-editor.md` §25's records, 18 of
+  the 28 maps that did not load pass the static check. The other 10 crashed on AoWx's ability ids,
+  fixed by the next section. Launch-tested (game and editor, hidden copy); no map has been opened.
+
+## AoWx's weakness abilities load as Ziggurat's — `build_aowx_weaknesses.py` (2026-12-11)
+
+Owner, 2026-12-11: fix the enchantment crash. Both mods added abilities after vanilla's ids, and five
+of AoWx's weaknesses landed on ids that are unit enchantments in Ziggurat:
+
+| AoWx id | AoWx ability | Ziggurat ability at that id | Loads as |
+|---|---|---|---|
+| `0x53` | Lightning Weakness | Regeneration (enchantment) | `0xB5` Lightning Weakness |
+| `0x54` | Magic Weakness | Mistform (enchantment) | `0xB6` Magic Weakness |
+| `0x55` | Poison Weakness | Static Shield (enchantment) | `0xB7` Poison Weakness |
+| `0x85` | Death Weakness | Inspiration (enchantment) | `0xB8` Death Weakness |
+| `0x87` | Physical Weakness | Martyr's Flame (enchantment) | dropped |
+
+- **The crash.** A unit enchantment (`TUnitEnchantmentAbility`) needs a data record holding its
+  `TUnitEnchantment`, and AoWx's weaknesses have none. `TAbstractUnit.RegisterEnchantments`
+  (`0x5577F29C`) asks the item-aware `GetAbilityEnabled` (VMT `+0x148`) for each enchantment, then
+  reads `[GetAbilityData()+0x10]` with no nil check, so a unit, hero or leader with one of these bits
+  faults at `0x5577F2F2` when the map loads, and so does a hero who equips an item with one.
+  `UnregisterEnchantments` (`0x5577F37E`) and `TUnitEnchantmentAbility.GetSourceName` (the unit card)
+  have no nil check either. 10 of the 112 XMaps maps crashed at load this way, and 43 have such items
+  in their loot lists.
+- **The fix.** The `call TAbilityOwner.ReadWrite` in `TAbstractUnit.ReadWrite` (`0x557820F3`) and in
+  `TItem.ReadWrite` (`0x557945D3`) calls `cave_tr` (`0x558AD000`) instead. After the read, when the
+  stream loads, it clears each table id that is set on the owner itself (`GetAbSet`) with no data
+  record, and sets the Ziggurat weakness (`SetAbSet` grows the set). The next save stores the Ziggurat
+  ids. Unit and hero resources reach `TAbilityOwner.ReadWrite` through their VMTs and are not touched.
+- **The missing record is the marker.** Each of these enchantments that Ziggurat casts has its record
+  in every save under `Save/`, `EmailIn/` and `EmailOut/`. No other map, item library or hero library
+  holds these ids. In XMaps, every enchantment stored without its record is one of the five, and the
+  ones stored with a record (Stone Skin, Fire Aura, Liquid Form, Blessed, Dark Gift) load unchanged.
+- **Physical Weakness is dropped** because Ziggurat has none (owner's ruling, `03-abilities-added.md`
+  "Weakness abilities"), and Embrittled `0xB2` is itself an enchantment (a `TSlowEnchantmentAbility`
+  instance) that would fault the same way.
+- **Guard.** `RegisterEnchantments`' and `UnregisterEnchantments`' load of the record (`0x5577F2F0`,
+  `0x5577F37C`) calls `cave_guard` (`0x558AD100`), which skips an enchantment whose record or
+  `TUnitEnchantment` is nil, as AoWx's own engine does. It covers enchantment ids outside the table;
+  for those, a unit card that shows the enchantment can still fault in `GetSourceName`.
+- **Not covered:** AoWx's `0x51` Fire Weakness, `0x52` Cold Weakness and `0x86` Holy Weakness still
+  load as Ziggurat's Blessing of Stygia, Living Flame and Mentor. They are not enchantments, so they do
+  not crash, and nothing marks them as AoWx's.
+- Unproven: the weaknesses follow Ziggurat's rules (×1.5 damage, −4 on the effect's Resistance check)
+  instead of AoWx's.
+- Coupling: the targets `0xB5`–`0xB8` are `build_weakness.py`'s abilities; undo this script first.
+- Static: all 28 XMaps maps that did not load now pass the static check. Launch-tested (game and
+  editor, hidden copy); no map has been opened.
 
 ## Open items
 
@@ -2882,7 +3757,8 @@ damage messages only at HN 0.
 - **Whether a deliberately-corrupted `.pfs` CRC is actually rejected by the reader** — inferred from the
   `.hss` precedent only, never directly tested; doesn't change practice (repair the checksum regardless).
 - **What `Flags.ilb` ids 38, 39, 86, 90 contain** — `ilb_rle16.py` can't decode them (a multi-literal-span
-  row codec limitation); only matters if those specific frames are ever edited.
+  row codec limitation); `re_tools/ilb_sprite16.py` (2026-12-10) can. Only matters if those frames are
+  ever edited.
 
 ## Failed approaches — do not retry
 

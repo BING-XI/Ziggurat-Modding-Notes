@@ -82,6 +82,7 @@ surgically (restores the three rel32s, zeroes the stub, touches no backup).
 import shutil, sys, struct, os
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -246,8 +247,7 @@ def main():
             data[o:o + 5] = call_bytes(va, RANDINT)
         o = va2off(secs, STUB)
         data[o:o + len(STUB_CODE)] = bytes(len(STUB_CODE))
-        with open(DLL, "wb") as f:
-            f.write(data)
+        write_atomic(DLL, data)
         print("\nUNDONE: 3 call sites restored to the raw thunk, stub zeroed. "
               "No backup touched.")
         return 0
@@ -277,8 +277,7 @@ def main():
     for va, st, _ in sites:
         if st == "raw":
             data[va2off(secs, va):va2off(secs, va) + 5] = call_bytes(va, STUB)
-    with open(DLL, "wb") as f:
-        f.write(data)
+    write_atomic(DLL, data)
     print("\nAPPLIED: stub @%08X + %d call site(s) retargeted." % (STUB, len(todo)))
     print("   verify:  python \"Modding Resources/re_tools/rng_audit.py\" --owners")
     print("   the three sites must print `ok`, not `RAW`.")

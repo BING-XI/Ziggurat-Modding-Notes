@@ -18,10 +18,15 @@ THE BYTE
     88  Mistform              (build_airwater_ench.py; TWindWalking instances, as is 90)
     90  Static Shield
     96  Spectral Wings        (build_airwater_ench.py, 2026-10-27)
-  build_spell_unit_target.py's UNIT_ONLY lists all six, so an empty hex refuses the cast.
+    132 Inspiration           (build_inspiration.py, 2026-11-09; a TStoneSkin instance)
+    136 Martyr's Flame            (build_martyrs_flame.py, 2026-11-17; a TStoneSkin instance)
+    143 Spirit Sight           (build_spirit_sight.py, 2026-12-15; a TEnchantWeapon instance, fought
+                               in Life/Cosmos)
+  build_spell_unit_target.py's UNIT_ONLY lists all nine, so an empty hex refuses the cast.
 
 THE AI: the tactical AI's spell loop (0x00418740) skips any spell whose combat info byte 7 lacks
-  bit 2, i.e. every friendly unit spell (Regeneration, Satchels, Mistform, Static Shield); Enmity passes it and is then valued by
+  bit 2, i.e. every friendly unit spell (Regeneration, Satchels, Mistform, Static Shield, Inspiration,
+  Martyr's Flame); Enmity passes it and is then valued by
   tcGetDamageValueEx (VMT +0x8C), 0 for unit spells, so the AI casts none of them in battle.
 
 Own-module DATA at a fixed base: no .reloc, no cave.  Surgical --undo.
@@ -38,9 +43,10 @@ from aowepack_patch import run
 P.TARGET = os.path.join(P.GAME, "AoWTCPCK.dpl")
 P.IMAGE_BASE = 0x00400000
 
-SPELLTYPES = 0x004672F4
+import spelltypes                                  # noqa: E402
+SPELLTYPES = spelltypes.table_va()     # the live table (build_spelltypes_relocate.py)
 CLASS_UNIT = 7
-SPELLS = (79, 82, 84, 88, 90, 96)
+SPELLS = (79, 82, 84, 88, 90, 96, 132, 136, 143)
 
 HOOKS = [(SPELLTYPES + i, b"\x00", bytes([CLASS_UNIT])) for i in SPELLS]
 

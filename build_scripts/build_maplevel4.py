@@ -76,8 +76,9 @@ A. THE CAP BYTE -- 1 byte, no cave
      5577768B  83 7E 14 03   cmp dword ptr [esi+0x14], 3
      5577768F  jge <bail>
    The imm8 at 0x5577768E (file 0x76A8E) is the level ceiling: `>= 3 -> refuse`.
-   03 -> 04 (v1/v2, the Firmament) -> 05 (v3, the Abyss).  Nothing else in the
-   DLL encodes the ceiling; build_shipyard_income.py's MAX_LEVELS must track it.
+   03 -> 04 (v1/v2, the Firmament) -> 05 (v3, the Abyss) -> 0x1E (v7, Dungeon I..XXIV).
+   Nothing else in the DLL encodes the ceiling; build_shipyard_income.py's MAX_LEVELS (30)
+   must stay at or above it.
 
 B. THE FIRMAMENT FILL -- hook @0x5577747E -> cave_fillterr
    TAoWHSMap.InitializeMapLevel @0x557773CC (EAX=map, DL=level) has two arms:
@@ -331,6 +332,32 @@ I. FIRMAMENT <-> SURFACE CAVES -- v5 (2026-09-30, owner request)
    ⚠ Disabling the Firmament (build_levelset.py) with caves on it: the Surface
    mouths resolve to their own hex (twin_safe), as for any orphaned cave.
 
+J. THE SHARED NUMBERING -- v6 (2026-11-01, owner + Inioch; spec in
+   Modding Resources/Inioch/Shared_Level_Numbering.md)
+   Fixed slots in both mods: 0 Surface, 1 Caverns, 2 Depths, 3 Firmament,
+   4 Abyss, 5 Faery (reserved, off the chain), 6..29 Dungeon I..XXIV.
+     * cave_rw6 replaces cave_rw at the same call site 0x55776E50, in AoWx's
+       shape: rwInteger(&mask, 0x10062) (the mask is now a DWORD at +0x41C),
+       then the low byte as 0x60 OR'd in (older builds read only that), then
+       the numbering version byte 0x63 = 1, kept at [map+0x420] only on a true
+       load ((StorageMode & 0x45) == 1) so the translate pass cannot set it.
+       TAoWHSMap 0x420 -> 0x424.  A map with no 0x63 reads 0 there; with more
+       than 5 levels that is an AoWx map from before the agreement
+       (build_aowx_levels.py renumbers it).
+     * strict6: the chain grows to (3, 0, 1, 2, 4, 6..29) and reads the mask as
+       a dword.  twin_strict (0x55844100) now jumps there; it is the one
+       lv_next(EAX=slot, DL=down) -> EAX slot or -1 that every other script is
+       to call (fly, fall, climb, Surtr, editor and strip navigation).
+     * tp_read: TTeleport.ReadWrite's destination level (prop 9, [tp+0x32]):
+       AoWx's pre-agreement 0xFF reads back as slot 3.  Hook 0x557A4DF6, 15 B
+       (lea / mov ecx,9 / mov eax,esi / mov edi,[eax] / call [edi+0x30]),
+       resumes 0x557A4E05.  .reloc-free and no interior branch (checked).
+     * v6 kept the cap byte at 05 until every slot-5+ rule had landed.
+   v7 (2026-11-01, same day): the cap byte 05 -> 0x1E, so AddMapLevel accepts slots up to 29 (the
+   Map Levels popup and New Map append Dungeons).  Nothing else changes; --apply re-tunes v6.
+   The reservation grew 0x400 -> 0x800: 0x55844380..0x55845FFF was all zero
+   and unclaimed (build_spellcast_herotier.py starts at 0x55846000).
+
 ================================================================================
 LEFT ALONE ON PURPOSE -- these keep reading `level != 0` as "underground"
 ================================================================================
@@ -357,17 +384,18 @@ NOT in the list above, because its gate no longer reads anything:
   script will notice.
 
 ================================================================================
-CAVE 0x55844000..0x558443FF
+CAVE 0x55844000..0x558447FF  (0x400 until v6)
 ================================================================================
-Verified all-zero on disk (0x55843E00..0x558445FF is clear) and unclaimed:
-the nearest neighbours in build_scripts/ are 0x55843000 and 0x55846000.
-CODE section, so file offset = VA - 0x55700C00.
+Verified all-zero on disk and unclaimed (0x55844380..0x55845FFF re-checked
+2026-11-01): the nearest neighbours in build_scripts/ are 0x55843000 and
+0x55846000.  CODE section, so file offset = VA - 0x55700C00.
 
 POSITION INDEPENDENCE: mandatory (AoWEPACK.dpl never loads at its preferred
-base).  This cave needs NO globals at all -- every block is register/stack-only
-plus rel32 jumps back into the module, so there is not one absolute memory
-operand and no call/pop anchor is required.  Asserted at build time by scanning
-the capstone listing of every block for a `0x55......` memory operand.
+base).  Every block is register/stack-only plus rel32 jumps back into the
+module, except the strict helpers (v4+), which reach the map global through a
+call/pop anchor's load delta (`[reg + 0x558FA040]`).  Asserted at build time
+by scanning the capstone listing of every block for a bare `[0x55......]`
+memory operand.
 
 RE-TUNE IN PLACE (project convention -- never revert-and-reapply).  Every
 version APPENDS: v2's three stubs follow the five v1 blocks (16-aligned), v3's
@@ -380,13 +408,14 @@ placeguard block, rewritten at its own VA.
     0x55844020  vis1        0x55844080  placeguard   0x558440E0  birdsview
     0x55844040  vis2        0x558440A0  stormcast    0x55844100  v3 helpers,
                                                                  then 12 stubs
-    0x55844274  (strict4, v4; zeroed in v5)    0x558442E8  cave_rw (v4)
-    0x55844308  strict5 (v5), ends 0x5584437C
+    0x55844274  (strict4, v4; zeroed in v5)    0x558442E8  (cave_rw, v4; zeroed in v6)
+    0x55844308  (strict5, v5; zeroed in v6)
+    0x55844380  cave_rw6   0x55844404  strict6   0x55844490  tp_read; ends 0x558444AE
 
---apply accepts orig, v1, v2, v3 or v4 (each recognised exactly: its site bytes
-plus cave == that version's regenerated payload, zero beyond it) and writes v5.
+--apply accepts orig or v1..v5 (each recognised exactly: its site bytes plus
+cave == that version's regenerated payload, zero beyond it) and writes v6.
 A no-arg run over an older version reports "NEEDS RE-TUNE", never "applied".
---undo restores all 23 sites and zeroes the whole v5 length.
+--undo restores every site and zeroes the whole 0x800 reservation.
 
 Usage:
   no args   dry run: verify + report the state of all 21 sites; also runs the
@@ -409,6 +438,7 @@ from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
 import zigexe
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script; AOW_GAME_DIR overrides.
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
@@ -456,7 +486,8 @@ CAVE_UP = {1: 0, 2: 1, ABYSS_LEVEL: 2}
 CAP_VA = 0x5577768B                                # cmp dword [esi+0x14], N
 CAP_ORIG = bytes.fromhex("837E1403")
 CAP_V12 = bytes.fromhex("837E1404")                # v1 / v2: four levels
-CAP_V3 = bytes.fromhex("837E1405")                 # v3: five levels
+CAP_V3 = bytes.fromhex("837E1405")                 # v3..v6: five levels
+CAP_V7 = bytes.fromhex("837E141E")                 # v7 (2026-11-01): thirty, slots 0..29
 CAP_IMM_VA = 0x5577768E                            # the imm8 itself (file 0x76A8E)
 
 # ---- B..E. the five v1 hook sites -------------------------------------------
@@ -557,8 +588,9 @@ ARMYPL_ORIG = bytes.fromhex(
 ARMYPL_CONT = 0x557B3E5E                           # mov edi,[ebx+0x1c]
 
 CAVE = 0x55844000
-CAVE_LIMIT = 0x400
-CAVE_ZERO_END = 0x55844600                         # verified all-zero to here
+CAVE_LIMIT = 0x800                                 # v6: 0x400 -> 0x800 (0x55844400.. was zero)
+CAVE_ZERO_END = 0x55846000                         # verified all-zero to here (2026-11-01);
+                                                   # build_spellcast_herotier.py owns 0x55846000
 V3_BASE = 0x55844100                               # v3's helpers + stubs start here
 
 # ---- H. v4 (2026-09-27): a per-map DISABLED-levels mask ----------------------
@@ -578,9 +610,25 @@ RWCALL_TARGET = 0x557025AC                         # the HSEPack import thunk
 MAPGLOBAL = 0x558FA040                             # AoWE.AoWHSMap (the map object)
 CAVE_CHAIN_V4 = (0, 1, 2, ABYSS_LEVEL)             # v4's chain -- recognition only
 # ---- I. v5 (2026-09-30): the Firmament joins the chain at the top ------------
-CAVE_CHAIN = (SKY_LEVEL, 0, 1, 2, ABYSS_LEVEL)     # the cave chain, top to bottom
-CHAINS = {"strict4": CAVE_CHAIN_V4, "strict5": CAVE_CHAIN}
+CAVE_CHAIN_V5 = (SKY_LEVEL, 0, 1, 2, ABYSS_LEVEL)  # v5's chain -- recognition only
+# ---- J. v6 (2026-11-01): the shared numbering (Inioch/Shared_Level_Numbering.md)
+FAERY_LEVEL = 5                                    # reserved, off the chain until built
+DUNGEON_FIRST, DUNGEON_LAST = 6, 29                # Dungeon I .. Dungeon XXIV
+MAX_SLOTS = 30
+CAVE_CHAIN = CAVE_CHAIN_V5 + tuple(range(DUNGEON_FIRST, DUNGEON_LAST + 1))
+CHAINS = {"strict4": CAVE_CHAIN_V4, "strict5": CAVE_CHAIN_V5, "strict6": CAVE_CHAIN}
 CHAIN_AT = 9                                       # 4 pushes + the 5-byte call
+INST_V6 = struct.pack("<I", 0x424)                 # + the numbering version byte
+VER_OFF = 0x420                                    # [TAoWHSMap+0x420] = version (1)
+VER_ID = 0x63                                      # property id of the version byte
+MASK_DWORD_ID = 0x10062                            # AoWx's dword mask property
+NUMBERING_VERSION = 1
+# TTeleport.ReadWrite @0x557A4DC8: the destination-level byte [tp+0x32], prop 9.
+# AoWx before the shared numbering saved slot 3 as 0xFF; read it back as 3.
+TP_HOOK = 0x557A4DF6
+TP_ORIG = bytes.fromhex("8D5332B9090000008BC68B38FF5730")
+TP_CONT = 0x557A4E05                               # push 0xa (the next property)
+TP_UNIT = (0x557A4D44, 0x557A55EC)                 # Teleport unit: TTeleport.Create .. Teleport
 
 
 def strip_chain(name, code):
@@ -818,16 +866,19 @@ _keep:
 
 
 # ---- cave source: v4 --------------------------------------------------------
-def src_strict(va, chain_levels):
-    """twin_strict, v4/v5: walk the chain from the level's position, skipping any
+def src_strict(va, chain_levels, dword_mask=False):
+    """twin_strict, v4/v5/v6: walk the chain from the level's position, skipping any
     level that is disabled in the map's mask or missing (>= the level count).
     EAX = level, DL != 0 DOWN -> EAX = the level, or -1.  Preserves all but EAX.
     The chain is inline data straddled by `call`, so the pop yields its run-time
     address and, minus its link VA, the load delta for the map global.
-    v4 (strict4) and v5 (strict5) differ only in the chain."""
+    v4 (strict4) and v5 (strict5) differ only in the chain; v6 (strict6) also
+    reads the mask as a dword (30 slots)."""
     chain_va = va + CHAIN_AT
     chain = ", ".join(str(c) for c in chain_levels)
     n = len(chain_levels)
+    mask_load = ("mov  ebx, dword ptr [edi + %#x]" % MASK_OFF if dword_mask else
+                 "movzx ebx, byte ptr [edi + %#x]" % MASK_OFF)
     return f"""
     push ebx
     push ecx
@@ -844,7 +895,7 @@ _c:
     mov  ecx, 0x7f                        // ... and nothing missing (= v3)
     test edi, edi
     je   _go
-    movzx ebx, byte ptr [edi + {MASK_OFF:#x}]
+    {mask_load}
     mov  edi, dword ptr [edi + 0x10]      // TMapContainer
     test edi, edi
     je   _go
@@ -905,6 +956,80 @@ def src_cave_rw():
     pop  edx
     pop  eax
     jmp  {RWCALL_TARGET:#x}
+"""
+
+
+def src_cave_rw6():
+    """v6 retarget of the same call: the shared-numbering properties, in AoWx's
+    order and shape (Inioch/Shared_Level_Numbering.md), then the original call.
+      rwInteger(&mask, 0x10062)              the dword mask (zeroed when absent)
+      tmp = mask; rwByte(&tmp, 0x60); mask |= tmp    the byte older builds read
+      tmp = 1;    rwByte(&tmp, 0x63)         the numbering version: written as 1;
+                                             on a true load ((mode & 0x45) == 1)
+                                             kept at [map+0x420] (0 = absent)
+    rwInteger/rwByte zero their target when the property is absent, hence the
+    temporaries.  EAX = map, EDX = stream."""
+    return f"""
+    push eax
+    push edx
+    push esi
+    push 0                                // [esp] = tmp
+    mov  eax, dword ptr [esp + 8]         // the stream
+    mov  edx, dword ptr [esp + 12]        // the map
+    add  edx, {MASK_OFF:#x}
+    mov  ecx, {MASK_DWORD_ID:#x}
+    mov  esi, dword ptr [eax]
+    call dword ptr [esi + 0x2c]           // rwInteger(stream, &mask, 0x10062)
+    mov  eax, dword ptr [esp + 12]
+    mov  eax, dword ptr [eax + {MASK_OFF:#x}]
+    mov  dword ptr [esp], eax
+    mov  eax, dword ptr [esp + 8]
+    mov  edx, esp
+    mov  ecx, {MASK_ID:#x}
+    mov  esi, dword ptr [eax]
+    call dword ptr [esi + 0x30]           // rwByte(stream, &tmp, 0x60)
+    movzx eax, byte ptr [esp]
+    mov  edx, dword ptr [esp + 12]
+    or   dword ptr [edx + {MASK_OFF:#x}], eax
+    mov  dword ptr [esp], {NUMBERING_VERSION}
+    mov  eax, dword ptr [esp + 8]
+    mov  edx, esp
+    mov  ecx, {VER_ID:#x}
+    mov  esi, dword ptr [eax]
+    call dword ptr [esi + 0x30]           // rwByte(stream, &tmp, 0x63)
+    mov  eax, dword ptr [esp + 8]
+    mov  edx, dword ptr [eax]
+    call dword ptr [edx]                  // StorageMode -> al
+    and  al, 0x45
+    cmp  al, 1
+    jne  _skip                            // only a true load records the version
+    mov  al, byte ptr [esp]
+    mov  edx, dword ptr [esp + 12]
+    mov  byte ptr [edx + {VER_OFF:#x}], al
+_skip:
+    pop  eax                              // drop tmp
+    pop  esi
+    pop  edx
+    pop  eax
+    jmp  {RWCALL_TARGET:#x}
+"""
+
+
+def src_tp_read():
+    """TTeleport.ReadWrite: stream the destination level (prop 9) as before, then
+    read AoWx's pre-agreement 0xFF back as slot 3 (the Firmament).  EBX = the
+    teleport, ESI = the stream; EDI is free (the displaced code clobbered it)."""
+    return f"""
+    lea  edx, [ebx + 0x32]
+    mov  ecx, 9
+    mov  eax, esi
+    mov  edi, dword ptr [eax]
+    call dword ptr [edi + 0x30]           // rwByte(stream, &dest_level, 9)
+    cmp  byte ptr [ebx + 0x32], 0xff
+    jne  _c
+    mov  byte ptr [ebx + 0x32], {SKY_LEVEL}
+_c:
+    jmp  {TP_CONT:#x}
 """
 
 
@@ -985,10 +1110,20 @@ def build(version):
         # strict4 has no slack (cave_rw follows it directly), so the longer chain
         # goes in a new block after cave_rw; the trampoline is repointed and
         # strict4's bytes are zeroed.  cave_rw keeps its VA (the rw call site).
-        s5 = put("strict5", src_strict(va, CAVE_CHAIN))
+        s5 = put("strict5", src_strict(va, CAVE_CHAIN_V5))
         del out["strict4"]
         order.remove("strict4")
         out["twin_strict"] = (ts_va, asm("jmp %#x" % s5, ts_va))
+    if version >= 6:
+        # the shared numbering: appended after strict5; the rw call site and the
+        # twin_strict trampoline are repointed, cave_rw (v4) and strict5 zeroed
+        put("cave_rw6", src_cave_rw6())
+        s6 = put("strict6", src_strict(va, CAVE_CHAIN, dword_mask=True))
+        put("tp_read", src_tp_read())
+        for gone in ("strict5", "cave_rw"):
+            del out[gone]
+            order.remove(gone)
+        out["twin_strict"] = (ts_va, asm("jmp %#x" % s6, ts_va))
     for name in CHAINS:
         if name in out:
             chain = CHAINS[name]
@@ -1014,18 +1149,24 @@ B2, O2, END2 = build(2)
 B3, O3, END3 = build(3)
 B4, O4, END4 = build(4)
 B5, O5, END5 = build(5)
+B6, O6, END6 = build(6)
 PAY = {1: payload(B1, END1), 2: payload(B2, END2), 3: payload(B3, END3),
-       4: payload(B4, END4), 5: payload(B5, END5)}
-USED = END5 - CAVE
+       4: payload(B4, END4), 5: payload(B5, END5), 6: payload(B6, END6)}
+USED = END6 - CAVE
 
-# every block an older version owns keeps its VA in the newer one (v5 drops strict4)
-for _older, _newer in ((B1, B2), (B2, B3), (B3, B4), (B4, B5)):
+# every block an older version owns keeps its VA in the newer one (v5 drops
+# strict4, v6 drops strict5 and cave_rw)
+for _older, _newer in ((B1, B2), (B2, B3), (B3, B4), (B4, B5), (B5, B6)):
     for _n, (_va, _c) in _older.items():
         if _n in _newer:
             assert _newer[_n][0] == _va, "block %s moved between versions" % _n
 assert set(B4) - set(B5) == {"strict4"}, "v5 dropped a block other than strict4"
+assert set(B5) - set(B6) == {"strict5", "cave_rw"}, "v6 dropped an unexpected block"
 _s4va, _s4 = B4["strict4"]
 assert not any(PAY[5][_s4va - CAVE:_s4va - CAVE + len(_s4)]), "v5 leaves strict4 bytes behind"
+for _gone in ("strict5", "cave_rw"):
+    _gva, _gc = B5[_gone]
+    assert not any(PAY[6][_gva - CAVE:_gva - CAVE + len(_gc)]), "v6 leaves %s bytes behind" % _gone
 assert USED <= CAVE_LIMIT, "cave payload %d B outgrew the 0x%X reservation" % (
     USED, CAVE_LIMIT)
 assert CAVE + CAVE_LIMIT <= CAVE_ZERO_END, "reservation runs past the verified-zero zone"
@@ -1052,26 +1193,29 @@ HOOK_TABLE = [
     ("cansel     ", CANSEL_HOOK, CANSEL_ORIG, "cansel", 3),
     ("enterex    ", ENTEREX_HOOK, ENTEREX_ORIG, "enterex", 3),
     ("armyplaced ", ARMYPL_HOOK, ARMYPL_ORIG, "armyplaced", 3),
+    ("tp read    ", TP_HOOK, TP_ORIG, "tp_read", 6),
 ]
 HOOKS = []
 for _label, _va, _orig, _blk, _gen in HOOK_TABLE:
-    _new = b"\xE9" + rel32(_va, B3[_blk][0]) + b"\x90" * (len(_orig) - 5)
+    _new = b"\xE9" + rel32(_va, B6[_blk][0]) + b"\x90" * (len(_orig) - 5)
     assert len(_new) == len(_orig) >= 5, "hook %s: %d bytes is too short for E9" % (
         _label.strip(), len(_orig))
     HOOKS.append((_label, _va, _orig, _new, _gen))
 
-# v4's two non-hook sites: the instance size and the retargeted ReadWrite call
+# v4's two non-hook sites: the instance size and the retargeted ReadWrite call.
+# Each holds one of three values: original, v4/v5, v6.
 RWCALL_ORIG = b"\xE8" + rel32(RWCALL_VA, RWCALL_TARGET)
 RWCALL_V4 = b"\xE8" + rel32(RWCALL_VA, B5["cave_rw"][0])
-SITES4 = [("inst size  ", INST_VA, INST_ORIG, INST_V4),
-          ("rw call    ", RWCALL_VA, RWCALL_ORIG, RWCALL_V4)]
+RWCALL_V6 = b"\xE8" + rel32(RWCALL_VA, B6["cave_rw6"][0])
+SITES4 = [("inst size  ", INST_VA, INST_ORIG, INST_V4, INST_V6),
+          ("rw call    ", RWCALL_VA, RWCALL_ORIG, RWCALL_V4, RWCALL_V6)]
 
 
 # ---- build-time assertions on the ASSEMBLED bytes ---------------------------
 def verify_cave():
     """Never trust the keystone round trip -- read the encodings back."""
-    for name in O5:
-        va, code = B5[name]
+    for name in O6:
+        va, code = B6[name]
         code = strip_chain(name, code)              # skip the inline chain data
         n = 0
         for ins in cs.disasm(code, va):
@@ -1119,6 +1263,25 @@ def verify_cave():
             sys.exit("ABORT: gate stub %s has an unexpected length" % g)
         if not (code[-11] == 0x0F and code[-10] == 0x84 and code[-5] == 0xE9):
             sys.exit("ABORT: gate stub %s does not end je rel32 / jmp rel32" % g)
+
+    # v6: the three property ids, the version value and the map offsets, read back
+    va, code = B6["cave_rw6"]
+    imms = []
+    for ins in cs.disasm(code, va):
+        if ins.mnemonic == "mov" and ins.op_str.startswith("ecx, "):
+            imms.append(int(ins.op_str.split(",")[1], 0))
+    if imms != [MASK_DWORD_ID, MASK_ID, VER_ID]:
+        sys.exit("ABORT: cave_rw6 property ids decode as %s" % [hex(i) for i in imms])
+    text = " | ".join("%s %s" % (i.mnemonic, i.op_str) for i in cs.disasm(code, va))
+    for need in ("dword ptr [esp], %d" % NUMBERING_VERSION, "[edx + %#x]" % VER_OFF,
+                 "or dword ptr [edx + %#x], eax" % MASK_OFF):
+        if need not in text:
+            sys.exit("ABORT: cave_rw6 lacks `%s`" % need)
+    va, code = B6["tp_read"]
+    text = " | ".join("%s %s" % (i.mnemonic, i.op_str) for i in cs.disasm(code, va))
+    if ("cmp byte ptr [ebx + 0x32], 0xff" not in text
+            or "mov byte ptr [ebx + 0x32], %d" % SKY_LEVEL not in text):
+        sys.exit("ABORT: tp_read does not decode as the 0xFF -> 3 read fix")
 
 
 verify_cave()
@@ -1292,13 +1455,14 @@ FAKE_MAP, FAKE_CONT = 0x10000, 0x20000
 
 
 def model_check():
-    """Run twin_strict / twin_place / twin_safe (v5) for every level -2..7, both
-    directions, every disabled mask over levels 1..5, counts 3..6, against
-    cave_twin_model.  _Mini.run also refuses a helper that returns with any
-    register but EAX changed."""
+    """Run twin_strict / twin_place / twin_safe (v6) for every level -2..33, both
+    directions, against cave_twin_model: every disabled mask over slots 1..6 for
+    counts 3..8, and 300 seeded random dword masks for counts 9..30.  _Mini.run
+    also refuses a helper that returns with any register but EAX changed."""
+    import random
     code_map, mem = {}, {}
-    for name in O5:
-        va, code = B5[name]
+    for name in O6:
+        va, code = B6[name]
         for i, b in enumerate(code):
             mem[va + i] = b
         body = strip_chain(name, code)
@@ -1309,32 +1473,36 @@ def model_check():
     def setmap(mask, count):
         for i, b in enumerate(FAKE_MAP.to_bytes(4, "little")):
             mem[MAPGLOBAL + i] = b
-        mem[FAKE_MAP + MASK_OFF] = mask
+        for i, b in enumerate(mask.to_bytes(4, "little")):
+            mem[FAKE_MAP + MASK_OFF + i] = b
         for i, b in enumerate(FAKE_CONT.to_bytes(4, "little")):
             mem[FAKE_MAP + 0x10 + i] = b
         for i, b in enumerate(count.to_bytes(4, "little")):
             mem[FAKE_CONT + 0x14 + i] = b
 
+    rnd = random.Random(6)                            # the model's own seed, not the game's
+    cases = [(count, mask) for count in range(3, 9) for mask in range(0, 128, 2)]
+    for count in range(9, MAX_SLOTS + 1):
+        cases += [(count, rnd.getrandbits(MAX_SLOTS) & ~1) for _ in range(14)]
     bad = []
     n = 0
-    for count in (3, 4, 5, 6):
-        for mask in range(0, 64, 2):                  # bit 0 (Surface) never set
+    for count, mask in cases:                         # bit 0 (Surface) never set
             setmap(mask, count)
-            for level in range(-2, 8):
+            for level in range(-2, MAX_SLOTS + 4):
                 for down in (0, 1):
                     want = cave_twin_model(level, down, mask, count)
                     dl = 1 if down else 0
                     tag = "L=%d %s mask=%02X n=%d" % (level, "dn" if down else "up",
                                                        mask, count)
-                    got = emu.run(B5["twin_strict"][0],
+                    got = emu.run(B6["twin_strict"][0],
                                   {"eax": level, "edx": 0xABCD00 | dl, "ecx": 0x1234,
                                    "ebx": 0x5678, "esi": 0x9ABC, "edi": 0xDEF0})
                     if got != want:
                         bad.append("strict %s: %d, want %d" % (tag, got, want))
-                    got = emu.run(B5["twin_safe"][0], {"eax": level, "edx": dl})
+                    got = emu.run(B6["twin_safe"][0], {"eax": level, "edx": dl})
                     if got != (level if want == -1 else want):
                         bad.append("safe %s: %d" % (tag, got))
-                    got = emu.run(B5["twin_place"][0],
+                    got = emu.run(B6["twin_place"][0],
                                   {"eax": level, "edx": dl, "ecx": FAKE_CONT})
                     if got != (want if 0 <= want < count else -1):
                         bad.append("place %s: %d" % (tag, got))
@@ -1342,10 +1510,10 @@ def model_check():
     # no map at all: behaves as v3 did (nothing disabled, nothing missing)
     for i in range(4):
         mem[MAPGLOBAL + i] = 0
-    for level in range(-2, 8):
+    for level in range(-2, MAX_SLOTS + 4):
         for down in (0, 1):
             want = cave_twin_model(level, down, 0, 0x7F)
-            got = emu.run(B5["twin_strict"][0], {"eax": level, "edx": down})
+            got = emu.run(B6["twin_strict"][0], {"eax": level, "edx": down})
             if got != want:
                 bad.append("no-map L=%d: %d, want %d" % (level, got, want))
             n += 1
@@ -1407,10 +1575,10 @@ def safety_checks(data):
     CODE, plus every capstone branch in the Cave unit, short forms included)."""
     secs = load_sections(data)
     ranges = [(va, va + len(orig), label.strip()) for label, va, orig, _n, gen in HOOKS
-              if gen == 3]
+              if gen in (3, 6)]
     problems = []
     rel = reloc_vas(data)
-    for lo, hi, label in ranges + [(va, va + len(o), l.strip()) for l, va, o, _n in SITES4]:
+    for lo, hi, label in ranges + [(va, va + len(o), l.strip()) for l, va, o, _4, _6 in SITES4]:
         hit = [v for v in rel if v < hi and v + 4 > lo]
         if hit:
             problems.append(".reloc under %s: %s" % (label, ", ".join("%08X" % v for v in hit)))
@@ -1426,19 +1594,19 @@ def safety_checks(data):
         for lo, hi, label in ranges:
             if lo < tgt < hi and not (lo <= src < hi):
                 problems.append("rel32 %08X -> inside %s (%08X)" % (src, label, tgt))
-    ulo, uhi = CAVE_UNIT
-    o = va2off(secs, ulo)
-    for ins in cs.disasm(bytes(data[o:o + uhi - ulo]), ulo):
-        if not (ins.mnemonic.startswith("j") or ins.mnemonic == "call"):
-            continue
-        try:
-            tgt = int(ins.op_str, 16)
-        except ValueError:
-            continue
-        for lo, hi, label in ranges:
-            if lo < tgt < hi and not (lo <= ins.address < hi):
-                problems.append("branch %08X -> inside %s (%08X)"
-                                % (ins.address, label, tgt))
+    for ulo, uhi in (CAVE_UNIT, TP_UNIT):
+        o = va2off(secs, ulo)
+        for ins in cs.disasm(bytes(data[o:o + uhi - ulo]), ulo):
+            if not (ins.mnemonic.startswith("j") or ins.mnemonic == "call"):
+                continue
+            try:
+                tgt = int(ins.op_str, 16)
+            except ValueError:
+                continue
+            for lo, hi, label in ranges:
+                if lo < tgt < hi and not (lo <= ins.address < hi):
+                    problems.append("branch %08X -> inside %s (%08X)"
+                                    % (ins.address, label, tgt))
     return problems
 
 
@@ -1468,30 +1636,31 @@ def main():
     if apply_ and undo:
         sys.exit("pick one of --apply / --undo")
 
-    print("build_maplevel4 v5   Firmament = level %d (Sky 0x%02X), Abyss = level %d   "
-          "cave 0x%08X..0x%08X (%d of %d B; v4 %d, v3 %d, v2 %d, v1 %d)"
-          % (SKY_LEVEL, SKY_TERRAIN, ABYSS_LEVEL, CAVE, END5 - 1, USED, CAVE_LIMIT,
-             END4 - CAVE, END3 - CAVE, END2 - CAVE, END1 - CAVE))
-    print("cave chain %s, skipping disabled (mask [map+0x%X], id 0x%X) and missing "
-          "levels   (helper model: %d runs ok)"
-          % (list(CAVE_CHAIN), MASK_OFF, MASK_ID, MODEL_RUNS))
-    for name in O5:
-        va, code = B5[name]
+    print("build_maplevel4 v6   shared numbering: Surface 0, Caverns 1, Depths 2, Firmament %d "
+          "(Sky 0x%02X), Abyss %d, Faery %d (reserved), Dungeon I-XXIV %d-%d"
+          % (SKY_LEVEL, SKY_TERRAIN, ABYSS_LEVEL, FAERY_LEVEL, DUNGEON_FIRST, DUNGEON_LAST))
+    print("cave 0x%08X..0x%08X (%d of %d B; v5 %d, v4 %d, v3 %d, v2 %d, v1 %d)"
+          % (CAVE, END6 - 1, USED, CAVE_LIMIT, END5 - CAVE, END4 - CAVE, END3 - CAVE,
+             END2 - CAVE, END1 - CAVE))
+    print("cave chain %s, skipping disabled (dword mask [map+0x%X], ids 0x%X + 0x%X) and "
+          "missing levels; version byte [map+0x%X] id 0x%X   (helper model: %d runs ok)"
+          % (list(CAVE_CHAIN), MASK_OFF, MASK_DWORD_ID, MASK_ID, VER_OFF, VER_ID, MODEL_RUNS))
+    for name in O6:
+        va, code = B6[name]
         tag = ("" if name in V1_BLOCKS else "   [v2]" if name in V2_BLOCKS else
-               "   [v4]" if name == "cave_rw" else "   [v5]" if name == "strict5" else
-               "   [v3]")
+               "   [v6]" if name in ("cave_rw6", "strict6", "tp_read") else "   [v3]")
         if name == "placeguard":
             tag = "   [v1, body rewritten in v3]"
         if name == "twin_strict":
-            tag = "   [v3, a trampoline to strict5 since v5]"
+            tag = "   [v3, a trampoline to strict6 since v6]"
         print("    %-11s 0x%08X  %4d B%s" % (name, va, len(code), tag))
-    print("    (v4's strict4 at 0x%08X, %d B, is zeroed in v5)"
-          % (_s4va, len(_s4)))
+    print("    (zeroed: v4's strict4 at 0x%08X; in v6, v4's cave_rw at 0x%08X and v5's "
+          "strict5 at 0x%08X)" % (_s4va, B5["cave_rw"][0], B5["strict5"][0]))
 
     if dis:
         print()
-        for name in O5:
-            va, code = B5[name]
+        for name in O6:
+            va, code = B6[name]
             if name in CHAINS:
                 print("   (%s carries the chain %s as data at 0x%08X)"
                       % (name, list(CHAINS[name]), va + CHAIN_AT))
@@ -1499,9 +1668,9 @@ def main():
             print()
         print("   --- cap byte 0x%08X: %s -> %s ---\n"
               % (CAP_VA, CAP_ORIG.hex(" "), CAP_V3.hex(" ")))
-        for label, va, orig, new in SITES4:
-            print("   --- %s 0x%08X: %s -> %s ---" % (label.strip(), va, orig.hex(" "),
-                                                     new.hex(" ")))
+        for label, va, orig, v4, v6 in SITES4:
+            print("   --- %s 0x%08X: %s -> %s (v4/v5 %s) ---"
+                  % (label.strip(), va, orig.hex(" "), v6.hex(" "), v4.hex(" ")))
         print()
         for label, va, orig, new, gen in HOOKS:
             disasm(new, va, "site %s gen%d (was: %s)"
@@ -1524,19 +1693,20 @@ def main():
 
     cur_cave = rd(CAVE, CAVE_LIMIT)
     cave_is = {0: cur_cave == bytes(CAVE_LIMIT)}
-    for v in (1, 2, 3, 4, 5):
+    for v in (1, 2, 3, 4, 5, 6):
         p = PAY[v]
         cave_is[v] = cur_cave[:len(p)] == p and not any(cur_cave[len(p):])
 
     print()
     cap = rd(CAP_VA, 4)
     cap_st = {CAP_ORIG: "original", CAP_V12: "v1/v2 (4 levels)",
-              CAP_V3: "v3+ (5 levels)"}.get(cap, "FOREIGN")
+              CAP_V3: "v3..v6 (5 levels)", CAP_V7: "v7 (30 levels)"}.get(cap, "FOREIGN")
     print("  cap byte    gen- 0x%08X  %-17s %s" % (CAP_VA, cap.hex(" "), cap_st))
     s4 = []
-    for label, va, orig, new in SITES4:
+    for label, va, orig, v4, v6 in SITES4:
         cur = rd(va, len(orig))
-        st = "original" if cur == orig else "patched" if cur == new else "FOREIGN"
+        st = ("original" if cur == orig else "v4" if cur == v4 else "v6" if cur == v6
+              else "FOREIGN")
         s4.append(st)
         print("  %s gen4 0x%08X  %-17s %s" % (label, va, cur.hex(" "), st))
     states = []
@@ -1548,7 +1718,7 @@ def main():
         show = cur if len(cur) <= 6 else cur[:6]
         print("  %s gen%d 0x%08X  %-17s %s%s"
               % (label, gen, va, show.hex(" "), st, "" if len(cur) <= 6 else "  (%d B)" % len(cur)))
-    known = [v for v in (5, 4, 3, 2, 1, 0) if cave_is[v]]
+    known = [v for v in (6, 5, 4, 3, 2, 1, 0) if cave_is[v]]
     print("  cave        0x%08X  %s"
           % (CAVE, "all zero" if cave_is[0] else
              "v%d payload (%d B), rest zero" % (known[0], len(PAY[known[0]])) if known else
@@ -1561,81 +1731,89 @@ def main():
     def gens(g, want):
         return all(st == want for st, gen in states if gen == g)
 
-    g4o = all(x == "original" for x in s4)
-    g4p = all(x == "patched" for x in s4)
+    def s4_all(want):
+        return all(x == want for x in s4)
+
+    common3 = cap == CAP_V3 and gens(1, "patched") and gens(2, "patched") \
+        and gens(3, "patched")
+    common7 = cap == CAP_V7 and gens(1, "patched") and gens(2, "patched") \
+        and gens(3, "patched")
     st_orig = cap == CAP_ORIG and gens(1, "original") and gens(2, "original") \
-        and gens(3, "original") and g4o and cave_is[0]
+        and gens(3, "original") and gens(6, "original") and s4_all("original") and cave_is[0]
     st_v1 = cap == CAP_V12 and gens(1, "patched") and gens(2, "original") \
-        and gens(3, "original") and g4o and cave_is[1]
+        and gens(3, "original") and gens(6, "original") and s4_all("original") and cave_is[1]
     st_v2 = cap == CAP_V12 and gens(1, "patched") and gens(2, "patched") \
-        and gens(3, "original") and g4o and cave_is[2]
-    st_v3 = cap == CAP_V3 and gens(1, "patched") and gens(2, "patched") \
-        and gens(3, "patched") and g4o and cave_is[3]
-    st_v4 = cap == CAP_V3 and gens(1, "patched") and gens(2, "patched") \
-        and gens(3, "patched") and g4p and cave_is[4]
-    st_v5 = cap == CAP_V3 and gens(1, "patched") and gens(2, "patched") \
-        and gens(3, "patched") and g4p and cave_is[5]
+        and gens(3, "original") and gens(6, "original") and s4_all("original") and cave_is[2]
+    st_v3 = common3 and gens(6, "original") and s4_all("original") and cave_is[3]
+    st_v4 = common3 and gens(6, "original") and s4_all("v4") and cave_is[4]
+    st_v5 = common3 and gens(6, "original") and s4_all("v4") and cave_is[5]
+    st_v6 = common3 and gens(6, "patched") and s4_all("v6") and cave_is[6]
+    st_v7 = common7 and gens(6, "patched") and s4_all("v6") and cave_is[6]
 
     problems = safety_checks(data)
-    print("  v3/v4 sites: .reloc / interior-branch check: %s"
+    print("  v3/v4/v6 sites: .reloc / interior-branch check: %s"
           % ("CLEAN" if not problems else "!! " + "; ".join(problems)))
 
-    older = st_v1 or st_v2 or st_v3 or st_v4
+    older = st_v1 or st_v2 or st_v3 or st_v4 or st_v5 or st_v6
     if st_orig:
         print("\nSTATUS: orig -- NOT applied")
     elif st_v1:
-        print("\nSTATUS: applied (v1 -- NEEDS RE-TUNE to v5)")
+        print("\nSTATUS: applied (v1 -- NEEDS RE-TUNE to v6)")
     elif st_v2:
-        print("\nSTATUS: applied (v2 -- NEEDS RE-TUNE to v5: no Abyss)")
+        print("\nSTATUS: applied (v2 -- NEEDS RE-TUNE to v6: no Abyss)")
     elif st_v3:
-        print("\nSTATUS: applied (v3 -- NEEDS RE-TUNE to v5: no disabled-levels mask)")
+        print("\nSTATUS: applied (v3 -- NEEDS RE-TUNE to v6: no disabled-levels mask)")
     elif st_v4:
-        print("\nSTATUS: applied (v4 -- NEEDS RE-TUNE to v5: no Firmament caves)")
+        print("\nSTATUS: applied (v4 -- NEEDS RE-TUNE to v6: no Firmament caves)")
     elif st_v5:
-        print("\nSTATUS: applied (v5 -- up to date)")
+        print("\nSTATUS: applied (v5 -- NEEDS RE-TUNE to v6: no shared numbering)")
+    elif st_v6:
+        print("\nSTATUS: applied (v6 -- NEEDS RE-TUNE to v7: the cap is still 5)")
+    elif st_v7:
+        print("\nSTATUS: applied (v7 -- up to date)")
     else:
         print("\nSTATUS: PARTIAL / UNRECOGNISED -- the site states and the cave "
-              "do not add up to orig, v1, v2, v3, v4 or v5.")
+              "do not add up to orig or any of v1..v6.")
 
     # ---- undo ----
     if undo:
         if st_orig:
             print("Nothing to undo.")
             return
-        if not (older or st_v5):
+        if not (older or st_v7):
             sys.exit("ABORT: unrecognised state -- refusing to undo blind.")
         wr(CAP_VA, CAP_ORIG)
-        for label, va, orig, new in SITES4:
+        for label, va, orig, v4, v6 in SITES4:
             wr(va, orig)
         for label, va, orig, new, gen in HOOKS:
             wr(va, orig)                       # restores every generation's sites
-        wr(CAVE, bytes(max(USED, END4 - CAVE)))    # the FULL v4/v5 length
+        wr(CAVE, bytes(CAVE_LIMIT))            # the whole reservation
         if any(rd(CAVE, CAVE_LIMIT)):
             sys.exit("BUG: undo left non-zero bytes in the reservation -- not writing.")
         kill_aow()
         try:
-            open(DLL, "wb").write(data)
+            write_atomic(DLL, data)
         except PermissionError:
             sys.exit("ERROR: AoWEPACK.dpl is locked. Kill every AoW binary and retry.")
         print("UNDO: cap byte 0x%08X -> 03, instance size -> 0x41C, ReadWrite call "
               "restored, %d hook sites restored, cave 0x%08X zeroed (%d B). No backup "
-              "touched." % (CAP_IMM_VA, len(HOOKS), CAVE, USED))
+              "touched." % (CAP_IMM_VA, len(HOOKS), CAVE, CAVE_LIMIT))
         return
 
     if not apply_:
-        if not st_v5:
+        if not st_v7:
             print("DRY RUN -- re-run with --apply to commit%s."
-                  % (" (in-place cave rewrite -> v5)" if older else ""))
+                  % (" (in-place rewrite -> v7)" if older else ""))
         return
 
-    if st_v5:
-        print("\nAlready applied (v5) and up to date -- nothing to do.")
+    if st_v7:
+        print("\nAlready applied (v7) and up to date -- nothing to do.")
         return
 
     if not (st_orig or older):
-        sys.exit("ABORT: --apply accepts only the orig, v1, v2, v3 or v4 state.")
+        sys.exit("ABORT: --apply accepts only the orig or v1..v6 state.")
     if problems:
-        sys.exit("ABORT: a v3/v4 site fails the .reloc / interior-branch check.")
+        sys.exit("ABORT: a v3/v4/v6 site fails the .reloc / interior-branch check.")
 
     # The st_orig check only proves this feature's sites and its own cave are
     # unpatched -- it says nothing about the rest of the DLL, and after an
@@ -1648,28 +1826,30 @@ def main():
         shutil.copy2(DLL, BACKUP)
         print("backup -> backups\\%s" % os.path.basename(BACKUP))
     elif older:
-        print("in-place rewrite -> v5: NO backup taken (the file on disk is this "
+        print("in-place rewrite -> v7: NO backup taken (the file on disk is this "
               "script's own previous output, not a proven-unpatched state)")
     elif not os.path.exists(BACKUP):
         print("backup skipped -- the live DLL is not byte-identical to the "
               "pristine reference, so a snapshot of it would prove nothing")
 
-    wr(CAP_VA, CAP_V3)
-    for label, va, orig, new in SITES4:
-        wr(va, new)
+    wr(CAP_VA, CAP_V7)
+    for label, va, orig, v4, v6 in SITES4:
+        wr(va, v6)
     for label, va, orig, new, gen in HOOKS:
         wr(va, new)
     wr(CAVE, bytes(CAVE_LIMIT))
-    wr(CAVE, PAY[5])
+    wr(CAVE, PAY[6])
 
     kill_aow()
     try:
-        open(DLL, "wb").write(data)
+        write_atomic(DLL, data)
     except PermissionError:
         sys.exit("ERROR: AoWEPACK.dpl is locked. Kill every AoW binary and retry.")
-    print("\nAPPLIED v5: cap byte 0x%08X -> 05; TAoWHSMap 0x41C -> 0x420 with the mask at "
-          "+0x%X (id 0x%X); %d hooks; cave chain %s; cave %d B at 0x%08X."
-          % (CAP_IMM_VA, MASK_OFF, MASK_ID, len(HOOKS), list(CAVE_CHAIN), USED, CAVE))
+    print("\nAPPLIED v7: cap byte 0x%08X -> 0x1E (30 levels, slots 0..29); TAoWHSMap "
+          "0x41C -> 0x424 (dword mask +0x%X, ids 0x%X/0x%X; version +0x%X, id 0x%X); %d hooks; "
+          "cave chain %s; cave %d B at 0x%08X."
+          % (CAP_IMM_VA, MASK_OFF, MASK_DWORD_ID, MASK_ID, VER_OFF, VER_ID, len(HOOKS),
+             list(CAVE_CHAIN), USED, CAVE))
     print("Revert with --undo (surgical). No RNG draws in this feature.")
 
 

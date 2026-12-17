@@ -154,7 +154,7 @@ RULED OUT (each with its reason, one line each)
     runtime HANDLE; any static non-zero there is a garbage handle.
   * AoWz.exe `.hcol` below 0x00628000 -- build_herodlg_columns.py line 1547 does
     `exe.wr(SEC_VA, b"\0" * (SQUATTER_FLOOR - SEC_VA))`, zeroing 0x00612000..0x00628000 on
-    EVERY --apply.  The "free" 0x00624250..0x00628000 the ownership table advertises is
+    EVERY --apply.  The "free" 0x006244B0..0x00628000 the ownership table advertises is
     inside that wipe.
   * AoWz.exe `.syd` / `.pyar` -- both owners rewrite the whole 0x1000 section and then
     verify `d[SEC_FOFF:SEC_FOFF+SEC_SIZE] == BLOB`.
@@ -212,6 +212,8 @@ IN-GAME CHECKLIST (nobody has run it -- status is APPLIED, UNTESTED)
 Needs: pip install keystone-engine capstone
 """
 import argparse, os, shutil, struct, sys
+
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -528,7 +530,7 @@ def main():
                 struct.pack_into("<I", d, s["hdr"] + 8, new)
 
             try:
-                open(st["path"], "wb").write(d)
+                write_atomic(st["path"], d)
             except PermissionError:
                 print(f"[{t['name']}] LOCKED - close every AoW binary and retry")
                 return 1
@@ -560,7 +562,7 @@ def main():
                 s, cur, orig, new = st["vsz"]
                 struct.pack_into("<I", d, s["hdr"] + 8, orig)
             try:
-                open(st["path"], "wb").write(d)
+                write_atomic(st["path"], d)
             except PermissionError:
                 print(f"[{t['name']}] LOCKED - close every AoW binary and retry")
                 return 1

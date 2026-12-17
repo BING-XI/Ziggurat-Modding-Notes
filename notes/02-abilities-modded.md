@@ -13,19 +13,22 @@ ownership and the VMT/field catalogues live in `12-re-toolchain.md`.
 | feature | status | owning script | binary |
 |---|---|---|---|
 | Invisibility → attacker ATK penalty (True Vision negates) | 🔨 APPLIED, UNTESTED (2026-07-21; numbers retuned 2026-08-24) | `build_invis_penalty.py` (rewrites `build_trueseeing.py`'s caves in place) | AoWEPACK.dpl |
-| Turn Undead damage = 0.5×level×casterRES | ✅ CONFIRMED WORKING (2026-07-16) | `build_turnundead_res.py` | AoWEPACK.dpl |
-| Turn Undead roll 2 (stun/seize gate): attacker term swapped to casterRES×(4+level)/5 | ✅ CONFIRMED WORKING (2026-09-02, as part of the evil-command test) | `build_turnundead_resroll.py` | AoWEPACK.dpl |
+| Turn Undead damage = level × max(casterRES − targetRES, 2), so at least 2/4/6/8 | applied 2026-11-05 (the RES-scaled damage itself confirmed 2026-07-16) | `build_turnundead_res.py`, `build_turnundead_double.py`, then `build_turnundead_resdiff.py` | AoWEPACK.dpl |
+| Turn Undead roll 2 (stun/seize gate): attacker term swapped to casterRES×(3+level)/4 (×1/1.25/1.5/1.75) | ✅ CONFIRMED WORKING (2026-09-02) at ×1/1.2/1.4/1.6; re-tuned 2026-11-05 | `build_turnundead_resroll.py` | AoWEPACK.dpl |
+| Turn Undead ability card: a summary and "See the manual"; the manual's Reworked abilities entry holds the full rules | applied 2026-11-05 | `build_pfs_typos.py` (`Ability.pfs` 48), `build_ziggurat_manual.py` + `manual_text.json` (`ABIL.reworked.6`) | `Release/Ability.pfs` |
 | Turn Undead — Evil/Pure Evil casters seize the undead instead of damaging it, never a Leader | ✅ CONFIRMED WORKING (2026-09-02); Leader exclusion applied 2026-10-14 | `build_turnundead_evilcommand.py` | AoWEPACK.dpl |
 | Turn Undead — commanded-undead ankh overlay icon | panel and auto-resolve: ✅ CONFIRMED WORKING (2026-09-02); manual-combat battlefield: missing until `build_ankh_battlefield.py`, applied 2026-10-22 | `build_commandedundead_pfs.py` + a `ShowEx` cave in `build_turnundead_evilcommand.py` | Release/Ability.pfs + AoWEPACK.dpl |
 | Vision — nine levels, +1 sight/level | ✅ CONFIRMED WORKING (2026-08-09) | `build_vision9.py` | AoWEPACK.dpl + Release/Ability.pfs |
+| Vision — unit levels re-graded, heroic scout options | applied 2026-11-05 | `build_vision_levels.py` | Release/Unitres.pfs |
 | Unit enchantment / status / combat-boost re-grade (odd-value grades) | ✅ CONFIRMED WORKING (2026-08-24) | `build_buff_regrade.py` (+ `build_assassin.py` cave copies) | AoWEPACK.dpl |
 | Webbed / Entangled DEF penalty silently not applying to units | ✅ CONFIRMED WORKING (2026-07-21) | `build_debuffcache.py` | AoWEPACK.dpl |
 | High Prayer's blessing and the Blood Shrine's Bloodlust: the same stale cache | applied 2026-10-21 | `build_blessing_cache.py` | AoWEPACK.dpl |
 | Units that change sides in combat no longer form a second army on a full winner's hex | applied 2026-10-21 | `build_overflow_army.py` | AoWEPACK.dpl |
 | Panic — blocks offensive melee, retaliation preserved | ✅ CONFIRMED WORKING (2026-09-13; 6th hook `meleemove` applied 2026-09-12) | `build_panic_nomelee.py` | AoWTCPCK.dpl + AoWEPACK.dpl |
-| Panic — cleared by any damage that lands | 🔨 APPLIED, UNTESTED (2026-09-09) | `build_panic_cleardamage.py` | AoWEPACK.dpl |
-| Command abilities — bonds revert with the commander, −1 RES per thrall, RES vs RES roll, Dispel takes thralls | 🔨 APPLIED, UNTESTED (2026-09-25) | `build_command_bond.py`, `build_command_resroll.py`, `build_command_bond_pfs.py`, rows in `build_pfs_typos.py` | AoWEPACK.dpl + Release/Ability.pfs + Release/Spells.pfs |
+| Panic — a Resistance check at each own-side turn start ends it | applied 2026-11-03 | `build_panic_cleardamage.py` | AoWEPACK.dpl |
+| Command abilities — bonds revert with the commander, −2 RES per thrall (count follows a thrall's death or departure at once, 2026-11-16), RES vs RES roll, Dispel takes thralls | 🔨 APPLIED, UNTESTED (2026-09-25) | `build_command_bond.py`, `build_command_resroll.py`, `build_command_bond_pfs.py`, rows in `build_pfs_typos.py` | AoWEPACK.dpl + Release/Ability.pfs + Release/Spells.pfs |
 | Dispel Magic — level cap III → V | 🔨 APPLIED, UNTESTED (2026-08-09) | `build_dispelmagic5.py` | AoWEPACK.dpl |
+| Dispel Magic — the touch on an enemy lands on an ATK-vs-DEF hit in manual combat (vanilla always missed) | applied 2026-11-03 | `build_dispel_touch.py` | AoWEPACK.dpl |
 | Lifesteal on Round Attack (offensive: normal + round) | ✅ CONFIRMED WORKING (2026-07-08) | `build_lifesteal_roundattack.py` | AoWEPACK.dpl |
 | Lifesteal — defensive/retaliation variant | SPECULATIVE (documented, `DEFENSIVE=False`, never applied) | `build_lifesteal_roundattack.py` (`DEFENSIVE` switch) | AoWEPACK.dpl |
 | Leadership — 4 levels (I–IV) | ✅ CONFIRMED WORKING (2026-07-20; cost re-tuned 20→10/level same day) | `build_leadership4.py` | AoWEPACK.dpl |
@@ -34,6 +37,7 @@ ownership and the VMT/field catalogues live in `12-re-toolchain.md`.
 | Leadership IV grants the stack Fearless (Terror/Cause Fear immunity) | 🔨 APPLIED, UNTESTED (2026-09-01) | `build_leadership_fearless.py` | AoWEPACK.dpl |
 | An aura whose owner is missing no longer freezes its army | 🔨 APPLIED, UNTESTED (2026-09-25) | `build_formation_guard.py` | AoWEPACK.dpl |
 | Leadership buffs only the OTHER units in the party (+ split "own (+received)" card text) | 🔨 APPLIED, UNTESTED (2026-09-16) | `build_leadership_others.py` | AoWEPACK.dpl |
+| Leadership — the level-up dialog names the next level from the hero's own level, not a received one (§G) | applied 2026-12-05, tested in a hidden copy | `build_expandname_inherent.py` | AoWEPACK.dpl |
 | Per-race probability gate on hero level-up ability offers | 🔨 APPLIED, UNTESTED (2026-09-09) — see Feature 1 below | `build_heroskill_race.py` + `heroskill_races.py` | `Ziggurat/AoWz.exe` |
 | Monster Slaying — DAM + DEF vs Monsters, no ATK | 🔨 APPLIED, UNTESTED (2026-09-26) | `build_monster_slaying.py` + `monsterslay.py`, cave generators in `build_assassin.py` / `build_ranged_slayers.py`, row in `build_pfs_typos.py` | AoWEPACK.dpl + Release/Ability.pfs |
 | Mantle of Gloom (was Trail of Darkness) — radius 6, sight costs double; trail radius 6; True Seeing pierces it (v5); battles no longer corrupt fog (v7, 2026-10-31) | 🔨 APPLIED, UNTESTED (2026-09-26) | `build_los_terrain.py` v7; name row in `build_resstr_names.py`; card row in `build_pfs_typos.py` | AoWEPACK.dpl + Dict/ResStr.mld + Release/Ability.pfs |
@@ -69,6 +73,11 @@ Installed carriers (`Unitres.pfs`, 26 units, plus 1 item and 4 heroes), by DAM:
 | 14 | Dwarf First Born, Earth Elemental |
 
 A hit lands at most DAM, so a DAM-2 ram needs at least 20 hits on a 40 HP stone wall.
+
+Card (`Ability.pfs` 127 tag 5, `build_pfs_typos.py`, 2026-12-13; vanilla's text until then): "Allows
+the unit to damage defensive walls and gates. A blow deals the unit's own Damage, with Attack 12
+against the wall or gate." A touch ability gets no generated line from `build_abilcard_lines.py`, so
+the text carries both numbers; re-word it if either changes.
 
 ⚠ `TCDamage[0]` (`0x004671AC`, owned by `build_tcpck_damhp.py`) and the ten AoWEPACK immediates owned
 by `damhp_manifest.json` still read 12. They are not dead: they stay as the argument each thunk
@@ -420,21 +429,31 @@ damaging (2026-09-02, confirmed). A prerequisite crash fix, `build_abiltypes_rel
 see `03-abilities-added.md`), is **✅ CONFIRMED WORKING 2026-09-02** and must stay applied; it is not otherwise
 covered here.
 
-### A. Damage = level × casterRES
+### A. Damage = level × (casterRES − targetRES)
 
-**Status: ✅ CONFIRMED WORKING (2026-07-16)**, user-validated in-game. Scripts `build_turnundead_res.py`
-(no `--undo`), then `build_turnundead_double.py` (2026-08-27). Binary `AoWEPACK.dpl`.
+Scripts `build_turnundead_res.py` (no `--undo`; the RES-scaled damage confirmed in-game 2026-07-16),
+`build_turnundead_double.py` (2026-08-27: level × casterRES, rounded up to even), then
+`build_turnundead_resdiff.py` (owner, 2026-11-05: the target's Resistance comes off first, and a
+minimum of 2/4/6/8). Binary `AoWEPACK.dpl`.
 
-> **DAM = clamp( 2 × ((level·RES + 1) >> 1), 127 )** = level × RES, rounded up to even (RES 0 ⇒ 0);
-> byte-read 2026-10-28 at `0x5580E2B0`. ATK is 18/20/22/24 (the doubled level table). Two parts
-> patched: the damage actually dealt (`0x5580E2A0`), and the info card's displayed DAM
-> (`0x5580E300`), so the shown number matches what is rolled. The clamp binds at level 4 from RES 32.
+> **DAM = min( level × max(casterRES − targetRES, 2), 127 )**, no rounding; the damage cave at
+> `0x5580E2A0` reads both through combat-object `VMT+0x74`. DAM is the maximum of the damage roll
+> (roll 2, §A′), which also sets the target's Resistance against the caster's: the target's
+> Resistance counts twice. DAM is never 0, so a landed roll always deals damage and Turned and an
+> evil caster's seizure (§B4: `ca[+0x10]` is the success flag) stay possible against any
+> Resistance. The info card (`0x5580E300`) has no target and shows level × max(casterRES, 2), the
+> damage against a target with no Resistance (`lea ecx,[edx+edx] / cmp / cmovl` at `0x5580E33A`);
+> `build_turnundead_double.py`'s two-cave invariant no longer holds, and it refuses to write while
+> `build_turnundead_resdiff.py` is applied. The ability card's text (`Ability.pfs` 48) is a summary
+> pointing to the manual's `ABIL.reworked.6`, which holds the full rules.
 
-| RES | L1 | L2 | L3 | L4 |
+| caster RES − target RES | L1 | L2 | L3 | L4 |
 |---|---|---|---|---|
-| 2 | 2 | 4 | 6 | 8 |
-| 8 | 8 | 16 | 24 | 32 |
-| 15 | 16 | 30 | 46 | 60 |
+| ≤ 2 | 2 | 4 | 6 | 8 |
+| 4 | 4 | 8 | 12 | 16 |
+| 10 | 10 | 20 | 30 | 40 |
+| 20 | 20 | 40 | 60 | 80 |
+| 32+ | 32+ | 64+ | 96+ | 127 |
 
 Turn Undead is a touch attack, class `TTurnUndeadAbility` (VMT ptr `0x5571FDFC`, **ends at `+0x124`** —
 no room for the Command-family slots, a fact that shapes feature C below). `GetTurnUndeadDamage
@@ -459,32 +478,32 @@ RES source is combat-object `VMT+0x74` (`TCombatUnit.GetResistance`, forwards to
 
 **Display path** — `GetCombatInfo @0x5576B234`'s owner isn't in a register at the point it needs it, so
 the whole function is replaced: a 5-byte entry `jmp` → cave **`0x5580E300`** (101 B), which keeps the
-owner in `EBP`, replays `GetTouchAttack` for ATK, then computes the same `round(0.5×level×RES)` for
-DAM via the owner's strategic `VMT+0xCC`. Both caves are register/immediate + rel32-only ⇒
-position-independent.
+owner in `EBP`, replays `GetTouchAttack` for ATK (since `build_turnundead_resroll.py`, roll 2's
+attacker term), then computes level × RES for DAM via the owner's strategic `VMT+0xCC`. Both caves
+are register/immediate + rel32-only ⇒ position-independent.
 
 **Deliberately not changed:** `GetOffensiveStrength @0x5576AEDA` (AI unit-strength heuristic — its
 damage is already capped at 5, so `level×RES` would just always clamp, not worth touching) and the
 separate DV/predictor preview (`GetDamageValueEx`/`fcGetDamageValueEx`, a different float×stat formula
 entirely — affects only the AI's pre-battle odds estimate, never the damage actually applied).
 
-**Revert:** no `--undo`. Manually restore `0x5576B589` to `E8 86 FC FF FF` (5-byte call to
-`GetTurnUndeadDamage`) and `0x5576B234` to `53 56 57 8B D9` (5 bytes), then zero both caves — sizes vary
-with the installed formula, so re-disassemble (`--dis`) before zeroing rather than trusting a byte
-count from this doc.
+**Revert:** `build_turnundead_resdiff.py --undo` returns to level × casterRES (both caves), then
+`build_turnundead_double.py --undo` to half that. `build_turnundead_res.py` itself has no `--undo`:
+restore `0x5576B589` to `E8 86 FC FF FF` (5-byte call to `GetTurnUndeadDamage`) and `0x5576B234` to
+`53 56 57 8B D9` (5 bytes), then zero both caves — re-disassemble (`--dis`) before zeroing rather than
+trusting a byte count from this doc.
 
-⚠ **The formula has been revised twice** (`level×RES` → `level×max(RES−3,1)` → `0.5×level×RES`), and
-each revision shifted cave layout. **Never revert-and-reapply to re-tune** — that procedure has already
-gone stale once in this project's history (an earlier version of this doc pointed at
-`.pre-turnundead`, which by now sits under dozens of later layers). Re-tune by making the script accept
-*either* the installed cave bytes or the new ones, overwrite in place, and take a fresh
-`.pre-<feature>` backup — the pattern `build_invis_penalty.py` established.
+⚠ **Re-tune in place, never revert-and-reapply.** Each change of formula has shifted cave layout; an earlier version of this doc pointed at `.pre-turnundead`, which by then sat
+under dozens of later layers. A re-tuning script accepts the installed cave bytes as its pre-state and
+rewrites them (`build_turnundead_resdiff.py`, after the pattern `build_invis_penalty.py` set).
 
 ### A′. Roll 2 swapped to an opposed casterRES check
 
-**Status: ✅ CONFIRMED WORKING (2026-09-02)** — bundled into the evil-command feature's in-game test,
-whose confirmed checklist explicitly includes "damage/info-card". Script `build_turnundead_resroll.py`
-(has surgical `--undo`), applied 2026-09-01. Binary `AoWEPACK.dpl`.
+**Status: ✅ CONFIRMED WORKING (2026-09-02)** at ×1/1.2/1.4/1.6 — bundled into the evil-command
+feature's in-game test, whose confirmed checklist explicitly includes "damage/info-card". Re-tuned in
+place to **×1/1.25/1.5/1.75** (owner, 2026-11-05: `MULT_BIAS` 3, `MULT_DEN` 4; the old layout is in
+`PRIOR_ZONES`). Script `build_turnundead_resroll.py` (has surgical `--undo`), applied 2026-09-01.
+Binary `AoWEPACK.dpl`.
 
 Two rolls stand between using the ability and the stun/seize landing:
 
@@ -505,7 +524,7 @@ Two rolls stand between using the ability and the stun/seize landing:
 table, not a stat. Ziggurat already scales the *damage rating* off caster RES (feature A above), but
 the *chance* term was still the flat table — which floors against undead with RES ≥ 20, since 9–12
 against a doubled RES stat pins at the 10% auto-fail band regardless of level. Swapped for
-**casterRES × (4+level)/5** (mult 1/1.2/1.4/1.6 for levels I–IV), making roll 2 a true opposed
+**casterRES × (3+level)/4** (mult 1/1.25/1.5/1.75 for levels I–IV), making roll 2 a true opposed
 `casterRES − targetRES` check with no new gate and no new RNG draw (only the *attacker's* side of the
 already-existing roll changes).
 
@@ -520,16 +539,16 @@ call  [edx+0x74]        ; TCombatUnit.GetResistance -> AL
 movzx eax, al            ; MANDATORY -- returns in AL only
 pop   edx
 movzx edx, dl            ; level 1..4
-add   edx, 4              ; 5..8
-imul  eax, edx            ; casterRES * (4+level)
+add   edx, 3              ; 4..7
+imul  eax, edx            ; casterRES * (3+level)
 add   eax, 2               ; round to nearest
-mov   ecx, 5
+mov   ecx, 4
 xor   edx, edx
 div   ecx                  ; eax = round(casterRES * mult)
 ret
 ```
 
-Max intermediate `255×8+2=2042` — no overflow; `xor edx,edx` before `div` is mandatory. Register-only ⇒
+Max intermediate `255×7+2=1787` — no overflow; `xor edx,edx` before `div` is mandatory. Register-only ⇒
 position-independent; clobbers only EAX/ECX/EDX (caller reloads both immediately after), so
 EBX/ESI/EDI/EBP survive — the same ABI the existing `0x5580E2A0` cave already proved from this call
 site. Roll 1 (`HitRole(attackerATK−targetDEF)`) is untouched; Turn Undead's ATK is otherwise unchanged.
@@ -538,16 +557,16 @@ Resulting odds (chance the stun/seize roll lands, after a successful to-hit):
 
 | casterRES | vs tRES | L1 | L2 | L3 | L4 |
 |---|---|---|---|---|---|
-| 8 | 8 | 50% | 60% | 65% | 75% |
-| 8 | 20 | 10% | 10% | 10% | 15% |
-| 12 | 20 | 10% | 20% | 35% | 45% |
-| 20 | 20 | 50% | 70% | 90% | 90% |
+| 8 | 8 | 50% | 60% | 70% | 80% |
+| 8 | 20 | 10% | 10% | 10% | 20% |
+| 12 | 20 | 10% | 25% | 40% | 55% |
+| 20 | 20 | 50% | 75% | 90% | 90% |
 | 30 | any ≤20 | 90% | 90% | 90% | 90% |
 
 Two things fixed, one caveat: level matters again; and it repairs the pre-existing gap (old L4 odds
 were 90/70/50/30/10/10/10% at target RES 4/8/…/28 — floored against any doubled-RES undead ≥20). ⚠ It
-also **saturates for strong casters** — the roll's whole usable band is ±8, and `casterRES×1.6` at
-RES 20 already adds +12, so from roughly casterRES ≥ 20 the result pins at 90% against most targets and
+also **saturates for strong casters** — the roll's whole usable band is ±8, and `casterRES×1.75` at
+RES 20 already adds +15, so from roughly casterRES ≥ 20 the result pins at 90% against most targets and
 ability level stops mattering, exactly where high-RES heroes live. Flagged, not fixed — halving the
 difference (`(casterRES×mult − targetRES)/2`) would spread the same design across the full RES 0–40
 range if the flat top is ever unwanted; one extra `shr` in the cave.
@@ -867,19 +886,33 @@ so a data-assigned level above the cap still reaches the arithmetic — at `3+2�
 already have overflowed). Cannot stack with an item: both sight sites query via the item-searching
 `VMT+0x144` accessor, which routes through `GetSuperlativeAbOwner` — a **max**, not a sum.
 
-### Balance — the nerf is deliberate
+### Unit levels — `build_vision_levels.py` (applied 2026-11-05)
 
-Unit data was **not** rescaled (author's decision) — every existing holder simply sees less; do not add
-a rescale path.
+Owner's rulings; data only, `Release/Unitres.pfs`, 37 types. The per-unit table and the surgical
+`--undo` are in the script's docstring. Heroes and items keep the levels they had.
 
-| Vision | sight before → after | carriers |
-|---|---|---|
-| I | 5 → 4 | 22 units, 49 heroes |
-| II | 7 → 5 | 22 units, 1 hero, Helm of Eyes |
-| III | 9 → 6 | 13 units |
-| IV | 11 → **7** | 7 units (incl. Air Galley, Beholder) |
+- **Mundane vision** (height, a mount, a mast, a scout's job) is the same at every rank. Cavalry runs
+  II–IV (Lancer and Dark Elf Mounted Sergeant IV; Frog Rider and Big Beetle stay I). Ships: Cog III,
+  Dragon Ship IV, Galley V, Carrack VI. Great Eagle, Eagle Rider and Dwarven Balloon VII. Fairy, Doom
+  Bat and Nordic Glow I (they fly low or see poorly).
+- **Magical vision** rises one level per medal; the heroic step was Gold + 1, the Always set
+  `build_heroic_progressions.py` derived (2026-10-20 to 2026-12-15, when the owner ruled that set
+  out: the Leshy's VII and the Leprechaun's VI heroic step are gone with it, `13-heroic-options-
+  standard.md`). Priests, clerics and shamans are three different holy men,
+  and only the clerics carry the ladder. The Leshy (III–VI) and Leprechaun (II–V)
+  joined it; the Sherpa's ladder was mundane, so it went flat at II.
+- **Scout options:** ten mundane scouts gained a heroic option of Vision three levels above the base,
+  ATK +1, MV +4, in slot 3 (slot 2 for the Centaur and Goblin Wolf Rider, whose slot 3 is held by
+  `build_heroic_options.py`'s PENDING). The Lancer's own option 1 went VI → VIII. A type whose only
+  option this is gets it outright on turning heroic.
+- True Seeing range equals sight (`TrueVisionRange`), so it moved with Vision on the Fairy, Doom Bat,
+  Leshy and Leprechaun.
+- (Until 2026-12-15: ⚠ undo `build_vision_levels.py` before `build_heroic_progressions.py`, since it
+  wrote the Leshy's, Leprechaun's and Sherpa's Always sets as that script's own result. The set is
+  gone and the latter script retired; neither touches one now.)
 
-Matching the old level-IV sight now needs Vision VIII (64 skill points against the previous 32).
+Not run in game or the editor; every shape written is one the file already carried (the Lancer's
+option, the Thaumaturgy holders' added level records).
 
 ⚠ **Two pre-existing undocumented Ziggurat edits were found at these sites**, byte-diffed against
 `AoWEPACK_original_backup.dpl`, owned by no build script: base sight `83 C6 04`→`83 C6 03` (4→3) at
@@ -959,12 +992,13 @@ nothing was spending that headroom — this re-grade drops the affected buffs on
 |---|---|
 | E1 | Enchanted Weapon → **+3/+3** ATK/DAM (not the mechanical +4/+4) |
 | E2 | One notch down: Stone Skin +3, Frozen +3, Blessed DEF+1/RES+3, Nature's Blessing DEF+1/RES+3, Bloodlust +3/+3, Dark Gift +3, Fury ATK+5 |
-| E3 | Combat boosts (Monster Slaying, Assassin, Charge) → **+5**, grouped with Parry as a *Combat Boosts* manual subsection |
+| E3 | Combat boosts (Monster Slaying, Assassin, Charge) → **+5**, grouped with Parry as a *Combat Boosts* manual subsection. Charge superseded by E9 |
 | E4 | Debuffs: **only** Vertigo and Poisoned move to −3; Cursed/Entangled/Stunned/Webbed stay at the doubled −4; Bloodlust DEF and Fury DEF stay −2 |
 | E5 | High Prayer Blessing matched to Blessed's *effect* (only the stat effect is equalised; the two remain different families — see below). ⚠ **Superseded in value by E8**, which moved the pair again — the *matching* is what survives |
 | E6 | Invisibility to-hit penalties re-graded: ranged −6→**−5**; melee bounced −2→−1→**−2** (restored same day). Owned by `build_invis_penalty.py`, not this script — see the Invisibility section above |
 | E7 | Holy/Unholy Champion melee → **+5/+5**, matching Monster Slaying/Assassin — 12 immediates (each in three strike builders × ATK/DAM); their ranged branch (already +2/+2) is untouched |
 | E8 | **(2026-09-13) Blessed raised to DEF +2 / RES +4**, and High Prayer Blessing follows it there, keeping E5's match. Nature's Blessing stays at +1/+3 — distinct display name, so nothing forces it to track the pair |
+| E9 | **(2026-11-05) Charge raised to DAM +8**, its hero level-up price 4 → 6 (in proportion, 4 × 8/5 = 6.4). See "Charge +8" below |
 
 ### Two families — the class names lie about which is which
 
@@ -1017,7 +1051,7 @@ Combat boosts, split melee/ranged in the manual because they differ:
 | bonus | melee | ranged |
 |---|---|---|
 | Monster Slaying / Assassin / Holy Champion / Unholy Champion | +5/+5 | +2/+2 |
-| Charge | DAM +5 | — |
+| Charge | DAM +8 | — |
 | **Parry** | **−8 to the attacker** | — |
 | Invisible target, attacker lacks True Vision | −2 ATK | −5 ATK |
 
@@ -1030,9 +1064,35 @@ DAMAGE and `[esp+8]` is ATTACK — an operand-swap trap the script documents. `0
 `CalculateStrikes` still reads `add dword [ebx], 3` — that is the *dead* Monster Slaying block,
 superseded by the cave at `0x5580E148`; do not "fix" it to 5.
 
+### Charge +8
+
+2026-11-05, owner: Charge DAM +5 → +8 and its hero level-up price 4 → 6. Three owners, one field each:
+
+| what | where | owner |
+|---|---|---|
+| DAM +8 | `add dword [ebx+4],8` at `0x55767872` (`CalculateUnitStrikes`) and `0x55767BCA` (`CalculateStrikes`) | `build_buff_regrade.py` (+5 kept as a superseded grade; syncs `damhp_manifest.json`) |
+| card text "(+8)" | `Ability.pfs` record 121 tag 5 | `build_pfs_typos.py` |
+| price 6 | `Ability.pfs` record 121 tag 6 | `build_levelup_costs.py` |
+| Caspar the Pious bought ATK 2 → 1 | `User/Ziggurat Heroes.ahl` record 8 tag `0x10` | `build_levelup_costs.py` (`HERO_FIXES`) |
+
+Charge is single-level, so tag 6 is the price the level-up dialog charges and the one
+`THero.UsedSkillPoints` bills an owner for at load. The Hero Offers tab reads it live;
+`manual_data.json` `lvlup` and `misc` hold hand-kept copies, updated.
+
+A hero who bought Charge at 4 owes 2 points at 6, and `TPlayer.Validate` tests the balance with `je`
+at `0x55751D5C`, so a leader below 0 draws the unspent-points warning every turn. Caspar the Pious
+(level 5) was the only library hero affected; the owner chose to refund him one bought ATK (3
+points), leaving 1 unspent. `build_levelup_costs.py` recomputes every affected hero's balance and
+aborts below 0.
+⚠ `build_heroskill_spend.py` writes Caspar's ATK from its PLAN without reading the byte, so either
+of its directions drops the refund. Undo `build_levelup_costs.py` first.
+Unproven risk: heroes in saves and scenarios who bought Charge are 2 points over budget.
+
 ### Dark Gift lifesteal 4 → 3, and both texts rewritten — 🔨 APPLIED, UNTESTED (2026-09-14)
 
 Owner's wording, verbatim: *"Gives a single unit Death Strike, +3 Dam, and +3 lifestealing."*
+Both texts end "+3 Life Stealing." since 2026-12-17, the ability's name on screen
+(`build_card_texts_2026_12_17.py`).
 
 | what | where | before | after |
 |---|---|---|---|
@@ -1316,9 +1376,12 @@ defence modifier). **Confirmed by the user (2026-07-21) as their own change**, m
 project's note-taking convention existed. **Intentional — do not "fix" it.** Byte-diffed across 18
 archived DLL copies: vanilla `02 02` in 11 files up to `AoWEPACK - Weakness1.dpl`, the `40 48` patch in
 7 files from `AoWEPACK - Copy (12).dpl` onward — introduced between 2026-01-04 and 2026-03-18.
-`TUnit.GetResistance` keeps the vanilla idiom in all 18 copies, and `THero.GetDefense` still applies its
-morale term — so the change is narrow: **units lose morale-based defence; unit morale-resistance, unit
-morale-attack, and hero morale-defence all remain.** The design intent for that asymmetry was never
+`TUnit.GetResistance` keeps the vanilla idiom in all 18 copies, and `THero.GetDefense` still reads the
+morale table. So the change was narrow — units lost morale-based Defence while unit morale-Resistance,
+unit morale-Attack and hero morale-Defence remained — **until 2026-08-27, when `build_morale_scale.py`
+zeroed `MoraleDefenseModifier`** (`01-combat-maths.md`, "Morale"). Nothing gets morale Defence now, and
+the no-op only means units never reach the table: a non-zero table would move heroes alone until it is
+undone. The design intent for that asymmetry was never
 written down; treat current behaviour as desired, ask before altering. Same era/category as the
 undocumented combat caves flagged in `12-re-toolchain.md` (old Life-Steal heal amount,
 marksmanship+height, XP-on-hit) — very likely the same pre-convention period, equally intentional, not
@@ -1410,11 +1473,21 @@ spell 18). Idea D (a RES floor) was dropped by the owner.
 **Owner rulings 2026-09-25.** A: control lasts only while the commander does — reverted units go
 **independent**; disbanding the commander or its changing sides counts; in a battle where the
 commander dies, its thralls switch **at once**; evil Turn Undead seizes are included; a specific
-message. B: **−1 RES per unit held, no cap**, shown as "Commanding N". C: the second command roll uses
+message. B: **−1 RES per unit held, no cap**, shown as "Commanding N"; raised to **−2** on
+2026-11-05 (owner). C: the second command roll uses
 the commander's **full RES** in place of the flat 10. E: Dispel Magic (spell or ability) takes a
 controlled unit on an opposed **dispeller RES vs controller RES** roll, the controller's RES being the
 one stored when the bond was made; own control never makes a unit a target; a taken unit becomes the
 **dispeller's thrall**.
+
+**Home rule (2026-11-04).** Broke in a PBM (Highpass): a Javelineer seduced by a Lady of Pain fought
+in a later battle against its own player, who killed her; it switched back at once, then deserted at
+that player's next turn start with the "master gone" message. Owner: a unit back with the player it
+was taken from is that player's again, free. Extended by the same reasoning to that player seizing
+it back or dispelling it, both of which used to bind it to them.
+
+**The side change is logged (2026-11-27).** A PBEM report (Hamardis 2026: "my units started killing themselves" under goblin Terror) turned out to be this rule: both Spider Queens died, their Giant and Dwarf Mole changed sides on the spot, and the Dark Elf army then attacked them, with nothing on screen saying why. `build_combatlog_breakfree.py` prints "With the death of his master, Giant is mentally liberated!" after the master's death line, live and in replays (`07-ui.md` §1.11), and the freed unit carries
+Liberated (`0x6E`, a broken chain over it) for the rest of the battle (`03-abilities-added.md`).
 
 ### What vanilla keeps after a battle — nothing
 
@@ -1431,9 +1504,16 @@ VMTs `0x55720218`, `0x557206F0`, `0x55720A28`, `0x55720D54`). Nothing links the 
   Dominated: re-seizing a unit strips its vanilla status (`TCommandCA.Execute` loop 2 →
   `Uncommand`), so a reused status would lose the bond whenever the re-seizure is reverted in the
   same battle. Its data record (saved by the class's `ReadWrite`) holds `[+0x14]` the master's unit
-  id and `[+0x10]` the master's strategic RES when the bond was made. Written at the victim's
+  id, `[+0x10]` the master's strategic RES when the bond was made, and `[+0x18]` (a saved byte,
+  tag `0x17`) the player the unit was taken from. Written at the victim's
   `CombatDone` from a vanilla status still standing at `Finalize` (commander resolved by
-  `TCombatData.FindID`); `Finalize` calls `CombatDone` on every object before its settlement passes.
+  `TCombatData.FindID`); `TCombat.Finalize` runs `CombatDone` (VMT `+0xF8`) on every object before
+  its three settlement passes (`+0xD0`), so the victim's owner byte `+0x24` there is still the player
+  it was taken from. `[+0x18]` = 0 means independent, and is what every bond made before
+  2026-11-04 holds.
+- **Home rule** — moving an existing bond to a master owned by the player in `[+0x18]` (that
+  player re-seizing the unit, or dispelling it in battle or on the map) strips the bond instead; the
+  old master still loses its Commanding level.
 - **Master alive** = `FindUnit(id)` non-nil, killed bit `unit+0x25 & 0x10` clear
   (`TAbstractUnit.Resurrect` clears it), same owner byte `+0x24` as the thrall. Disbanding makes a
   unit independent in place (`TDisbandUnitTE.Execute @0x5574B494`), so it fails the owner test.
@@ -1448,14 +1528,35 @@ VMTs `0x55720218`, `0x557206F0`, `0x55720A28`, `0x55720D54`). Nothing links the 
   TEndTurnTE" on every revert (fixed 2026-09-25).
 - **Mid-battle** (hook before `CheckTerminate` in `TCombat.ObjectDestroyed @0x55727554`, which all
   three combat modes reach): thralls of the unit that just died switch to a combat player on the side
-  away from it, independents preferred; stripped if that side is independent, otherwise freed at that
-  player's next turn start. A thrall already on that side is left alone. Settlement at battle end
+  away from it — the player in `[+0x18]` first, then independents. Landing with either strips the
+  bond; with any other player the bond stays and that player's next turn start turns the unit
+  independent. A thrall already on that side is left alone. Settlement at battle end
   follows the combat player (`TCombatUnit.Finalize @0x55724D44`), so a side switch is enough.
 - **Commanding `0xBC`** — a `TMultiLevelAbility` instance; two base-VMT slots repointed (id-keyed):
-  GetResistance `+0x64` (−level) and GetLevelName `+0x10C` ("Commanding N"; plain "Commanding" at
-  level 0, because the ability card, `AoWz.exe 0x40701C`, asks for the name with no owner). Level: +1 per new bond,
-  −1 on the old master when a bond moves, absolute recount at the commander's turn start; every
-  change calls `Changed` (units cache RES at `+0x46`, heroes recompute).
+  GetResistance `+0x64` (−2 × level, `RES_PER_LEVEL`; the level is clamped at 63 because
+  `GetAbResistanceAll` sums every ability into the signed byte `+0x46` with a wrapping `add`) and GetLevelName `+0x10C` ("Commanding N"; plain "Commanding" at
+  level 0, because the ability card, `AoWz.exe 0x40701C`, asks for the name with no owner). Level:
+  +1 per new bond (at `CombatDone`), −1 on the old master when a bond moves while the unit still
+  counts for it, a recount whenever a thrall changes player or dies (below), and a recount at the
+  commander's turn start; every change calls `Changed` (units cache RES at `+0x46`, heroes
+  recompute).
+- **A thrall leaving updates its master at once** (2026-11-16, PBEM report "I disbanded and killed
+  a unit and the Commanding number did not reduce"). Until then nothing lowered the level when a
+  thrall died or was disbanded; the count and the RES penalty stayed until that player's next turn
+  start. Hook in `TAbstractUnit.SetPlayer @0x5577F4A8` after the owner byte is written
+  (`0x5577F4E7`): every change of a unit's player passes there (`TArmy.AddChild` and
+  `TArmy.SetPlayer` per unit, so disband, desertion, battle settlement and the map Dispel transfer),
+  and `TAbstractUnit.Killed` calls it with −1 after setting the killed bit, so every death does too
+  (all combat modes, auto-resolve, `TArmy.Kill`, map damage through `TArmy.Validate`). A bound,
+  registered unit moving to or from its living master's player recounts that master; a commander
+  with a level that changes player other than by dying is recounted for the new one (disbanded or
+  kept by an enemy: 0). A resurrected thrall hero (−1 → 0 in `Resurrect`, then 0 → player in
+  `Place`) counts again on the second move. Only registered units (`+0x25` bit 0, set by
+  `Activate`) count; a save's units register when their army is placed, after `AddChild`, so
+  loading never moves a level. The AI's combat predictor uses its own `TCombatPredictorUnit` and
+  never reaches the hook. `h_bind` no longer charges the old master when the map Dispel transfer
+  has already recounted it, and charges +1 when a master re-binds its own former thrall that had
+  left its player.
 - **C** — one id-keyed cave per reader of GetTouchAttack in `TTouchAbility` (real roll, battle odds,
   strategic estimate, info card); ids `0x1C`/`0x1D`/`0x94` only, so evil Turn Undead's hidden `0x88`
   keeps its −10 sentinel.
@@ -1478,20 +1579,28 @@ chance = clamp(50 + 5 × diff, 10, 90) %.
 - A commander seized mid-battle frees its thralls from earlier battles only at the next turn start.
 - RES can reach 0, but roll 2 bottoms at the engine's 10 %, so there is no hard cap on thralls.
 - Units taken before this build carry no bond.
+- Bonds made before 2026-11-04 record no original player, so a unit bound then still deserts after
+  its own player wins it back.
+- Unproven (2026-11-16): the `SetPlayer` hook was emulated (unicorn, the caves over the live DLL),
+  not run in the game. That loading never reaches it rests on a save's units registering only when
+  their army is placed (`TArmy.AddChild` activates a unit only in an active army).
 
 ### Couplings
 
 `TArmy.NewTurn`'s entry is `build_drillmaster.py`'s; this hook is the later `UpdateDesertion` call.
-`TDispelMagicAbilityTE.Execute` also carries `build_abilityte_itemgrant.py` at `0x5576D7FC`. Evil
+`TAbstractUnit.SetPlayer`'s tail (`0x5577F4E7`) is this feature's; a later hook on unit owner
+changes must chain through `c_setpl`. `TDispelMagicAbilityTE.Execute` also carries `build_abilityte_itemgrant.py` at `0x5576D7FC`. Evil
 Turn Undead's status `0x89` is one of the four handled statuses; its hidden controller `0x88` relies
 on the GetTouchAttack −10 sentinel, which C leaves alone. The two new ids raised both loop ceilings to
 `0xBD`. RES also feeds hero mana (Spellcasting × RES), spell resistance and Turn Undead damage, so the
-burden reaches those too; morale is unaffected (it modifies RES, never the reverse).
+burden reaches those too; morale is unaffected (it modifies RES, never the reverse). The
+per-thrall figure is restated in `build_command_bond_pfs.py` (record 198) and in three passages
+of `Ziggurat/build_ziggurat_manual.py`; change all four with `RES_PER_LEVEL`.
 
 ### In-game checklist
 
 1. Seize an independent in manual combat and win: the unit's card shows **Bound**; the commander's
-   shows **Commanding 1** and 1 less Resistance. Two more: Commanding 3, −3 RES.
+   shows **Commanding 1** and 2 less Resistance. Two more: Commanding 3, −6 RES.
 2. Combat log: the second command roll's "ATK" figure is the commander's Resistance.
 3. The commander dies in a later battle where a thrall fights: the thrall changes side at once.
 4. The commander dies elsewhere, or is disbanded: at your next turn start its thralls leave as
@@ -1602,10 +1711,9 @@ these gates read ability **presence**, not a cached stat.
 @0x55764D8C` on `== 2`, so neither ever ticks it down; only `CombatDone @0x55764E00` — gate
 `(mode−2) < 2` unsigned, i.e. modes 2 and 3 — removes it, at battle end. So in vanilla the *only*
 mid-battle exits are Healing (`THealingAbility.HealUnit @0x5576C41C`) and Remedy. **A Resistance
-check now ends it too** (`build_panic_cleardamage.py`, owner 2026-10-26): power 10, Cause Fear's,
-each time damage lands and at the start of each of the unit's own side's turns; it recovers on
-a failed HitRole(10 − RES), 5×RES % clamped 10–90. From 2026-09-09 until then any landed damage
-cleared it; Curse of Lethe's sleep took that rule over.
+check now ends it too** (`build_panic_cleardamage.py`, owner 2026-11-03): power 10, Cause Fear's, at
+the start of each of the unit's own side's turns; it recovers on a failed HitRole(10 − RES), 5×RES %
+clamped 10–90. Damage does not end it (Curse of Lethe's sleep ends on damage).
 
 ### The patch — six hooks
 
@@ -1717,9 +1825,7 @@ vanilla, and says so otherwise.
    matches what the `cursor` hook already displayed — it tests the attacker only and never looks at
    the target's type, so it already showed "blocked" when a panicked unit pointed at a wall. No wall
    exemption wanted.
-5. **Ranged — not gated**, out of scope by the wording; a panicked archer keeps shooting. ⚠ Largely
-   moot since 2026-09-09: damage clears Panic, so a panicked archer that is being shot at loses the
-   status anyway (`build_panic_cleardamage.py`, next section). Re-affirmed as out of scope then.
+5. **Ranged — not gated**, out of scope by the wording; a panicked archer keeps shooting.
 6. **`Ability.pfs` text still to do** — record 118 ("Panicked") wants the restriction appended (Cause
    Fear is record 61).
 
@@ -1752,245 +1858,29 @@ agrees with it.
 
 ---
 
-## Panic — cleared by any damage that lands
+## Panic — a Resistance check at each own turn start ends it
 
-**Status: 🔨 APPLIED, UNTESTED (2026-09-09).** Script `build_panic_cleardamage.py` (surgical
-`--undo`). Binary `AoWEPACK.dpl` only. Snapshot `backups\AoWEPACK.dpl.pre-paniccleardamage`.
+Script `build_panic_cleardamage.py` (the name predates the current rule), `AoWEPACK.dpl` only,
+applied 2026-11-03. At the start of each of its own side's turns in battle a Panicked (`0x6C`) unit
+makes a Resistance check at power 10 (Cause Fear's) and recovers when HitRole(10 − RES) fails:
+5×RES %, clamped 10–90 %. Damage does not end it. Panicked is duration mode 3 (no timer, see above),
+so without this only Healing, Remedy and the end of the battle remove it.
 
-**Goal:** being hit snaps a unit out of Panic. Any damage that actually lands clears `0x6C` — no
-threshold, no source filter. This is the fix for "a panicked unit stays panicked for the whole
-battle no matter what you do to it", which the duration-mode finding above explains: Panicked is
-mode 3, so nothing ticks it down.
+- **The hook:** `TPanickedAbility` VMT `+0xF8` NewCombatTurn (`0x557B68CC`, `.reloc` kept) →
+  `cave_turn 0x558290A0`: vanilla `TDurationAbility.NewCombatTurn`, then for id `0x6C` only (Rallied
+  `0xC3` shares the VMT) on the unit's own side's turn (`CL == [obj+0x45]`) the roll in
+  `cave_roll 0x55829000`. Removal is `RemoveAbility(0x6C)` on the ability owner, which calls
+  `Changed()` itself, as Healing and Remedy do.
+- **RNG:** P2 COMBAT RAW in both combat systems. The roll runs inside `TNewCombatTurnCA.Execute`;
+  in manual combat `build_replay_turnseed.py` anchors that pass with one synced draw and records it,
+  so the battle replay shows the recoveries the battle rolled (`01-combat-maths.md` §14).
+- History: from 2026-09-09 any landed damage cleared Panic (a hook on `TCombatObject.ExecuteDamage`'s
+  entry, `0x55726C58`); from 2026-10-26 the same hook rolled this check on every landed hit as well.
+  That hook was removed on 2026-11-03 and the entry is vanilla again.
+- Unproven: that a unit panicked during its own side's turn (Cause Fear on a retaliation, Terror)
+  rolls at its next turn start in both combat systems, as the code reads.
 
-A miss never reaches the patched code (the strike only calls `DoDamage` on a hit) and a
-fully-absorbed hit arrives with EDX = 0, so "only a landed blow clears it" falls out of the hook
-site itself and needs no test of its own beyond `test ebx,ebx / jle`.
-
-### One hook covers everything
-
-`AoWE.TCombatObject.ExecuteDamage @0x55726C58`, VMT slot `+0x124`. A scan of `AoWEPACK.dpl` finds
-the dword `0x55726C58` at exactly four addresses, all of them a `+0x124` slot:
-
-| class | VMT | `+0x124` |
-|---|---|---|
-| `TCombatObject` | `0x557158EC` | `0x55715A10` |
-| `TCombatUnit` | `0x55715A94` | `0x55715BB8` |
-| `TCombatWall` | `0x55715C40` | `0x55715D64` |
-| `TFastCombatUnit` | `0x5571D4BC` | `0x5571D5E0` |
-
-One body inside this DLL — so the single hook covers melee (normal / round / retaliation /
-free swing), ranged, breath, touch, every `TDamageCA` and spell damage path, self-destruct, Command
-CA damage, the Burning and Decay combat ticks, **and auto-resolve** (`TFastCombatUnit` overrides
-neither `ExecuteDamage` nor `GetAbilityOwner`). `AoW.exe` and `aowInt.dpl` hold no reference at all.
-
-### ⚠ `AoWTCPCK.dpl` **does** override `+0x124` — and a same-module scan cannot see it
-
-`AoWTC.TTacticalCombatUnit` (VMT `0x00412B4C`, instsize `0x68`) carries `+0x124 = 0x00420250`, its
-own `ExecuteDamage`:
-
-```
-00420250  push ebp / mov ebp,esp / add esp,-0x4c
-00420256  jmp  0x437FE0        <- build_facing_retal.py cave; stores [ebp-4]=eax, [ebp-8]=edx
-0042025D  push ebp / call 0x420048 / pop ecx
-00420264  mov  edx, [ebp-8]    ; the ORIGINAL damage, unmodified
-00420267  mov  eax, [ebp-4]    ; the object
-0042026A  call 0x40256C        ; -> AoWEPACK.dpl!AoWE.TCombatObject.ExecuteDamage  (the hook)
-```
-
-**Coverage is intact.** The override is a wrapper that delegates with the damage still in EDX, so
-the patched body runs on the tactical path too, and there is still no second binary to keep in
-lockstep — `0x0040256C` is the plain import thunk `FF 25 B8 E7 46 00` into `AoWEPACK.dpl`.
-
-⭐ **The reusable lesson: a cross-module override is invisible to a same-module dword scan.** The
-original survey searched `AoWEPACK.dpl` for the dword `0x55726C58` and could not have found this —
-AoWTCPCK's slot holds a *local* address. To find one, enumerate the other module's VMTs by their
-self-pointer at `VMT−0x40` and read the slot directly. Done here for all 78 AoWTCPCK VMTs:
-`TTacticalCombatUnit` is the only class occupying `+0x124`, and its `+0xB8` resolves to
-`AoWEPACK.dpl!AoWE.TCombatUnit.GetAbilityOwner` (not overridden either). ⚠ The `+0x124` hits at
-`0x00402124` in that scan are `HSEPack.dpl!HSEngine.TMultiHexMO.GetMostFrequentMapFieldTerrainType`
-— a different class family, correctly discarded.
-
-Vanilla bytes `53 56 57 55 8B DA` (`push ebx; push esi; push edi; push ebp; mov ebx,edx`) — six
-bytes to a clean boundary at `0x55726C5E` (`mov esi,eax`), replaced by `E9 rel32` + one `90`.
-**At entry EAX = the victim combat object, EDX = the requested damage.**
-
-### The cave — `0x55829000`, 58 bytes
-
-```asm
-push ebx / push esi / push edi / push ebp
-mov  ebx, edx                 ; the displaced prologue, verbatim
-test ebx, ebx
-jle  .out                     ; 0 damage (fully absorbed) leaves Panic alone
-push eax
-mov  ecx, [eax]
-call dword ptr [ecx+0xB8]     ; GetAbilityOwner -> EAX, nil for walls
-test eax, eax
-jz   .pop
-push eax
-mov  edx, 0x6C
-mov  ecx, [eax]
-call dword ptr [ecx+0x4C]     ; GetAbSet(0x6C) -> AL, presence pre-check
-test al, al
-pop  eax
-jz   .pop
-mov  edx, 0x6C
-mov  ecx, [eax]
-call dword ptr [ecx+0x98]     ; RemoveAbility
-.pop:
-pop  eax
-.out:
-jmp  0x55726C5E
-```
-
-Stack balanced on all four exits; `pop` does not touch flags; EBX carries the damage across the
-calls and all three callees preserve EBX/ESI/EDI/EBP under the Delphi convention. PIC: rel32 +
-register-indirect only, no absolute memory operand.
-
-⭐ **`TDurationAbility.CombatDone @0x55764E00` is the vanilla model, instruction for instruction** —
-`mov eax,<combat object>; mov edx,[eax]; call [edx+0xB8]` to reach the ability owner, then
-`mov edx,<id>; mov ecx,[eax]; call [ecx+0x98]` to remove. This cave is that plus two guards vanilla
-does not need in its own context. The precedent is not a distant one: `CombatDone` is **the routine
-that removes Panicked at battle end**, so the cave does the engine's own thing to the same ability
-id, only earlier.
-
-- **`GetAbilityOwner` (`+0xB8`), not `GetAbilityEnabled` (`+0xA8`).** `+0xA8` returns false both for
-  "disabled" and for "no owner", and the `+0xB0` follow-up is not nil-guarded. Testing `+0xB8`'s
-  result is also what makes walls safe with **no `IsClass`**: `TCombatObject.GetAbilityOwner
-  @0x557268D0` is `xor eax,eax / ret` and `TCombatWall` inherits it (live
-  `TCombatWall+0xB8 = 0x557268D0`). `TCombatUnit.GetAbilityOwner @0x55725000` is
-  `mov eax,[eax+0x4C] / ret`, which can itself be nil — hence the `test eax,eax`. The two `0x4C`s
-  in this feature cannot collide: `TCombatObject` has instsize `0x4C` (`[VMT−0x1C]`), so it has no
-  `+0x4C` *field* to misread, and the cave's `+0x4C` is a VMT slot on the **owner**.
-- **The `GetAbSet` (`+0x4C`) pre-check** exists for cost, not correctness. `ExecuteDamage` is the
-  hottest path in combat and also runs inside auto-resolve batch simulation.
-  ⚠ **The cost it avoids is an allocation, not a `Changed()` recompute** — `Changed()` would not
-  fire. `TAbilityOwner.RemoveAbility @0x5574F5EC` gates it on `Remove`'s result
-  (`5574F60E mov ebx,eax / test bl,bl / je 0x5574F61E`, skipping the `call [edx+0x90]`), and
-  `TDurationAbility.Remove @0x557650D8` returns 0 on the nil-data path (`0x55765119 xor ebx,ebx`).
-  What that path *does* still do is call `TAbility.SetAb(owner, 0x6C, 0)` @`0x5574E718` →
-  `TCustomAbilityList.SetAbSet @0x5574E0BC`, whose `id >= AbCount` arm (`cmp edx,[eax+0xC] / jae`)
-  falls through to `SetAbCount(0x6D)` @`0x5574E0F8` and grows the bitset — `System.@ReallocMem`
-  @`0x5574E138` plus a `@FillChar` zero-fill whenever the byte count moves. Without the pre-check
-  every unit in the game takes a bitset realloc on its first damaging hit.
-  `TCustomAbilityList.GetAbSet @0x5574E0E0` is `cmp edx,[eax+0xC]` / `bt [eax+8],edx` —
-  one virtual call, an id-indexed bitset, no allocation. Same predicate `TAbilityOwner
-  .TriggerCombatDone @0x5574FEC4` uses. `THero.GetAbSet @0x55788104` overrides it with a tail call
-  to the same body, so it stays **self-only** — correct, because `0x6C` can never come from an item.
-- **Removal primitive:** `owner->vmt[0x98](owner, 0x6C)` → `TAbstractUnit.RemoveAbility @0x5577F6EC`
-  → `TAbilityOwner.RemoveAbility @0x5574F5EC` → `TDurationAbility.Remove @0x557650D8` →
-  `RemoveAbilityData` → `Changed()`. Exactly what `THealingAbility.HealUnit @0x5576C41C` and
-  `TRemedy.ExecuteSpell` already do to `0x6C`. **That chain calls `Changed()` itself, so there is no
-  `build_debuffcache.py`-style stat-cache follow-up to add.** Safe when the unit is not panicked:
-  `Remove` handles `data == nil`, returns false, `Changed()` is skipped. `THero` does not override
-  `+0x98` (live `THero+0x98 = 0x5577F6EC`, same as `TUnit`).
-  ⚠ **`+0x98` on a `TCombatObject` is `GetExperience @0x55726894`** — you must go through
-  `GetAbilityOwner` first, and getting it backwards is silent.
-
-### Ordering — already correct, and a discriminator would be wrong
-
-Live-verified in `TStrikeCA.Execute`: `call [ebp+0x108]` (DoDamage → ExecuteDamage) at `0x55766769`
-runs before the Panicked grant in the same function — **136 bytes** to the `mov edx,0x6C`
-@`0x557667F1`, **151 bytes** to the `call [ecx+0xD0]` @`0x55766800` that applies it.
-The hook therefore fires strictly before the grant, and Cause
-Fear works unchanged. Multi-strike rounds are self-consistent: strike 2's damage clears strike 1's
-grant, then re-grants. Both Terror CAs (`0x557F990C`, `0x557F977C`) apply `0x6C` and deal no damage
-in the same CA. **Do not add an exemption for the applying strike** — unnecessary, and it would
-break the "damage clears it" rule for the second strike of a Cause Fear round.
-
-### Site choice: entry, not the tail
-
-The alternative site is `0x55726CCF` (`8B C5 5D 5F 5E`, exactly 5 bytes, reloc-free, ESI = object,
-EBP = post-clamp effective damage). Both sites sit in the same function body, so **coverage does not
-discriminate between them** — the AoWTCPCK wrapper above delegates into the whole of it either way.
-The choice turns on object lifetime alone. The tail is **not used**, because it runs after the
-lethal-blow `DestroyObject` call at `0x55726CC9`, where `GetAbilityOwner` can hand back a detached
-pointer. At the entry site the object is alive by construction, and the `Changed()` lands before
-`SetHitPoints` rather than after `DestroyObject`.
-
-Re-entrancy checked before finalising: `TUnit.Changed @0x55782B34` is `TAbstractUnit.Changed` plus
-four `GetAbXxxAll` aggregations into `[unit+0x44..0x47]`; `TAbstractUnit.Changed @0x55780FA8` is
-morale/offensive/defensive/enchanted recompute plus a `TAoWHSMap.UnitChanged` notify-event;
-`THero.Changed @0x55786BDC` adds only `THeroControl.HeroChanged`. Nothing in either re-enters
-`TCombatObject`.
-
-### ⚠ Forward hazards
-
-- **Coupled feature: `build_panic_nomelee.py`** (previous section). Independent hooks, independent
-  caves (`0x55828000`/`0x55828040` here, `0x00438300`..`0x004383C0` in AoWTCPCK.dpl), independent
-  `--undo`s. Deliberately **not** merged, on feature grounds rather than code grounds: that script
-  *gates* permission predicates (each cave picks one of two branch targets in a "may I initiate?"
-  test), this one *removes* the status as a side effect of a damage path. They are separately tunable
-  — no-melee makes Panic matter, clear-on-damage makes it short, and either is wanted without the
-  other — so each needs its own `--undo` and its own in-game checklist. Reverting either leaves the
-  other working.
-- **`build_burning_sailing.py` owns `0x55726C66`** inside this same function (`cmp ebx,0x32` →
-  `0x7F`, the damage-assert ceiling), twelve bytes past the hook window. Untouched here, but any
-  future widening of this hook past six bytes would eat it.
-- ⚠ **`build_facing_retal.py` owns `0x00420256 → 0x00437FE0`** — inside
-  `AoWTC.TTacticalCombatUnit.ExecuteDamage`, the AoWTCPCK wrapper documented above. Anything that
-  rewrites that wrapper interacts with that script. This feature writes nothing in AoWTCPCK.dpl and
-  only depends on the wrapper continuing to delegate with the damage in EDX.
-- ⚠ **Do not relocate this hook to `0x55726CA8`.** It sits directly on the `.reloc` entry at
-  `0x55726CA9`; the loader would add the rebase delta into the `E9` displacement. `.reloc` entries
-  in this function: `0x55726C34`, `0x55726C6F`, `0x55726C74`, `0x55726CA9` — the six-byte window at
-  `0x55726C58` is clear, and the script re-scans on every run.
-
-RNG: no draw added, none inherited. `ExecuteDamage`, `GetAbilityOwner`, `GetAbSet`, `RemoveAbility`,
-`Remove`, `RemoveAbilityData` and `Changed` are in neither the SYNC nor the RAW list;
-`rng_audit.py --owners` after apply lists no site in `0x55829xxx`.
-
-### Revert
-
-```bash
-python "Modding Resources/build_scripts/build_panic_cleardamage.py" --undo
-```
-
-Restores the six vanilla bytes at `0x55726C58` and zeroes the whole `0x55829000`–`0x558290FF`
-reservation; touches no backup. Round-tripped on a scratch copy 2026-09-09 — both regions come back
-byte-identical to `AoWEPACK_original_backup.dpl`.
-
-### In-game checklist
-
-1. **⭐ Panic a melee unit with Cause Fear, then shoot it once with an archer** — the Panicked icon
-   disappears and it attacks normally next turn. This is the reported bug.
-2. Cause Fear still panics — the target is Panicked *after* the hit resolves, not cancelled by its
-   own damage. Test on **a unit and a hero**.
-3. A two-strike Cause Fear unit: the target is still Panicked after the full round.
-4. Terror (the spell) still panics an undamaged stack; panic ends on the first hit any of them takes.
-5. **⭐ A lethal blow that also clears Panic** — bring a panicked unit to 1–2 HP and finish it with
-   one big hit. *Right looks like:* normal death animation, no access violation, no unit vanishing
-   from the wrong side, combat continues. **Why it is on the list:** `TAbstractUnit.RemoveAbility
-   @0x5577F6EC` calls `AddRef` (`[vmt+0x28]`) then `Release` (`[vmt+0x2C]`), and
-   `TAbstractUnit.Release @0x5577EBCC` destroys the object at zero refcount. Theory — inert, because
-   an in-combat unit always holds a positive refcount, and vanilla makes the identical call from
-   `TDurationAbility.CombatDone` and `THealingAbility.HealUnit`. Could not be closed statically.
-6. **`Changed()` notify subscribers** — hit a panicked unit repeatedly and watch the tactical unit
-   panel. *Right looks like:* no flicker, no stall, no stale value. `TAoWHSMap.UnitChanged` fires
-   `TriggerNotifyEvents` on the list at `[map+0x208]`, whose handlers register at runtime and cannot
-   be enumerated from the file.
-7. A panicked unit that is also Burning loses Panic **when its Burning tick lands, and not when it
-   misses** — statically confirmed as a design consequence (see below); confirm it is wanted.
-8. Retaliation unaffected — attacking a panicked unit still draws its normal retaliation strikes.
-9. Auto-resolve completes, no crash, no assert dialog, with Cause Fear and Terror on both sides.
-10. Siege a city and hit walls — no crash, no "Invalid Damage Value" assert.
-11. After the battle, no unit carries a stuck Panicked icon on the strategic map.
-12. No regression when nobody is panicked; turn and auto-resolve speed unchanged.
-13. Healing and Remedy still clear Panic.
-
-### Closed statically — the Burning tick routes through the hook
-
-`TBurningAbility` overrides `+0xF8` (`NewCombatTurn`) to `0x557BA3D4`, which after a `HitRole` at
-`0x557BA46B` jumps into `build_burning_sailing.py`'s cave (`0x557BA479 jmp 0x5582E000`), ending
-`0x5582E02F call dword ptr [ecx+0x124]` — this feature's slot. **So a landed Burning tick clears
-Panic and a missed one does not**, which is the same rule as every other damage source. It stays in
-the checklist only as "confirm this is wanted", not as an open question about the code path.
-
-### Not done, deliberately
-
-- **No ranged gate added to `build_panic_nomelee.py`** — out of scope for this run, and largely moot
-  now (see that section's scope item 5).
-- **`Release/Ability.pfs` record 118 ("Panicked") text not touched** — out of scope for this run. It
-  still lacks both the no-melee restriction and the cleared-by-damage note.
+Revert: `build_panic_cleardamage.py --undo` restores the VMT slot and zeroes `0x55829000`–`0x558291FF`.
 
 ---
 
@@ -2092,6 +1982,22 @@ to strip your own buffs from it.** Verified in both execution paths.
 **Once per turn** via `SetEnabled`; `NewTurn` re-enables. The separate known bug that an item-granted
 Dispel Magic is infinitely usable (one of only two abilities whose `SetEnabled` writes to the unit's own
 record) stands unchanged, recorded elsewhere.
+
+### Touching an enemy in manual combat (`build_dispel_touch.py`, 2026-11-03)
+
+Vanilla: on an enemy, `TDispelMagicAbility.CreateCA` rolls `TTouchAbility.CombatTouchRole`, and
+Dispel Magic's touch attack is `TTouchAbility.GetTouchAttack`'s −10, which `CombatTouchRole` treats as
+a miss. So every manual-combat Dispel on an enemy dispelled nothing and drew the enemy's strike back,
+and `build_command_bond.py`'s thrall roll was cleared with it. Auto-combat's executor makes no touch
+roll and always lands.
+
+Owner's ruling 2026-11-03: for Dispel Magic the −10 skips the RES stage, so the touch lands when its
+ATK-vs-DEF roll hits; then each enchantment rolls as above. The battle-odds and strategic-estimate
+functions give the hit probability alone. Other abilities keep −10 as a miss (evil Turn Undead's
+hidden controller `0x88` depends on it). Auto-combat is unchanged. Three 5-byte hooks after
+`build_command_resroll.py`'s GetTouchAttack retargets, cave slot `0x558D1500`; addresses in the script.
+
+Unproven risk: the battle AI now sees non-zero odds for Dispel on an enemy.
 
 ### AS BUILT — cap III → V
 
@@ -2303,7 +2209,7 @@ Five source records, kept as five distinct sections because they are five distin
 duplicates of each other: **A** is the original investigation (three features, one of which stayed
 speculative); **B** is the root-cause analysis and fix for a data-loss bug found along the way; **C** is
 the as-built 4-level ability plus an aura-refresh fix; **D** is a later feature (Leadership IV grants
-Fearless) built on top of C's aura machinery; **E** makes the aura skip its own holder. All addresses are `AoWEPACK.dpl` preferred-base VAs
+Fearless) built on top of C's aura machinery; **E** makes the aura skip its own holder; **F** and **G** are two vanilla defects a received level exposed (Remove underflow, the level-up dialog's offered name). All addresses are `AoWEPACK.dpl` preferred-base VAs
 (base `0x55700000`); every cave below is position-independent. Leadership ability id `0x2E`.
 
 ### A. Origin investigation — three features
@@ -2533,12 +2439,10 @@ Both scripts derive the three addresses the same way, so either apply order work
 either is idempotent — verified: two consecutive `build_herodlg_columns.py --apply` runs over an
 installed gate produced byte-identical exes.
 
-**The AI is unaffected and that is structural, not incidental.** `THero.ValidateHeroUpgrade @0x55787D54`
-calls `ExecuteUpgradeHeroAI @0x55787A24` directly when `player[+0xA7] != 0`, never touching the dialog,
-so an AI hero still picks from all 103. Filtering the AI too would be a **second patch in
-`AoWEPACK.dpl`** — and that path *is* in the SYNC list (`0x55787C35 → call 0x5577827C`, feeding
-`RandomChanceItemB` at `0x55787C46`), so it would need the synced generator or this same hash. Out of
-scope.
+**The AI never sees this gate.** `THero.ValidateHeroUpgrade @0x55787D54` calls the AI routine
+directly when `player[+0xA7] != 0`, never touching the dialog. Since 2026-12-16 that routine is
+`build_ai_levelup_split.py`'s `C_AI` (`01-combat-maths.md` §5, "Two pools"), which weights each
+ability by the same race table (pct 0 → never) with the synced generator.
 
 **Multi-level catch-up is already resolved:** `ValidateHeroUpgrade` sets the level cache straight to the
 final level and emits **one** `THeroUpgradeEventLog` carrying `(oldLevel, newLevel)`. A hero gaining
@@ -3138,13 +3042,20 @@ silently drop every follower out of the Fearless stack, and the leader itself no
 `max2` rather than IV. His motivations do not transfer either: our `CanExpand @0x557663A8` and
 `GetInherent @0x55766384` already read `[record+0x0C]` directly, so the hero level-up cap never saw a
 borrowed level, and `build_leadership_fix.py` already routes the grant comparison through
-`GetInherentLevel`. Consequence kept knowingly: the map editor's ability list still shows a
+`GetInherentLevel`. (The offered *name* did see it, through `ExpandName`; §G fixes that there
+rather than in `GetLevel`.) Consequence kept knowingly: the map editor's ability list still shows a
 follower's effective level, as it did in vanilla. His caves (`0x55815D00`) are not reused — his
 addresses are picked against his own build and have collided with live Ziggurat code before.
 
 **Coupled text, all updated 2026-09-16:** `Ability.pfs` record 56 tag 5 (via `build_pfs_typos.py`, a
 re-tuned row with a tuple `old`) and four hand-written passages in `build_ziggurat_manual.py` (the
 design bullet, the ability bullet, `HERO_CHASSIS_LEAD` and `HERO_NOTE_FIX`).
+
+On 2026-12-16 the card gained the hero battle-XP sentence (`build_hero_battle_xp.py`, `Ability.pfs`
+record 56): "Other units in the stack gain +1 Attack and +1 Defense per level. The hero also gains
+25% of their side's battle XP per Leadership level." ("in the party" since 2026-12-17,
+`build_card_texts_2026_12_17.py`.) The four manual passages still carry the
+2026-09-16 wording.
 
 **Checked without the game:** all four sites read their originals pre-write and the patch bytes
 after; caves verified all-zero before writing and the `0x5584A288..0x5584A400` growth zone asserted
@@ -3190,6 +3101,47 @@ Leadership is 254/252/250, and their stacks' units borrow it.
   release. Unproven in game: the heal on a real load of the affected PBEM (not loaded here, since a
   second load of a live PBEM file is broadcast to every player).
 
+### G. The level-up dialog names the next level from the hero's own level (`build_expandname_inherent.py`, 2026-12-05)
+
+Owner's report: a hero with no Leadership of his own, in a stack with another unit's Leadership I
+aura, was offered "Leadership II" in the Upgrade Hero dialog; Add gave him Leadership I.
+
+- **Vanilla defect, exposed by `build_leadership4.py`.** `TMultiLevelAbility.ExpandName
+  @0x557652BC` (VMT `+0xCC`, the offer list's label) is `GetLevelName(GetLevel(owner) + 1)`,
+  dispatching `GetLevel` through VMT `+0x70`. Its siblings dispatch `+0x94` `GetInherentLevel`:
+  `ExpandCost @0x557652E4` (`cost[own + 1]`), `GetSkillPoints @0x55765348` (sum of
+  `cost[1..own]`), `CanExpand`; and `Expand @0x55765378` increments `[rec+0x0C]`.
+  `TLeadershipAbility.GetLevel` is `max(own, received)`, so a hero with own level K in an aura of
+  level N > K was offered "Leadership N+1" and got K+1. Vanilla's Leadership had one level and a
+  `GetLevelName` that ignored the level.
+- **Price.** The cost shown and the cost charged were already the own level's next grade. Every
+  Leadership grade costs 10, so the figure in the report was right under either reading.
+- **Scope.** Six classes point `+0xCC` at this function: `TMultiLevelAbility`, `TTransport`,
+  `TLeadership`, `TSpellCasting`, `TVision`, `TMarksmanship`. Only Leadership's `+0x70` differs
+  from `+0x94`; for the other five the two slots hold two functions with one body
+  (`[rec+0x0C]`). Turn Undead and Dispel Magic have their own `ExpandName` over their own
+  `GetLevel`, which reads the owner's record or bit only (`+0x70` = `+0x94` since
+  `build_inherent_level_fix.py`). `TAbilityOwner.GetAbilityData @0x5574F1C4` walks the owner's
+  own record list, so a worn item's level reaches none of them. Leadership was the only ability
+  misnamed.
+- **Fix.** The function is rewritten in place: 37 B up to and including its `ret`, `call
+  [ecx+0x94]` for `call [ecx+0x70]`; the three pad bytes after it stay. The longer call fits
+  because the vanilla body carries three redundant register moves and a `push esi`. No cave, no
+  absolute operand, no `.reloc` entry in the extent. The script aborts when the set of classes
+  sharing the function, their `+0x70`/`+0x94` slots, or the equality of the two base getters
+  changes.
+- **Callers**, both through VMT `+0xCC`: `cave_fill` in the level-up dialog
+  (`build_herodlg_columns.py`) and the editor's ability list (`build_deved_medalfilter.py`, whose
+  owners are library sets with no received level). The label is display only and is not sent to
+  other players.
+- **Tested in a hidden copy, 2026-12-05** (a reported bug, so this feature was tested): in
+  `Test 2.hsm` the hero Freya was moved into a stack of Dwarves, one of which had been given
+  Leadership I through `Expand`; her record read own 0, received 1. With the old bytes in memory
+  her dialog offered "Leadership II" at 10, as in the report. With the fix: "Leadership I" at 10;
+  Add took her from 24 to 14 points, listed "Leadership I (+I received)" and changed the offer to
+  "Leadership II" at 10; Done left her own level at 1.
+- Revert: `--undo` restores the 37 vanilla bytes (round trip byte-identical 2026-12-05).
+
 ---
 
 ## An aura whose owner is missing no longer freezes its army — 🔨 APPLIED, UNTESTED (2026-09-25)
@@ -3209,6 +3161,52 @@ Leadership is 254/252/250, and their stacks' units borrow it.
 **In-game checklist:** Leadership auras still apply to the stack (the unit card shows the bonus),
 and armies with Leadership heroes still move normally.
 
+## Transport — a flying or floating carrier's passengers are unharmed by the ground hazards
+
+**Owner's ruling 2026-12-15:** "Floating and flying transports should exempt passengers from the
+ground-based hazards." `build_transport_hazards.py` · `AoWEPACK.dpl` · slot `0x5584C800`–`0x5584C87F`.
+
+**The hazards.** Holy Ground (`THolyGround.TriggerArmyDamage 0x557C7E18`, `CanDoDamage 0x557C80EC`),
+Unholy Ground (`TUnHolyGround`, `0x557C8FA4` / `0x557C9278`) and Poison Plants (`TPoisonPlant`,
+`0x557C4044` / `0x557C3FEC`) each test every unit of the army twice, with the same 15 bytes: `mov edx,1
+/ mov eax,unit / call [ecx+148h]`, which is `GetAbilityEnabled(unit, Flying)` — the unit's own
+ability. A flying unit is never burned (vanilla's rule; Spectral Wings counts as Flying). A stack is
+burned each time it is moved onto the hex and again at the start of each of its owner's turns; the
+spell needs a hex with no army and no structure. The damage and what resists it: `01-combat-maths.md`
+§7.
+
+**Why the passengers burned.** An army is one flat list; a transporter holds no pointer to its cargo.
+The engine moves a stack as its carrier everywhere — `TArmy.Moves`, `TArmy.MoveTypes` and
+`TArmy.ValidTerrain` hand the whole stack to `TArmy.Transporter 0x5578E00C`, its first unit with
+Transport on the type's base owner — but the gate read each unit's own abilities. Floating (`0x3B`)
+never passed the gate either, so the Aether Barge burned.
+
+**The fix.** At the six gates (`0x557C7F3B`, `0x557C90A8`, `0x557C414E` in the damage passes;
+`0x557C8142`, `0x557C92CE`, `0x557C4019` in `CanDoDamage`) the 15 bytes become `push <army> / mov
+eax,<unit> / call zig_hazard_gate`, in place. `zig_hazard_gate` (84 B) answers yes when the unit's
+Flying is enabled, or else the army's carrier exists and its Flying or Floating is enabled.
+
+**In play.** The carrier and every unit in its stack take no damage and no status, no event-log line
+is written, and the path finder and the AI route the stack through; Warp Party and Tornado may
+target the hex. The carriers this reaches are Air Galley, Dwarven Balloon and Guild Zeppelin (Flying)
+and Aether Barge (Floating).
+
+**Unchanged.** A carrier that walks, tunnels, swims or sails (Supply Caravan, Sandworm, Giant Frog,
+the ships); a floating unit that is not the carrier (Beholder, Djinn, Spirit Puppet, Shadow,
+Incarnate, Fire Elemental, Fire Sprite), alone or riding something else; Wind Walking (`0xA5`), which
+`GetAbilityEnabled` does not count as Flying; Poison Plants' refusal of a warp-in, which reads the
+army's Poison Immunity. Fire, storms, clouds, Town Quake and Vortex have no flier gate.
+
+**Couplings.** `build_ground_debuffs.py` hooks `0x557C7F9E` / `0x557C910B` in the same two functions
+(other bytes; no undo order). The spell cards (`build_pfs_typos.py`, `Spells.pfs` 23 and 24) name
+who suffers — non-good units, non-evil units — and not who is spared.
+
+**Undo:** `python build_scripts/build_transport_hazards.py --undo`.
+
+Not tested in game: `zig_hazard_gate` ran under unicorn against a model of the rule
+(`build_transport_hazards.py --emulate`, 17 cases, stack and preserved registers checked), and the
+game launches; no stack has landed on a hazard in play.
+
 ## Open items
 
 - **Wall Crushing in auto-combat: one unreproduced crash (owner, 2026-10-10).** A `TArmyMoveTE`
@@ -3226,7 +3224,7 @@ and armies with Leadership heroes still move normally.
   `[x] cave zone 5580E2A0 not free` against **its own installed patch** — a keystone encoding
   difference: the script's re-verification pass assembles `shr eax,1` as 2 bytes, but the actually
   installed cave (from an earlier re-tune of the DAM formula) has it as 3 bytes, so the byte-for-byte
-  comparison fails even though the feature is applied and correct. **Feature A (0.5×level×casterRES) is
+  comparison fails even though the feature is applied and correct. **Feature A (RES-scaled damage) is
   confirmed working in-game (2026-07-16) — this is a verifier defect, not a feature regression.** The
   script does carry a `_variants()` fallback that tries several `(round, shift, scaled)` encodings
   precisely to absorb this class of difference, but it does not currently cover the exact installed
@@ -3238,9 +3236,9 @@ and armies with Leadership heroes still move normally.
 - The Command-abilities cross-battle nerf remains unbuilt (SPECULATIVE); if it is ever built, it must
   walk the same 4-entry `CommandAbilityIDs` array the Turn Undead evil-command feature installed at
   `0x5583225C`, not the vanilla 3-entry `0x558E84E4`, or it will silently ignore the new controller id.
-- Vision, Dispel Magic and the Leadership-4 ability all deliberately avoid rescaling installed unit/hero
-  data to match their new ceilings (author decisions in each case) — if that policy is ever revisited,
-  it touches three independent `.pfs`/DLL surfaces, not one.
+- Dispel Magic and the Leadership-4 ability deliberately avoid rescaling installed unit/hero data to
+  match their new ceilings (author decisions in each case). Vision's unit data was re-graded
+  2026-11-05 (`build_vision_levels.py`); its hero and item data was not.
 - Whether `AoWDevEd.exe` shares any of the per-binary call paths touched in this file (Turn Undead,
   debuff cache) has been flagged as unverified in each case, never checked — per the project's
   per-binary rule, do not assume it does or doesn't.

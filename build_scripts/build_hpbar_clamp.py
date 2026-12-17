@@ -64,6 +64,7 @@ AoW binaries first). Backup AoWEPACK.dpl.pre-hpbarclamp.
 import os, shutil, struct, sys
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -161,7 +162,7 @@ def main():
         data[o:o + len(new)] = new
         print(f"[w ] {va:08X} {desc}")
     try:
-        open(DLL, "wb").write(bytes(data))
+        write_atomic(DLL, bytes(data))
     except PermissionError:
         sys.exit("[x] AoWEPACK.dpl is LOCKED -- close AoW.exe / AoWCompat.exe / AoWDevEd.exe.")
     chk = open(DLL, "rb").read()

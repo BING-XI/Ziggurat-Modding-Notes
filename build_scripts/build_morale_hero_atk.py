@@ -39,6 +39,11 @@ WHAT IT DOES. One 5-byte hook plus one cave, both in `AoWEPACK.dpl`.
                     0x55810000 that no script under build_scripts/ mentions by address.
                     ⚠ A zero run is not a reservation -- so --undo
                     zeroes only the exact length this script emitted, never the whole run.
+                    The run is shared now: `build_abilityte_itemgrant.py` has its cave at
+                    0x55818240, directly above this script's 0x40-byte slot. The environment
+                    check therefore covers the slot and the run BELOW it, never the run above.
+                    (Until 2026-12-13 it tested the whole run, which refused every re-tune once
+                    that neighbour existed.)
 
 REGISTER STATE at the hook (read out of the function, not assumed):
   ebp = the THero          (set by `mov ebp,eax` @0x55788365, callee-saved thereafter)
@@ -50,8 +55,17 @@ free to clobber it. The cave pushes nothing, so [esp] still addresses the scratc
 
 LADDER -- identical to the unit cave @0x5580C0FC, deliberately including its BONUSES at the
 top. Bands are the raw morale thresholds, not the 0..4 index:
-      < 0x15  -4      < 0x29  -2      < 0x3d   0      < 0x51  +2      else  +4
-Applied BEFORE the [0,40] clamp, matching the unit path exactly.
+      < 0x15  -4      < 0x29  -2      < 0x3d   0      < 0x51  +1      else  +2
+Applied BEFORE the [0,40] clamp, matching the unit path exactly. Until 2026-12-13 Good and
+High gave +2 / +4, the doubled pre-scale ladder; the owner then put both ladders on the same
+five figures as the Resistance table.
+
+RE-TUNING. `LADDER` lists every BANDS this cave has held, oldest first, target last (the model
+of `build_morale_scale.py`). Verify-before-write accepts the vanilla bytes, the target cave or
+the cave of any earlier ladder entry; `--apply` then rewrites the cave in place, clearing the
+old cave's extent first, so a re-tune never needs a revert. Append a tuple whenever the tuning
+changes. The 2026-12-13 re-tune kept the cave at 48 bytes, so nothing after it moved. The unit
+rungs live in `build_morale_scale.py` and move only by hand: keep the two in step.
 
 POSITION INDEPENDENCE. The DPL never loads at its preferred base. The cave uses only
 register-relative operands ([ebp+0x26], [esp]) and one rel32 jump back into the host; the
@@ -61,7 +75,7 @@ entry, and none of the displaced bytes carries one (asserted on every run).
 USAGE
     python build_scripts/build_morale_hero_atk.py            verify / dry run (writes nothing)
     python build_scripts/build_morale_hero_atk.py --dis      dry run + disassemble the cave
-    python build_scripts/build_morale_hero_atk.py --apply    install
+    python build_scripts/build_morale_hero_atk.py --apply    install, or re-tune the cave in place
     python build_scripts/build_morale_hero_atk.py --undo     surgical revert (no backup touched)
 """
 import argparse
@@ -72,7 +86,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from build_statdouble import kill_aow, pe_sections, va2off  # noqa: E402
+from build_statdouble import pe_sections, va2off  # noqa: E402
+from aowepack_patch import kill_aow, write_atomic  # noqa: E402  cross-platform; build_statdouble's is taskkill-only
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(os.path.join(HERE, "..", ".."))
 BACKUP_DIR = os.path.join(GAME, "backups")   # rule 2026-09-03: snapshots live here, never the game root
@@ -90,11 +105,22 @@ CAVE_MAX = 0x40                           # reserved; the emitted length is what
 
 FREE_RUN = (0x5581817B, 0x55820000)       # the zero run the cave is allocated from
 
-# Same five bands as the unit cave at 0x5580C0FC.
-BANDS = ((0x15, -4), (0x29, -2), (0x3D, 0), (0x51, +2), (None, +4))
+# Same five bands as the unit cave at 0x5580C0FC, as (upper threshold, ATK) on the raw morale
+# value. LADDER lists every BANDS this cave has held, oldest first, target last: the doubled
+# pre-scale ladder until 2026-12-13, then the owner's re-tune to the Resistance table's figures.
+LADDER = (
+    ((0x15, -4), (0x29, -2), (0x3D, 0), (0x51, +2), (None, +4)),
+    ((0x15, -4), (0x29, -2), (0x3D, 0), (0x51, +1), (None, +2)),
+)
+BANDS = LADDER[-1]
 
 
-def cave_asm():
+def _adj(v):
+    """One two-byte rung: `add al,N`, or `sub al,N` for a negative band."""
+    return "add   al, %d" % v if v >= 0 else "sub   al, %d" % -v
+
+
+def cave_asm(bands):
     """Emit the cave source. Kept as one string so --dis shows exactly what is assembled."""
     return """
         add   al, dl
@@ -107,25 +133,25 @@ def cave_asm():
         jl    done
         cmp   edx, 0x51
         jl    band_good
-        add   al, 4
+        %s
         jmp   done
     band_terrible:
-        sub   al, 4
+        %s
         jmp   done
     band_poor:
-        sub   al, 2
+        %s
         jmp   done
     band_good:
-        add   al, 2
+        %s
     done:
         mov   byte ptr [esp], al
-    """
+    """ % (_adj(bands[4][1]), _adj(bands[0][1]), _adj(bands[1][1]), _adj(bands[3][1]))
 
 
-def assemble():
+def assemble(bands=BANDS):
     from keystone import Ks, KS_ARCH_X86, KS_MODE_32
     ks = Ks(KS_ARCH_X86, KS_MODE_32)
-    body, _ = ks.asm(cave_asm(), CAVE_VA)
+    body, _ = ks.asm(cave_asm(bands), CAVE_VA)
     body = bytes(body)
     # tail: jmp back into the host, rel32 from the end of the cave body
     tail_va = CAVE_VA + len(body)
@@ -168,23 +194,27 @@ def reloc_vas(d):
     return out
 
 
-def check_environment(d):
-    """Everything that must be true before this feature may be written."""
+def check_environment(d, have):
+    """Everything that must be true before this feature may be written. `have` is the cave on
+    disk -- None from vanilla, or the cave of an earlier ladder entry that is being re-tuned."""
     ho = va2off(d, HOOK_VA)
     co = va2off(d, CAVE_VA)
     if ho is None or co is None:
         sys.exit("hook or cave VA does not map into the file")
 
-    # the free run the cave sits in must still be zero end to end, minus our own cave
-    fo, fe = va2off(d, FREE_RUN[0]), va2off(d, FREE_RUN[1])
-    run = bytearray(d[fo:fe])
-    _, cave = assemble()
-    rel = co - fo
-    run[rel:rel + len(cave)] = b"\x00" * len(cave)
-    if any(run):
-        first = next(i for i, b in enumerate(run) if b)
-        sys.exit("free run no longer clear: first foreign byte at 0x%08X -- another feature "
-                 "has taken this zone, pick a new CAVE_VA" % (FREE_RUN[0] + first))
+    # Our 0x40-byte slot must hold nothing but the cave that is already ours, and the run BELOW
+    # it must still be zero. Not the run above: build_abilityte_itemgrant.py's cave sits at
+    # 0x55818240, right on top of this slot (see the docstring).
+    fo = va2off(d, FREE_RUN[0])
+    slot = bytearray(d[co:co + CAVE_MAX])
+    if have is not None:
+        slot[0:len(have)] = b"\x00" * len(have)
+    below = next((i for i, b in enumerate(d[fo:co]) if b), None)
+    stray = next((i for i, b in enumerate(slot) if b), None)
+    if below is not None or stray is not None:
+        sys.exit("cave zone no longer clear: first foreign byte at 0x%08X -- another feature "
+                 "has taken this zone, pick a new CAVE_VA"
+                 % (FREE_RUN[0] + below if below is not None else CAVE_VA + stray))
 
     # the displaced run must carry no relocation
     rl = reloc_vas(d)
@@ -196,14 +226,32 @@ def check_environment(d):
 
 
 def state(d):
+    """-> (name, cave on disk). name: VANILLA, APPLIED (the target ladder), OLDER (an earlier
+    ladder entry, ready to be re-tuned in place) or FOREIGN. The cave is None when none is."""
     ho, co = va2off(d, HOOK_VA), va2off(d, CAVE_VA)
     hook, cave = assemble()
     cur = bytes(d[ho:ho + len(HOOK_ORIG)])
-    if cur == HOOK_ORIG and not any(d[co:co + len(cave)]):
-        return "VANILLA"
-    if cur == hook and bytes(d[co:co + len(cave)]) == cave:
-        return "APPLIED"
-    return "FOREIGN"
+    if cur == HOOK_ORIG and not any(d[co:co + CAVE_MAX]):
+        return "VANILLA", None
+    if cur != hook:
+        return "FOREIGN", None
+    if bytes(d[co:co + len(cave)]) == cave and not any(d[co + len(cave):co + CAVE_MAX]):
+        return "APPLIED", cave
+    for bands in LADDER:
+        old = assemble(bands)[1]
+        if bytes(d[co:co + len(old)]) == old:
+            return "OLDER", old
+    return "FOREIGN", None
+
+
+def describe(st, have):
+    if st == "OLDER":
+        bands = next(b for b in LADDER if assemble(b)[1] == have)
+        return ("OLDER -- installed: %s; --apply re-tunes the cave in place"
+                % " ".join("<0x%02X:%+d" % (t, v) if t else "else:%+d" % v for t, v in bands))
+    return {"VANILLA": "VANILLA -- original code, slot clear",
+            "APPLIED": "APPLIED -- the target ladder is installed",
+            "FOREIGN": "FOREIGN -- the hook site or cave holds bytes this script did not write"}[st]
 
 
 def main():
@@ -218,7 +266,7 @@ def main():
 
     d = bytearray(open(TARGET, "rb").read())
     hook, cave = assemble()
-    st = state(d)
+    st, have = state(d)
 
     # the hook site must be vanilla code -- proves no other feature owns it
     po = va2off(d, HOOK_VA)
@@ -231,7 +279,7 @@ def main():
     print("  cave  0x%08X  %d bytes emitted of %d reserved" % (CAVE_VA, len(cave), CAVE_MAX))
     print("  ladder %s  (raw morale thresholds, same as the unit cave @0x5580C0FC)"
           % " ".join("<0x%02X:%+d" % (t, v) if t else "else:%+d" % v for t, v in BANDS))
-    print("\n  state: %s\n" % st)
+    print("\n  state: %s\n" % describe(st, have))
 
     if a.dis:
         print("  cave disassembly (assembled at 0x%08X):" % CAVE_VA)
@@ -242,18 +290,19 @@ def main():
         if st == "VANILLA":
             print("  already vanilla -- nothing to do.")
             return
-        if st != "APPLIED":
+        if st == "FOREIGN":
             sys.exit("state is FOREIGN -- refusing to undo bytes this script did not write")
         kill_aow()
         ho, co = va2off(d, HOOK_VA), va2off(d, CAVE_VA)
         d[ho:ho + len(HOOK_ORIG)] = HOOK_ORIG
-        d[co:co + len(cave)] = b"\x00" * len(cave)   # only our own emitted length
-        open(TARGET, "wb").write(bytes(d))
-        print("  reverted: hook restored, %d cave bytes zeroed. No backup touched." % len(cave))
+        d[co:co + len(have)] = b"\x00" * len(have)   # only our own emitted length
+        write_atomic(TARGET, bytes(d))
+        print("  reverted: hook restored, %d cave bytes zeroed. No backup touched." % len(have))
         return
 
     if not a.apply:
-        print("(dry run -- nothing written.  --apply to patch, --undo to revert)")
+        print("(dry run -- nothing written.  --apply to %s, --undo to revert)"
+              % ("re-tune in place" if st == "OLDER" else "patch"))
         return
 
     if st == "APPLIED":
@@ -263,22 +312,24 @@ def main():
         sys.exit("state is FOREIGN -- the hook site or cave holds bytes this script did not "
                  "write. Refusing to overwrite.")
 
-    ho, co = check_environment(d)
+    ho, co = check_environment(d, have)
     kill_aow()
     if not os.path.exists(BACKUP):
         os.makedirs(BACKUP_DIR, exist_ok=True)
         shutil.copy2(TARGET, BACKUP)
         print("  backup -> %s" % os.path.basename(BACKUP))
     d[ho:ho + len(hook)] = hook
+    d[co:co + CAVE_MAX] = b"\x00" * CAVE_MAX         # an older, longer cave leaves no tail
     d[co:co + len(cave)] = cave
-    open(TARGET, "wb").write(bytes(d))
-    print("  applied: hook + %d-byte cave written." % len(cave))
-    print("\n  NEEDS THE USER'S IN-GAME TEST -- nothing here is confirmed:")
-    print("    1. a hero at High morale (81+) shows Attack +4 over its unmodified value")
-    print("    2. a hero at Terrible morale (<21) shows -4, and never below 0")
-    print("    3. a hero at Okay morale (41-60) is unchanged")
-    print("    4. units are unaffected by this change (their ladder is a separate cave)")
-    print("    5. the hero level-up dialog and the unit card agree on the number")
+    write_atomic(TARGET, bytes(d))
+    if st == "OLDER":
+        print("  re-tuned in place: %d-byte cave replaced by %d bytes; the hook did not move."
+              % (len(have), len(cave)))
+    else:
+        print("  applied: hook + %d-byte cave written." % len(cave))
+    print("\n  Not tested in game (CLAUDE.md, Testing: the launch to the main menu is the only test).")
+    print("  Unproven: the ladder is read through THero.GetAttack alone, so the unit card, the")
+    print("  level-up dialog and combat should all show one figure; none of the three was looked at.")
 
 
 if __name__ == "__main__":

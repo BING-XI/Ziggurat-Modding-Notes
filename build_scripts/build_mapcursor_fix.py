@@ -44,6 +44,7 @@ try:
     _HAVE_CS = True
 except Exception:
     _HAVE_CS = False
+from aowepack_patch import write_atomic
 
 # ⚠ ONE dirname short: this resolved to `Modding Resources\`, so TARGET was
 # `Modding Resources\HSEPack.dpl` (nonexistent) and BACKUP_DIR was the `Modding Resources\backups\`
@@ -131,8 +132,7 @@ def main():
         off = _fileoff(pe, va)
         blob[off:off+len(patch)] = patch
     try:
-        with open(TARGET, "wb") as f:
-            f.write(blob)
+        write_atomic(TARGET, blob)
     except PermissionError:
         sys.exit("! PermissionError — HSEPack.dpl is locked. Close AoW.exe / "
                  "AoWCompat.exe / AoWDevEd.exe and retry.")

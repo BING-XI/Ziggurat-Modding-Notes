@@ -39,7 +39,9 @@ KEY = ABIL_ID + 10
 MASK = struct.pack("<H", 0x03FF)
 COST = struct.pack("<I", 12)
 DESC = ("At the start of each of its turns in battle, every enemy within 2 hexes may be poisoned, "
-        "with the same chance as a Poison Strike hit. In auto-resolve, every enemy in melee reach.")
+        "with the same chance as a Poison Strike hit. In auto-combat, every enemy in melee reach.")
+# 2026-12-17: "auto-combat" for "auto-resolve" in DESC (build_card_texts_2026_12_17.py wrote the
+# live text; this constant carries the same).
 
 
 def build(d):

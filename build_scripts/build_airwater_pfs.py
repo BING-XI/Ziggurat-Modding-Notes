@@ -58,13 +58,14 @@ SPELLS = [
          research=240, tier=3, family=3,
          desc="Grants the unit Flying. Physical damage against it is increased by half."),
 ]
+# 2026-12-17: no "Name: " at the start of the three texts -- the card's header prints the name
+# (build_card_texts_2026_12_17.py wrote the live texts; these constants carry the same).
 ABILS = [
-    dict(rec=0x54 + 10, desc="Mistform: the unit floats. The next damage it suffers ends Mistform "
-                             "instead of wounding it."),
-    dict(rec=0x55 + 10, desc="Static Shield: Lightning Immunity. A unit that strikes it in melee may "
+    dict(rec=0x54 + 10, desc="The unit floats. The next damage it suffers ends Mistform instead of "
+                             "wounding it."),
+    dict(rec=0x55 + 10, desc="The unit has Lightning Immunity. A unit that strikes it in melee may "
                              "be stunned."),
-    dict(rec=0x97 + 10, desc="Spectral Wings: the unit flies. Physical damage against it is increased "
-                             "by half."),
+    dict(rec=0x97 + 10, desc="The unit flies. Physical damage against it is increased by half."),
 ]
 
 

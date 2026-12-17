@@ -84,6 +84,7 @@ GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
 BACKUP_DIR = os.path.join(GAME, "backups")   # rule 2026-09-03: never beside the target
 sys.path.insert(0, os.path.join(GAME, "Modding Resources", "re_tools"))
 from pescan import PE                                                  # noqa: E402
+from aowepack_patch import write_atomic
 
 TARGET = os.path.join(GAME, "AoWEPACK.dpl")
 BACKUP = os.path.join(BACKUP_DIR, os.path.basename(TARGET) + ".pre-padskyalias")
@@ -176,7 +177,7 @@ def main():
     struct.pack_into("<I", data, slot_off, new_slot)
     assert len(data) == n, "the .dpl changed length -- it must not"
     try:
-        open(TARGET, "wb").write(bytes(data))
+        write_atomic(TARGET, bytes(data), expect=pe.data)
     except PermissionError:
         print("LOCKED - close every AoW binary and retry")
         return 1

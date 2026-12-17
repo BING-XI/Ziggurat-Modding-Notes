@@ -155,21 +155,32 @@ held in ESI for guard 4) and skips straight to ValidateHeroUpgrade unless the da
 [map+0x174] (pbemday1.MAP_DAY) is 1, or the map is nil.  Natural level-ups after day 1 are
 untouched: they reach ValidateHeroUpgrade through vanilla's own cache lag.
 
+================================================================================
+GUARD 1 ON TWO POOLS (v5, 2026-12-16)
+================================================================================
+build_hero_attrpool.py split the pool: GetSkillPoints is now the skill pool (abilities) and
+the attribute pool (stats) is its own.  Guard 1 calls that script's pinned E_MAX
+(0x558AF020 = max(skill pool, attribute pool)), so a hero with points in either pool gets the
+day-1 dialog.  COUPLED: apply build_hero_attrpool.py first (--apply refuses without it); undo
+this script before undoing that one (its --undo refuses while this call lands in its slot).
+kill_game now defers to aowepack_patch.kill_aow (reports a running game on Linux, stops it on
+Windows only).
+
 USAGE
     python build_scripts/build_hero_turn1_upgrade.py            # verify only
     python build_scripts/build_hero_turn1_upgrade.py --dis      # + cave disasm
-    python build_scripts/build_hero_turn1_upgrade.py --apply    # also re-tunes v2/v3 -> v4
+    python build_scripts/build_hero_turn1_upgrade.py --apply    # also re-tunes v2/v3/v4 -> v5
     python build_scripts/build_hero_turn1_upgrade.py --undo     # surgical
 """
 import hashlib
 import os
 import struct
-import subprocess
 import sys
 
 sys.dont_write_bytecode = True          # a .pyc embeds the absolute source path -- never mint one
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pbemday1                         # noqa: E402  -- the shared PBEM day-1 predicate
+from aowepack_patch import write_atomic, kill_aow  # noqa: E402
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -188,6 +199,7 @@ SITE_NEWTURN  = 0x55787FE7      # THero.NewTurn: call ValidateHeroUpgrade, 5 byt
 NEWTURN_LEN   = 0x05
 
 F_SKILLPOINTS = 0x557875C4      # AoWE.THero.GetSkillPoints        EAX=hero -> EAX=points
+F_POOLS_MAX   = 0x558AF020      # build_hero_attrpool.py E_MAX     EAX=hero -> max(skill, attribute)
 F_GETLEVEL    = 0x55787740      # AoWE.THero.GetLevel              EAX=hero -> AL=level from XP
 F_VALIDATE    = 0x55787D54      # AoWE.THero.ValidateHeroUpgrade   EAX=hero
 
@@ -210,6 +222,7 @@ OFF_OWNER     = 0x24            # TAbstractUnit owner player index, the byte New
 KNOWN_BODIES = {
     "0e2742eb45cf86001a850d7003da007a49343cfd4410dacae58bfeca707f433f": "v2 2026-09-22, 46 B",
     "fb1fe5887a360b0ca94503c05e9c922187db5c00795f924248402260ec125ed2": "v3 2026-09-24, 129 B",
+    "01d91b6a459379be092e9a21d26be3a726a29bf0ebb8906ccc968d4f55b2a419": "v4 2026-10-04, 140 B",
 }
 
 _BASE = None                    # VA = file_offset + _BASE, resolved from the PE
@@ -370,9 +383,9 @@ def build_caves():
         (None,   "je {DONE}"),
         (None,   "cmp dword ptr [esi + %s], 1" % hex(pbemday1.MAP_DAY)),
         (None,   "jne {DONE}"),
-        # guard 1 -- does this hero actually have anything to assign?
+        # guard 1 -- does this hero actually have anything to assign, in either pool? (v5)
         (None,   "mov eax, ebx"),
-        (None,   "call %s" % hex(F_SKILLPOINTS)),
+        (None,   "call %s" % hex(F_POOLS_MAX)),
         (None,   "test eax, eax"),
         (None,   "jle {DONE}"),
         # guard 2 -- only lag the cache when ValidateHeroUpgrade is certain to
@@ -444,17 +457,21 @@ def read_dll():
 
 
 def kill_game():
-    """Standing authorization: the game/editor lock the binaries. Just kill them.
-    ⚠ Match with ^...$ -- a bare -match also catches AowEmailWrapper, which does
-    not lock anything and must be left alone."""
+    """aowepack_patch.kill_aow: stops a running game on Windows (a loaded binary is locked
+    there); on Linux it only reports one, and write_atomic's rename leaves it running."""
     if os.environ.get("AOW_GAME_DIR"):      # scratch guard: not the real install
         return
-    subprocess.run(
-        ["powershell", "-NoProfile", "-Command",
-         "Get-Process | Where-Object { $_.ProcessName -match "
-         "'^(AoW|AoWz|AoWCompat|AoWzCompat|AoWDevEd|AoWzEd|AoWEd|AoWSetup)$' }"
-         " | Stop-Process -Force"],
-        capture_output=True)
+    kill_aow()
+
+
+def require_attrpool(d):
+    """v5's guard 1 calls build_hero_attrpool.py's E_MAX: its caves must be in place."""
+    import build_hero_attrpool as A
+    _hooks, caves, _addr = A.build()
+    for name, va, blob in caves:
+        if bytes(d[off(va):off(va) + len(blob)]) != blob:
+            sys.exit("ABORT: build_hero_attrpool.py is not installed (%s @0x%08X); apply it first"
+                     % (name, va))
 
 
 def installed_known(d):
@@ -556,6 +573,7 @@ def do_apply(d, caves):
         return
     if st == "mixed":
         sys.exit("ABORT: partially applied / foreign bytes present. Run --undo first.")
+    require_attrpool(d)
     check_reloc(d)
     if st == "vanilla":
         check_space(d, caves)
@@ -579,8 +597,7 @@ def do_apply(d, caves):
         d[off(va):off(va) + len(blob)] = blob
     for va, (_o, patch_fn, n, _desc) in SITES.items():
         d[off(va):off(va) + n] = patch_fn()
-    with open(DLL, "wb") as f:
-        f.write(d)
+    write_atomic(DLL, d)
     print("APPLIED: 1 cave, %d sites." % len(SITES))
 
 
@@ -606,8 +623,7 @@ def do_undo(d, caves):
         d[off(va):off(va) + n] = orig_fn()
     for va, blob in caves.items():
         d[off(va):off(va) + len(blob)] = bytes(len(blob))
-    with open(DLL, "wb") as f:
-        f.write(d)
+    write_atomic(DLL, d)
     print("UNDONE: %d sites restored, cave zeroed. No backup touched." % len(SITES))
 
 

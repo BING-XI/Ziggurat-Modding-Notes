@@ -14,7 +14,9 @@ Water/ice hexes then paint their shores every frame (TAoWWaterHexagon.ShowDynami
 
 ILB records: see ilb.py for the field list.  `read_records` keeps every record's raw bytes so
 `record_bytes` can re-serialise a template with new geometry; the round-trip is asserted by the
-callers before anything is written.
+callers before anything is written.  Type 22 (Sprite16, info 3: uncompressed RGB565 of the clip
+rectangle, `tr` = colour key, no unkE dword) is read and written too: drawn with draw mode 0x102 it
+blends at `blend` percent (`alpha_record`; build_sky_waterfalls.py's translucent falls).
 
 RLESprite16 rows (verified against every image in HexTrans/Waterhex/IceHex.ILB, 10003 rows):
   u32 reclen, then a mix of literal RGB565 pixels and transparent runs `u16 transparent, u16
@@ -154,17 +156,22 @@ def read_records(d):
             break
         r = dict(id=iid, start=start)
         r['type'] = i32()
-        assert r['type'] in (17, 18), "unsupported image type %d" % r['type']
+        assert r['type'] in (17, 18, 22), "unsupported image type %d" % r['type']
         r['info'] = d[o]; o += 1
         assert r['info'] in (2, 3), "unsupported info %d" % r['info']
+        assert r['type'] != 22 or r['info'] == 3, "Sprite16 without draw mode"
         n = i32(); r['name'] = d[o:o + n]; o += n
         r['w'], r['h'], r['xsh'], r['ysh'], r['subid'] = (i32() for _ in range(5))
         r['unkA'] = d[o]; o += 1
         r['size'], r['offset'], r['totw'], r['toth'] = (i32() for _ in range(4))
         if r['info'] == 3:
             r['drawmode'], r['blend'] = i32(), i32()
-        r['pixfmt'], r['clipw'], r['cliph'], r['clipx'], r['clipy'], r['tr'], r['unkE'] = \
-            (i32() for _ in range(7))
+        if r['type'] == 22:
+            r['pixfmt'], r['clipw'], r['cliph'], r['clipx'], r['clipy'], r['tr'] = (i32() for _ in range(6))
+            r['unkE'] = None
+        else:
+            r['pixfmt'], r['clipw'], r['cliph'], r['clipx'], r['clipy'], r['tr'], r['unkE'] = \
+                (i32() for _ in range(7))
         assert i32() == -1, "record trailer"
         r['raw'] = d[start:o]
         recs.append(r)
@@ -179,7 +186,11 @@ def record_bytes(r):
     b += struct.pack("<4i", r['size'], r['offset'], r['totw'], r['toth'])
     if r['info'] == 3:
         b += struct.pack("<2i", r['drawmode'], r['blend'])
-    b += struct.pack("<7i", r['pixfmt'], r['clipw'], r['cliph'], r['clipx'], r['clipy'], r['tr'], r['unkE'])
+    if r['type'] == 22:
+        b += struct.pack("<6i", r['pixfmt'], r['clipw'], r['cliph'], r['clipx'], r['clipy'], r['tr'])
+    else:
+        b += struct.pack("<7i", r['pixfmt'], r['clipw'], r['cliph'], r['clipx'], r['clipy'], r['tr'],
+                         r['unkE'])
     return b + struct.pack("<i", -1)
 
 
@@ -209,6 +220,28 @@ def image_record(tpl, iid, name, img, tr):
     r.update(id=iid, name=name.encode("latin1"), w=W, h=H, xsh=0, ysh=0, subid=0, size=len(payload),
              totw=W, toth=H, clipw=x1 - x0 + 1, cliph=y1 - y0 + 1, clipx=x0, clipy=y0, tr=tr)
     return r, payload
+
+
+def alpha_record(tpl, iid, name, img, pct, tr=0):
+    """img: RGBA PIL image (frame) -> (type-22 record dict, raw payload): Sprite16 of the opaque bbox,
+    draw mode 0x102 (Alpha) at `pct` percent; pixels equal to the key `tr` are nudged off it."""
+    px = img.load()
+    W, H = img.size
+    bb = img.getchannel("A").getbbox()
+    x0, y0, x1, y1 = bb if bb else (0, 0, 1, 1)
+    payload = bytearray()
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            c = px[x, y]
+            v = tr if not c[3] else to565(c)
+            if c[3] and v == tr:
+                v ^= 1
+            payload += struct.pack("<H", v)
+    r = dict(tpl)
+    r.update(id=iid, type=22, info=3, name=name.encode("latin1"), w=W, h=H, xsh=0, ysh=0, subid=0,
+             size=len(payload), totw=W, toth=H, drawmode=0x102, blend=pct, clipw=x1 - x0,
+             cliph=y1 - y0, clipx=x0, clipy=y0, tr=tr, unkE=None)
+    return r, bytes(payload)
 
 
 def ilb_append(d, new):
@@ -260,6 +293,13 @@ def decode_image(d, rec, imgdir=None):
     data = d[imgdir + rec['offset']: imgdir + rec['offset'] + rec['size']]
     im = Image.new("RGBA", (rec['w'], rec['h']), (0, 0, 0, 0))
     px = im.load()
+    if rec['type'] == 22:                       # Sprite16: raw RGB565 rows of the clip rectangle
+        cw = rec['clipw']
+        for i in range(cw * rec['cliph']):
+            v = struct.unpack_from("<H", data, 2 * i)[0]
+            if v != tr:
+                px[i % cw + rec['clipx'], i // cw + rec['clipy']] = from565(v) + (255,)
+        return im
     for y, row in enumerate(rle_decode(data, rec['clipw'], rec['cliph'], tr)):
         for x, v in enumerate(row):
             if v is not None:

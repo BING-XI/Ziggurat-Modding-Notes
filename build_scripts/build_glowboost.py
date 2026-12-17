@@ -28,6 +28,7 @@ Backup: aowInt.dpl.pre-glowboost. Dry-run by default; --apply to write. Idempote
 import shutil, sys, struct, os
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -145,7 +146,7 @@ def main():
     for va, orig, new, desc in patches:
         off = va2off(secs, va)
         d[off:off+len(new)] = new
-    open(DLL, 'wb').write(d)
+    write_atomic(DLL, d)
     print("applied.")
     return 0
 

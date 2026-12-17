@@ -14,7 +14,7 @@ source path into them).
 
 Usage:
     python make_inioch_share.py --since "2026-08-29 10:33" [--out <path.zip>] [--apply]
-Dry-run by default: prints the manifest and the username-leak scan, writes nothing.
+Dry-run by default: prints the manifest and the leak scan, writes nothing.
 """
 import argparse
 import datetime
@@ -58,18 +58,18 @@ def collect(cutoff_ts):
 
 
 def leak_scan(paths):
-    """Every file must be free of the user's profile name -- see CLAUDE.md."""
-    needles = {n.encode() for n in
-               {os.environ.get("USERNAME", ""), os.path.basename(os.path.expanduser("~"))}
-               if n}
+    """Every file must be free of the owner's private names and profile paths -- see CLAUDE.md.
+    The patterns are publish_notes.py's FORBIDDEN list (kept there, outside every shared tree);
+    the Linux account name is not one of them (owner, 2026-11-15)."""
+    sys.dont_write_bytecode = True       # a .pyc would carry this tree's absolute path
+    sys.path.insert(0, MR)
+    from publish_notes import _FORBIDDEN_RX
     hits = []
     for p in paths:
         with open(p, "rb") as fh:
-            blob = fh.read()
-        for n in needles:
-            if n in blob or n.lower() in blob.lower():
-                hits.append(p)
-                break
+            blob = fh.read().lower()
+        if any(rx.search(blob) for rx in _FORBIDDEN_RX):
+            hits.append(p)
     return hits
 
 

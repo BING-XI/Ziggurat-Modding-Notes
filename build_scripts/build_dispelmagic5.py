@@ -87,6 +87,7 @@ Usage:  python build_scripts/build_dispelmagic5.py            # dry run + cave d
         python build_scripts/build_dispelmagic5.py --undo     # surgical: restores 3 sites, zeroes cave
 """
 import os, sys, struct, shutil, subprocess
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -313,7 +314,7 @@ def main():
         for va, orig, new, desc in sites:
             off = va2off(data, va)
             data[off:off + len(orig)] = orig
-        open(DLL, "wb").write(data)
+        write_atomic(DLL, data)
         print("\nUNDONE: 3 sites restored, cave zeroed. Dispel Magic is back to I-III.")
         return 0
 
@@ -338,7 +339,7 @@ def main():
         off = va2off(data, va)
         data[off:off + len(new)] = new
         print("Patched: %s" % desc)
-    open(DLL, "wb").write(data)
+    write_atomic(DLL, data)
     print("\nAoWEPACK.dpl patched. Dispel Magic now goes to V.")
     return 0
 

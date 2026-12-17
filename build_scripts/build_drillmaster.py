@@ -46,6 +46,7 @@ CAVES are position-independent: the DPL rebases, so the THero class reference is
 the call/pop delta trick rather than an absolute address.
 """
 import os, sys, struct, shutil, zlib
+from aowepack_patch import write_atomic
 
 try:
     from keystone import Ks, KS_ARCH_X86, KS_MODE_32
@@ -520,7 +521,7 @@ def main():
         os.makedirs(BACKUP_DIR, exist_ok=True)
         shutil.copy2(DLL, BACKUP)
         print("\nbackup: %s" % os.path.basename(BACKUP))
-    open(DLL, "wb").write(bytes(d))
+    write_atomic(DLL, bytes(d))
     print("wrote AoWEPACK.dpl -> %s" % target)
 
     # Ability.pfs: patch the VALUE, not the file, so a DevEd re-save between apply and undo is

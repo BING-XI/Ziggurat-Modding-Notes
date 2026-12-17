@@ -56,7 +56,8 @@ KEY = ABIL_ID + 10
 SFX_DONOR = 0x18 + 10                                # Hurl Boulder
 MASK = struct.pack("<H", 0x03FF)
 COST = struct.pack("<I", 20)
-DESC = "Launches a flaming skull (%d/%d) at a long-ranged wall or unit." % (S.ATK, S.DAM)
+# 2026-11-21: no numbers -- the card's generated line shows them (build_abilcard_lines.py).
+DESC = "Launches a flaming skull at a long-ranged wall or unit."
 LIBRARY, IMAGE = b"COMBAT.ILB", 116
 SLOTS = 41
 FLIGHT = dict(layer=0, speed=0, mode=0, img=IMAGE, dx=-30, dy=-14)     # slot 0

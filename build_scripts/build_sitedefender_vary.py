@@ -121,6 +121,7 @@ import sys
 import shutil
 import struct
 import argparse
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -266,8 +267,7 @@ def undo(data):
     for o, b, _ in writes:
         data[o:o + len(b)] = b
     try:
-        with open(DLL, "wb") as f:
-            f.write(data)
+        write_atomic(DLL, data)
     except PermissionError:
         sys.exit("ERROR: %s is locked. Close AoW.exe / AoWCompat.exe / AoWDevEd.exe and retry."
                  % os.path.basename(DLL))
@@ -402,8 +402,7 @@ def main():
         data[o:o + len(b)] = b
 
     try:
-        with open(DLL, "wb") as f:
-            f.write(data)
+        write_atomic(DLL, data)
     except PermissionError:
         sys.exit("ERROR: %s is locked. Close AoW.exe / AoWCompat.exe / AoWDevEd.exe and retry."
                  % os.path.basename(DLL))

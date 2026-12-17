@@ -5,6 +5,10 @@ plus six stat deltas each) and one ALWAYS ability set, loaded from and saved to 
 AoWEPACK.dpl only.  Owner's design 2026-10-20 (Always added the same day).  This is the data layer:
 build_deved_heroicchoice.py edits it in the editor and build_heroicchoice.py turns it into the
 in-game choice and grant.  Layout and tags: heroicchoice.py.
+THE ALWAYS SET IS RETIRED (owner, 2026-12-15) and nothing shows, edits or grants it: this layer is
+unchanged and still creates, loads and saves the fourth owner (tag 0x36), so a stream that carries
+one reads as before and an empty tag is harmless.  The grant left build_heroicchoice.py, the tab
+build_deved_heroicchoice.py, and build_heroic_always_off.py took the sets off Unitres.pfs.
 
 WHAT CHANGES
     size    TUnitResource's instance size 0x54 -> 0x78 (VMT-0x1C).  No class inherits

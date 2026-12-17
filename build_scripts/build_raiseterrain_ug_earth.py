@@ -438,6 +438,7 @@ import shutil
 import struct
 import subprocess
 import sys
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -1107,8 +1108,7 @@ def do_apply(d, edits):
 
     for va, _a, _v, new, _l in edits:
         d[off(va):off(va) + len(new)] = new
-    with open(DLL, "wb") as f:
-        f.write(d)
+    write_atomic(DLL, d)
     print("APPLIED: %d byte-runs." % len(edits))
 
 
@@ -1124,8 +1124,7 @@ def do_undo(d, edits):
     kill_game()
     for va, absent, _v, new, _l in edits:
         d[off(va):off(va) + len(new)] = absent
-    with open(DLL, "wb") as f:
-        f.write(d)
+    write_atomic(DLL, d)
     print("UNDONE: flag restored, cave_lavadirt back to its installed image, dead\n"
           "        tail restored, 0x%08X..0x%08X zeroed. No backup touched."
           % (RESV_LO, RESV_HI))

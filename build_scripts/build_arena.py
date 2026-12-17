@@ -124,6 +124,12 @@ engine's own. (Stage 5 will move this block into a real callback for the tactica
       returns one (or 0 if the pool is exhausted), so the item is already registered and
       TItem.PlaceOnMap alone completes the award. Dropped on the arena's own hex.
 
+  (d) FAME is not paid here.  build_fame.py pays battle fame from the XP each side gains, and
+      ten times as much when the combat's context [combat+0x30] is a TArena -- the field
+      cave_fight sets below, with the nil callback [combat+0x2C].  Keep both as they are, or the
+      arena loses its tenfold rule (owner, 2026-12-03; the flat +1 for a "strong" win that stood
+      here for a few hours is gone).  The opening line of the window says so.
+
 ⚠ keystone lands a trap here: `push 0xFFFF` assembles as `6A FF` = push imm8 -1 (0xFFFFFFFF), not
 `68 FF FF 00 00`. As a value cap that would reject every item and silently award nothing. The cave
 goes through EAX instead and build_all() asserts the encoding. Audited 2026-07-31: no other script
@@ -172,6 +178,7 @@ import sys
 import shutil
 import struct
 import argparse
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -338,9 +345,10 @@ CAVE_GOLD    = 0x55814A70        # 3 dwords: flat gold per category (win only)
 CAVE_XP      = 0x55814A80        # 3 dwords: flat XP per surviving unit per category
 CAVE_STRTAB  = 0x55814A90        # link-time VAs of the literals (STR_INFO, STR_EMPTY)
 CAVE_STRINGS = 0x55814AC0        # the description literals (Delphi AnsiString form)
-CAVE_TERRIMG = 0x55814C40        # stage 5: GetTerrainTypeImage -> the "empty" map sprite
-CAVE_ENTEREMPTY = 0x55814CC0
-CAVE_UNITCOST = 0x55814D40       # H1: the arena-only per-unit budget surcharge
+# 2026-12-03: these three moved up 0x40 so the literals have 448 B (the opening line grew).
+CAVE_TERRIMG = 0x55814C80        # stage 5: GetTerrainTypeImage -> the "empty" map sprite
+CAVE_ENTEREMPTY = 0x55814D00
+CAVE_UNITCOST = 0x55814D80       # H1: the arena-only per-unit budget surcharge
 CAVE_LIMIT   = 0x55814E00        # whole zone must be zero, or ours, before we write
 
 ROSTER_STRIDE = 0x40             # dd count, then up to 15 unit indices
@@ -412,7 +420,9 @@ INFO_LINES = [
     "Battle the likes of minotaurs and trolls for a reward of 200 gold and 10 experience.",
     "Battle the likes of basilisks and giants for 300 gold, 15 experience and a magical item.",
 ]
-CHOOSE_LINE = "Choose an opponent."
+# The fame rule is build_fame.py's (see stage 3 (d)); the sentence is the owner's wording
+# (2026-12-03).  416 px in AoW15WhiteGrey, the longest category line is 653.
+CHOOSE_LINE = "Choose an opponent. Arena fights grant tenfold Fame."
 # Shown instead of opening the dialog at all when the arena is fought out (cave_enterempty).
 EMPTY_MESSAGE = "The arena is empty. New challengers will arrive in time."
 STRINGS = INFO_LINES + [CHOOSE_LINE, EMPTY_MESSAGE]
@@ -1613,8 +1623,7 @@ def main():
         for va, orig, new, label in patches:
             data[off(va):off(va) + len(orig)] = orig
         data[off(CAVE_RW):off(CAVE_LIMIT)] = b"\0" * (CAVE_LIMIT - CAVE_RW)
-        with open(DLL, "wb") as f:
-            f.write(data)
+        write_atomic(DLL, data)
         print("UNDONE surgically. No .pre-* backup was touched.")
         return
 
@@ -1640,8 +1649,7 @@ def main():
         data[off(va):off(va) + len(blob)] = blob
     for va, orig, new, label in patches:
         data[off(va):off(va) + len(new)] = new
-    with open(DLL, "wb") as f:
-        f.write(data)
+    write_atomic(DLL, data)
     print("APPLIED (caves rewritten in place; no backup was restored)." if zone == "ours-prior"
           else "APPLIED.")
 

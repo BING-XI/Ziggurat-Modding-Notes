@@ -75,6 +75,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from build_statdouble import kill_aow, va2off  # noqa: E402
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(os.path.join(HERE, "..", ".."))
 BACKUP_DIR = os.path.join(GAME, "backups")   # rule 2026-09-03: snapshots live here, never the game root
@@ -329,7 +330,7 @@ def main():
         kill_aow()
         zo = va2off(d, ZONE_VA)
         d[zo:zo + ZONE_LEN] = OLD_BODY
-        open(TARGET, "wb").write(bytes(d))
+        write_atomic(TARGET, bytes(d))
         print("  reverted: the 10/20/40/60/90 lookup table is back. No backup touched.")
         return
 
@@ -351,7 +352,7 @@ def main():
         shutil.copy2(TARGET, BACKUP)
         print("  backup -> %s" % os.path.basename(BACKUP))
     d[zo:zo + ZONE_LEN] = new
-    open(TARGET, "wb").write(bytes(d))
+    write_atomic(TARGET, bytes(d))
     print("  applied: %d-byte body written, %d trailing bytes zeroed."
           % (len(code), ZONE_LEN - len(code)))
     print("\n  NEEDS THE USER'S IN-GAME TEST -- nothing here is confirmed:")

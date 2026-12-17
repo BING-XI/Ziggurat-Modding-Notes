@@ -272,6 +272,7 @@ anchor. cave_reg needs the *address* of the name literal, so it uses the standar
 `call $+5 ; pop eax` delta trick. The feature is stateless — no BSS slack needed.
 """
 import os, sys, struct, shutil, zlib, subprocess
+from aowepack_patch import write_atomic
 
 # The Windows console defaults to cp1252, which cannot encode the U+26A0 warning sign printed by
 # the --dis path when an OLDER LAYOUT IS ON DISK. Without this, that warning -- the single most
@@ -1479,7 +1480,7 @@ def main():
     for va, new, _t in WRITES:
         o = va2off(d, va)
         d[o:o + len(new)] = ORIGINALS[va] if undo else new
-    open(DLL, "wb").write(bytes(d))
+    write_atomic(DLL, bytes(d))
     print("wrote AoWEPACK.dpl -> %s" % target)
 
     # Ability.pfs: patch the VALUE, not the file, so a DevEd re-save between apply and undo is

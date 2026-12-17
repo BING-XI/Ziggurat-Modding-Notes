@@ -99,6 +99,7 @@ import os
 import shutil
 import struct
 import sys
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -232,7 +233,7 @@ def main():
         struct.pack_into("<I", d, CODE_HDR_OFF + 8, VSIZE_OLD)
         print("  hook restored, cave zeroed, CODE VirtualSize 0x%X -> 0x%X" % (vs, VSIZE_OLD))
 
-    open(path, "wb").write(d)
+    write_atomic(path, d)
 
     d2 = bytearray(open(path, "rb").read())
     p2, s2 = state(d2)

@@ -30,6 +30,7 @@ instances). Backup AoWEPACK.dpl.pre-persist. Idempotent, verify-before-write. Dr
 import shutil, sys, struct, os
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -151,5 +152,5 @@ if not os.path.exists(BACKUP): os.makedirs(BACKUP_DIR, exist_ok=True); shutil.co
 else: print(f"Backup exists (kept): {BACKUP}")
 for va,orig,new,desc in patches:
     o=va2off(secs,va); data[o:o+len(new)]=new; print(f"patched {va:08X}  {desc}")
-with open(DPL,'wb') as fh: fh.write(data)
+write_atomic(DPL, data)
 print("AoWEPACK.dpl casting-state save/load persistence patched.")

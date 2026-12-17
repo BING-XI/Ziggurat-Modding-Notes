@@ -95,6 +95,7 @@ Idempotent, verify-before-write, free-space asserted, dry-run by default / --app
 import shutil, subprocess, sys, struct, os
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
@@ -201,7 +202,7 @@ def undo(path, data, secs, va2off, patches):
     for va, orig, _new, desc in patches:
         o = va2off(secs, va); data[o:o+len(orig)] = orig
         print(f"[u ] {va:08X} restored: {desc}")
-    try: open(path, "wb").write(data)
+    try: write_atomic(path, data)
     except PermissionError: print("[x] LOCKED -- close AoW binaries (AoW.exe/AoWCompat.exe/AoWDevEd.exe)"); return False
     return True
 
@@ -244,7 +245,7 @@ def process(path, base, suffix=".pre-leadershipaura"):
     if not os.path.exists(bp): shutil.copy2(path, bp); print(f"[bak] {bp}")
     for va, orig, new, desc in patches:
         o = va2off(secs, va); data[o:o+len(new)] = new; print(f"[w ] {va:08X} {desc}")
-    try: open(path, "wb").write(data)
+    try: write_atomic(path, data)
     except PermissionError: print("[x] LOCKED -- close AoW binaries (AoW.exe/AoWCompat.exe/AoWDevEd.exe)"); return False
     return True
 

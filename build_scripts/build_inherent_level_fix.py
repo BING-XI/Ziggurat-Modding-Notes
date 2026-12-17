@@ -169,6 +169,7 @@ import shutil
 import struct
 import subprocess
 import sys
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -310,8 +311,7 @@ class PEFile:
         return hashlib.sha256(self.data).hexdigest()
 
     def save(self):
-        with open(self.path, "wb") as fh:
-            fh.write(self.data)
+        write_atomic(self.path, self.data)
 
 
 # ---------------------------------------------------------------------------

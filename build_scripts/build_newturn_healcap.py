@@ -48,6 +48,7 @@ import os, sys, struct, shutil, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from build_statdouble import kill_aow  # noqa: E402
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(os.path.join(HERE, "..", ".."))
 BACKUP_DIR = os.path.join(GAME, "backups")   # rule 2026-09-03: snapshots live here, never the game root
@@ -162,7 +163,7 @@ def main():
         kill_aow()
         d[ho:ho + HOOK_LEN] = ORIG
         d[co:co + CAVE_MAX] = b"\x00" * CAVE_MAX
-        open(TARGET, "wb").write(bytes(d))
+        write_atomic(TARGET, bytes(d))
         print("UNDONE -- vanilla bytes restored, cave zeroed.")
         return
     if state == "applied":
@@ -173,7 +174,7 @@ def main():
         shutil.copy2(TARGET, BACKUP); print("  backup -> %s" % os.path.basename(BACKUP))
     d[co:co + len(cave)] = cave
     d[ho:ho + HOOK_LEN] = hook
-    open(TARGET, "wb").write(bytes(d))
+    write_atomic(TARGET, bytes(d))
     print("APPLIED -- per-turn healing is now clamped at max HP in 32-bit arithmetic.")
 
 

@@ -147,6 +147,7 @@ GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import zigexe                                   # mod binary names (AoWz.exe)
+from aowepack_patch import write_atomic
 
 EXES = list(zigexe.EXES)
 DLL  = "AoWEPACK.dpl"
@@ -619,7 +620,7 @@ def apply_file(name, patches, undo, extra_check=None):
             shutil.copy2(path, backup); print(f"  backup -> {backup}")
     for off, old, new, desc in patches:
         d[off:off + len(old)] = new if want_new else old
-    open(path, 'wb').write(bytes(d))
+    write_atomic(path, bytes(d))
     print(f"  {name}: {'undone' if undo else 'applied'}.")
     return True
 
@@ -682,7 +683,7 @@ def main():
             for nm, va, vs, raw, rs, b in load_secs(d):
                 if nm == '.sc' and vs != need:
                     struct.pack_into('<I', d, b + 8, need)
-                    open(path, 'wb').write(bytes(d))
+                    write_atomic(path, bytes(d))
                     print(f"  .sc VirtualSize {vs:#x} -> {need:#x}")
     dllpath = os.path.join(GAME, DLL)
     if os.path.exists(dllpath):

@@ -126,6 +126,7 @@ Usage:
 import os, sys, shutil, struct
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script; AOW_GAME_DIR overrides.
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
@@ -959,7 +960,7 @@ def state():
 
 def save():
     try:
-        open(DLL, "wb").write(data)
+        write_atomic(DLL, data)
     except PermissionError:
         print("[x] AoWEPACK.dpl LOCKED -- kill AoW/AoWCompat/AoWDevEd/AoWEd and retry")
         sys.exit(1)

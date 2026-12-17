@@ -45,7 +45,8 @@ NOT reported (deliberate, user decision 2026-07-16): per-ability bonus attributi
 Champion/Assassin/True Seeing/Charge/Parry). The atk/dam printed ALREADY include every bonus; itemising
 them would need tag bits inside 6 confirmed-working caves (see design doc). CA+0x18 strike flags
 (panicked/entangled/lifesteal) are also out: they are set by TStrikeCA.Generate AFTER the base returns,
-so they read 0 at these hooks -- would need a 4th hook at TStrikeCA.Generate's exit @0x55766969.
+so they read 0 at these hooks -- would need a 4th hook at TStrikeCA.Generate's exit @0x55766969
+(owned by build_eldritch.py since 2026-11-02: chain from its cave_roll, do not overwrite it).
 FAST-COMBAT GATE RESTORED 2026-07-22 (see the FAST-COMBAT gate section below): auto-resolved battles are
 NOT logged live -- logging during TFastCombatWindow's animation aborted the animated action; replay lines
 come from build_replaylog.py instead.
@@ -73,6 +74,8 @@ script has no --undo flag: back it out by hand, restoring the original bytes lis
 import sys, os, shutil, struct
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+
+from aowepack_patch import write_atomic
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
@@ -1289,7 +1292,7 @@ def build(path):
     if not os.path.exists(bp): shutil.copy2(path,bp); print(f"[bak] {bp}")
     for va,orig,new,desc in patches:
         o=va2off(secs,va); data[o:o+len(new)]=new; print(f"[w ] {va:08X} {desc}")
-    try: open(path,"wb").write(data)
+    try: write_atomic(path, data)
     except PermissionError: print("[x] LOCKED -- close AoW binaries"); return False
     return True
 

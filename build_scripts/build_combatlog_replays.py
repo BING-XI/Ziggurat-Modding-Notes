@@ -3,6 +3,11 @@ r"""
 build_combatlog_replays.py -- combat log in REPLAYS: every non-damage combat action, deaths, strike
 side-effects and round markers.  AoWEPACK.dpl only.  Combat-log package P6, 2026-10-14;
 v2 the same day (owner: replay lines use the live wording; outcomes printed only when they happened).
+v3 2026-11-03: a unit spell's outcome checks the spell's own ability where UNITSPELL_BYSPELL lists
+one, as build_combatlog_actions.py v3.
+v4 2026-11-16: the mod's TEntangle instances print their own status, as build_combatlog_actions.py
+v4 (its ENTSPELL_STATUS): "falls asleep (Curse of Lethe)", "is webbed (Thousand Threads)",
+"catches fire (Spontaneous Combustion)"; 2026-11-25 "is poisoned (Sulphur Haze)".
 
 Covers any re-opened battle replay and the viewer that plays straight after an auto-resolve (both are
 TCombatViewer, driven by AoWz.exe's fast-combat window).  Damage lines already print from
@@ -27,12 +32,14 @@ check_targets() asserts every literal the two scripts share is spelled identical
     Mage dispels nothing from Swordsman         (spell only; an ability that removes nothing is silent)
     Druid breaks the command on Swordsman       build_command_bond.py's sentinel in the success list
     Swordsman receives Haste                    TUnitSpellCA whose ExecuteSpell returned true and (15
-                                                ExpandAbility spells) whose ability is now on the target
+                                                ExpandAbility classes) whose ability is now on the target:
+                                                the spell's own if UNITSPELL_BYSPELL lists it
     Swordsman is unaffected by Haste            otherwise
     Swordsman is blessed by High Prayer (+3 HP) success only (no "(+N HP)" when HP did not change)
     Shaman takes control of Ogre (Mind Decay)   failure: "Ogre is unaffected by Mind Decay"
     Ogre is slowed (Lethargy) / embrittled (Embrittle) / entangled (Entangle) / terrified (Terror)
-                                                success byte AND the status on the target after Play,
+    Ogre falls asleep (Curse of Lethe) / is webbed (Thousand Threads) / catches fire (Spontaneous
+    Combustion)                                 success byte AND the status on the target after Play,
                                                 else "Ogre is unaffected by <Spell>"
     Necromancer recalls the spirit of Ghoul     success only
     Necromancer raises Ghoul from the dead      success only
@@ -89,7 +96,8 @@ TUnitSpellCA OUTCOME -- can a unit enchantment fail?  Yes, with no roll: TUnitSp
     the AL away, so build_combatlog_actions.py hooks its `call [edi+0xB4]` (0x5577B41F) with es_stub,
     which writes AL to RESBYTE (DATA 0x558E9A60).  All ExpandAbility spells but Haste return 1 even
     when ExpandAbility refuses, so for the class VMTs in UNITSPELL_AB (imported from that script) the
-    ability must also be on the target after Play.  c_pre sets RESBYTE := 0xFF before Play; c_post
+    ability must also be on the target after Play: the spell's own one if UNITSPELL_BYSPELL (also
+    imported) lists the spell, -1 there meaning AL alone.  c_pre sets RESBYTE := 0xFF before Play; c_post
     prints "receives" / "is unaffected by" accordingly, and nothing for 0xFF (ExecuteCA bailed, or
     build_combatlog_actions.py is not installed).
 
@@ -146,9 +154,17 @@ Calls build_combatlog_lib.py's cl_emit_replay / cl_name (undo this before that l
 FORWARD HAZARDS
   * TUnitSpellCA outcomes need build_combatlog_actions.py's es_stub (0x5577B41F); with that script
     undone they print nothing in replays (RESBYTE stays 0xFF).  Undo order: either first.
+  * Both unit-spell tables are imported from build_combatlog_actions.py: re-apply this script after
+    that one's UNITSPELL_AB or UNITSPELL_BYSPELL changes.
   * Wording is shared with build_combatlog_actions.py / build_combatlog_endings.py (asserted).
+  * ENTSPELL_STATUS is imported from build_combatlog_actions.py: re-apply this script after that
+    table changes (a new TEntangle instance).
   * Lifesteal reads TStrikeCA +0x16 (build_razorplate.py) and +0x18 bits 08/10
     (build_lifesteal_roundattack.py); dispel reads build_command_bond.py's sentinels.
+  * "With the death of his master, X is mentally liberated!" (2026-11-27): c_pre's first act is `call 0x558A7008`
+    (bf_clear) and c_post's exit `call 0x558A7010` (bf_flush), after the action's death lines, when
+    build_combatlog_breakfree.py's stubs are present at build time.  Re-apply this script after
+    applying that one; it is removed with that script's --undo --detach (BF_ABSENT=1 re-apply).
 
     python build_scripts/build_combatlog_replays.py           dry run + state
     python build_scripts/build_combatlog_replays.py --apply   (also re-tunes an installed v2 in place)
@@ -167,6 +183,9 @@ ENTRY = SLOT[0]                                    # fixed entry stub: jmp c_ent
 
 HOOK, HOOK_VAN, HOOK_BACK = 0x55729672, bytes.fromhex("8bd68b08ff5154"), 0x55729679
 UPDATE = (0x55729610, 0x557296CC)                  # TCombatViewer.Update
+import build_combatlog_breakfree as _bf            # bf_clear / bf_flush: "breaks free" lines
+BF_CLEAR, BF_FLUSH = _bf.STUB["bf_clear"], _bf.STUB["bf_flush"]
+BF_ON = _bf.stubs_present(open(P.TARGET, "rb").read())
 
 # AoWEPACK (rebases: rel32 or [edi + VA])
 FINDID = 0x55728C68            # eax = TCombatData, edx = id -> eax = object / 0
@@ -196,6 +215,7 @@ RING, MAGIC = 0x60D000, 0x31474C43
 # from the file and asserts it; one table for live and replay)
 import build_combatlog_actions as _act
 UNITSPELL_AB = list(_act.UNITSPELL_AB)
+UNITSPELL_BYSPELL = list(_act.UNITSPELL_BYSPELL)
 
 K = dict(DMG=1, STRIKE=2, HEAL=3, ROUND=4, INVOKE=5, TOUCH=6, USPELL=7, PRAYER=8, STATUS=9,
          CMD=10, DISPEL=11, MIND=12, RECALL=13, ANIMATE=14, MULTI=15, FLEE=16)
@@ -255,9 +275,14 @@ LITS = [
     ("TAKES", " takes control of "), ("OPEN", " ("), ("CLOSE", ")"),
     ("SLOWED", " is slowed ("), ("EMBRITTLED", " is embrittled ("),
     ("ENTANGLEDP", " is entangled ("), ("TERRIFIED", " is terrified ("),
+    ("WEBBEDP", " is webbed ("), ("ASLEEPP", " falls asleep ("), ("ALIGHTP", " catches fire ("),
+    ("POISONP", " is poisoned ("),
     ("RECALLS", " recalls the spirit of "), ("RAISES", " raises "), ("FROMDEAD", " from the dead"),
     ("CASTS", " casts "),
 ]
+# the mod's TEntangle instances (Curse of Lethe, Thousand Threads, Spontaneous Combustion): their
+# own status and verb, one table for live and replay (build_combatlog_actions.py checks it)
+ENTSPELL_STATUS = list(_act.ENTSPELL_STATUS)
 # the same event in build_combatlog_endings.py (P3, live): key here -> its literal key there
 ENDINGS_SAME = {"SLAIN": "SLAIN", "FLEES": "FLEES"}
 CMD_OK = [(0x1C, "DOMINATED"), (0x1D, "SEDUCED"), (0x94, "CHARMED")]      # else COMMANDED
@@ -292,11 +317,16 @@ def layout():
     for i, (vmt, ab) in enumerate(UNITSPELL_AB):
         data += struct.pack("<iI", vmt - (us_va + 8 * i), ab)
     data += b"\0" * 8
+    ov_va = base + len(data)                         # (spell id, ability id or -1) x n, then -1
+    for sp, ab in UNITSPELL_BYSPELL:
+        assert sp >= 0
+        data += struct.pack("<ii", sp, ab)
+    data += struct.pack("<ii", -1, 0)
     code_va = (base + len(data) + 0xF) & ~0xF
-    return bytes(data), base, lit, tbl_va, us_va, code_va
+    return bytes(data), base, lit, tbl_va, us_va, ov_va, code_va
 
 
-DATA, DATA_VA, LIT, TBL, USTBL, CODE_VA = layout()
+DATA, DATA_VA, LIT, TBL, USTBL, OVTBL, CODE_VA = layout()
 S = STATE[0]
 
 
@@ -340,6 +370,16 @@ def chain(reg, default, pairs):
     return s
 
 
+def entspell_rows():
+    """EBP = a TEntangleSpellCA's spell id: a listed spell sets EDX (status) and EAX (literal) and
+    goes to q_s3; any other falls through with Entangle's."""
+    s = ""
+    for i, (sid, status, lit, _owner) in enumerate(ENTSPELL_STATUS):
+        s += (f"cmp  ebp, {sid}\n        jne  q_en{i}\n        mov  edx, 0x{status:X}\n"
+              f"        lea  eax, {L(lit)}\n        jmp  q_s3\n    q_en{i}:\n        ")
+    return s
+
+
 def src():
     guard = f"""
         mov  eax, [0x40003C]
@@ -371,6 +411,7 @@ def src():
     /* ---- c_pre: tick 0, before Play.  EAX = CA, ESI = viewer.  Preserves everything. ---- */
     c_pre:
         pushad
+        {f"call 0x{BF_CLEAR:X}" if BF_ON else ""}
         mov  ebp, esi
         mov  ebx, eax
         {ANCHOR}
@@ -695,7 +736,8 @@ def src():
         {line(T, ("reg", "ebp"), A)}
         jmp  q_death
 
-    q_uspell:                   /* RESBYTE 1: took effect (USTBL spells: only if the ability is on);
+    q_uspell:                   /* RESBYTE 1: took effect (USTBL classes: only if the ability -- the
+                                   spell's own if OVTBL lists it, -1 = AL alone -- is on);
                                    0: not; 0xFF: unknown -> nothing */
         movzx eax, byte ptr [edi + 0x{RESBYTE:X}]
         test eax, eax
@@ -726,7 +768,20 @@ def src():
         add  edx, 8
         jmp  q_u_lp
     q_u_hit:
-        mov  edx, [edx+4]
+        mov  eax, [edx+4]
+        mov  ecx, [ebx+0x0C]
+        lea  edx, [edi + 0x{OVTBL:X}]
+    q_u_ov:
+        cmp  dword ptr [edx], -1
+        je   q_u_ab
+        cmp  [edx], ecx
+        lea  edx, [edx+8]
+        jne  q_u_ov
+        mov  eax, [edx-4]
+    q_u_ab:
+        test eax, eax
+        js   q_u_ok
+        mov  edx, eax
         call c_has
         test al, al
         jz   q_u_un
@@ -763,7 +818,9 @@ def src():
         mov  edx, 0x{AB_ENTANGLED:X}
         lea  eax, {L('ENTANGLEDP')}
         cmp  ecx, 1
-        je   q_s3
+        jne  q_s2
+        {entspell_rows()}jmp  q_s3
+    q_s2:
         mov  edx, 0x{AB_SLOWENCH:X}
         lea  eax, {L('SLOWED')}
         cmp  ebp, 0x{SP_EMBRITTLE:X}
@@ -808,6 +865,7 @@ def src():
     q_aw:
         {line(("lit", "THE"), A, ("lit", "BREACHED"))}
     q_out:
+        {f"call 0x{BF_FLUSH:X}" if BF_ON else ""}
         popad
         ret
 
@@ -1082,7 +1140,7 @@ def check_pic():
     ins = list(md.disasm(CODE, CODE_VA))
     assert sum(len(x.bytes) for x in ins) == len(CODE), "cave_code does not disassemble cleanly"
     ok_calls = {FINDID, IS_CLASS, GETSPELL, LSTRFROMSTRING, LSTRARRCLR, INTTOSTR, CL_EMIT_REPLAY, CL_NAME,
-                INTLIST_GET, TENODE_CREATE, LISTENCH, ENCH_FINDID, TOBJ_FREE}
+                INTLIST_GET, TENODE_CREATE, LISTENCH, ENCH_FINDID, TOBJ_FREE, BF_CLEAR, BF_FLUSH}
     for i, x in enumerate(ins):
         if x.mnemonic == "call" and x.op_str == hex(x.address + 5):
             s = ins[i + 2]

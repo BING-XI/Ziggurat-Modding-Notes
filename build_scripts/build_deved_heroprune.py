@@ -162,6 +162,7 @@ import shutil
 import struct
 import subprocess
 import sys
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -1207,7 +1208,7 @@ def main():
         assert len(S2['mt']) == OLD_MT_COUNT
         dfm_check(S2['blob'], expect_new=False)
         try:
-            open(path, 'wb').write(d)
+            write_atomic(path, d)
         except PermissionError:
             print('      LOCKED -- close the editor and retry')
             return 1
@@ -1273,7 +1274,7 @@ def main():
         return 0
 
     try:
-        open(path, 'wb').write(d)
+        write_atomic(path, d)
     except PermissionError:
         print('      LOCKED -- close the editor and retry')
         return 1

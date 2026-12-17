@@ -116,6 +116,7 @@ BACKUP_DIR = os.path.join(GAME, "backups")
 sys.path.insert(0, os.path.join(GAME, "Modding Resources", "re_tools"))
 from pescan import PE                                                  # noqa: E402
 from aowsyms import get_symbols                                        # noqa: E402
+from aowepack_patch import write_atomic                                # noqa: E402
 
 FEATURE = "hssexcdetail"
 TARGET_NAME = "HSEPack.dpl"
@@ -452,7 +453,7 @@ def main():
     data[m.off(CAVE, CAVE_ZONE):m.off(CAVE, CAVE_ZONE) + CAVE_ZONE] = new_cave
     assert len(data) == n, "the .dpl changed length -- it must not"
     try:
-        open(TARGET, "wb").write(bytes(data))
+        write_atomic(TARGET, bytes(data), expect=m.pe.data)
     except PermissionError:
         print("LOCKED - close every AoW binary and retry")
         return 1

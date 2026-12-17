@@ -99,6 +99,7 @@ BACKUP_DIR = os.path.join(GAME, "backups")
 
 sys.path.insert(0, HERE)
 import zigexe
+from aowepack_patch import write_atomic      # noqa: E402  (a live binary is written whole, by rename)
 
 HIGHLOW, ABSOLUTE = 3, 0
 
@@ -348,7 +349,7 @@ def main():
         for r, wo in need:
             m.set_type(wo, want)
         try:
-            open(path, "wb").write(bytes(m.d))
+            write_atomic(path, bytes(m.d))
         except PermissionError:
             sys.exit("[x] LOCKED -- close every AoW binary first (%s)" % name)
         print("[w ] %-16s %d entries -> type %d" % (name, len(need), want))

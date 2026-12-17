@@ -35,7 +35,8 @@ SPELL_REC, SPELL_DONOR = 95 + 10, 65 + 10
 ICON = 172
 MANA, UPKEEP, RESEARCH, SPHERE, TIER, FAMILY = 80, 20, 240, 7, 3, 4
 TAG_UPKEEP = 0x0E
-SPELL_DESC = ("Each turn, land on the surface and in the sky may dry a step toward desert, and ice may "
+# "towards" since 2026-12-17 (was "toward"): build_british_spelling.py's row for record 105; keep in step
+SPELL_DESC = ("Each turn, land on the surface and in the sky may dry a step towards desert, and ice may "
               "thaw. Every female unit gains +4 Damage.")
 
 

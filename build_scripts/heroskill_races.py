@@ -7,8 +7,12 @@ re-run
 
     python "Ziggurat/Modding Resources/build_scripts/build_heroskill_race.py" --apply
 
-which rewrites the executable, then regenerates the RUNNABLE pair at the game root.
-Skipping either leaves the old table live with no error anywhere. (Exactly the `herodlg_cats.py`
+which rewrites the executable, then regenerates the RUNNABLE pair at the game root.  The AI's
+level-up chooser bakes the same table into AoWEPACK.dpl (2026-12-16), so also re-run
+
+    python "Ziggurat/Modding Resources/build_scripts/build_ai_levelup_split.py" --apply
+
+Skipping any of them leaves the old table live with no error anywhere. (Exactly the `herodlg_cats.py`
 DEFAULT_CAT trap that cost QA a finding on 2026-08-27.)
 
 ⚠⚠ `AoW.exe` / `AoWCompat.exe` at the game ROOT are VANILLA and are never a target.
@@ -300,7 +304,7 @@ OFFERS = {
     20:  R(10),                                                         # Magic Strike  2
     21:  R(40, always=["Orc", "Human", "Raceless"]),                    # Strike        4
     51:  R(10, always=["Undead", "Orc"]),                               # Cause Fear    2
-    111: R(30, always=["Orc", "Human", "Azrac"]),                       # Charge        4
+    111: R(30, always=["Orc", "Human", "Azrac"]),                       # Charge        6
     112: R(30, always=["Dwarf", "Orc", "Raceless"]),                    # Monster Slay  4
     113: R(40, always=["Human", "Dwarf", "Halfling", "Raceless"]),      # Parry         8
     114: R(30, always=["Orc", "Human"]),                                # Round Attack  2

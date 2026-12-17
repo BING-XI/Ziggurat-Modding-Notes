@@ -30,6 +30,7 @@ Ladder: run --gate-open first, retest; only if still no raze add --want-open, re
 Idempotent; verifies bytes before writing; one-time whole-file backup .pre-razediag.
 """
 import os, shutil, struct, sys
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -118,7 +119,7 @@ def main():
         if not os.path.exists(bak):
             shutil.copy2(DLL, bak); print(f"[bak] {bak}")
     try:
-        open(DLL,"wb").write(data)
+        write_atomic(DLL, data)
     except PermissionError:
         raise SystemExit("[x] AoWEPACK.dpl LOCKED -- close all AoW binaries and retry")
     print("[done]")

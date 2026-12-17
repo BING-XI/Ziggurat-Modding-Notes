@@ -118,6 +118,8 @@ import shutil
 import subprocess
 import sys
 
+from aowepack_patch import write_atomic
+
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
@@ -302,8 +304,7 @@ def write_value(d, value, what):
 
     for va, w, _, _ in SITES:
         d[off(va):off(va) + w] = value.to_bytes(w, "little")
-    with open(DLL, "wb") as f:
-        f.write(d)
+    write_atomic(DLL, d)
     print("%s: Terror ATK %d -> %d at all five sites." % (what, cur, value))
     return True
 

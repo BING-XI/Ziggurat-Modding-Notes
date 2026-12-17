@@ -33,10 +33,11 @@ MASK = b"\x00\x00"
 RECORDS = {
     0xBB + 10: ("Bound",
                 "This unit serves the one that seized it. It breaks free and turns independent if "
-                "that master dies or changes sides. An enemy's Dispel Magic can take it over "
-                "(Res vs Res)."),
+                "that master dies or changes sides, but returns to the player it was taken from if "
+                "that player kills the master in a battle it fights in. An enemy's Dispel Magic can "
+                "take it over (Res vs Res)."),
     0xBC + 10: ("Commanding",
-                "Holds other units under compulsion, and loses 1 Resistance for each one it holds."),
+                "Holds other units under compulsion, and loses 2 Resistance for each one it holds."),
 }
 
 

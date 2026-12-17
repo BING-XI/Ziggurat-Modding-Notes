@@ -30,15 +30,22 @@ jumps/calls, or the `call $+5; pop; sub` load-delta idiom for absolute data).
 | Storm debuff hard protection-block (design not shipped) | superseded pre-build by the roll-vs-RES design | — never built — | — |
 | Animate Dead — permanent undead (`0x82` grant nop-ed) + Archer/Swordsman unit-type cave | 🔨 APPLIED, UNTESTED (recorded 2026-09-04) — **pre-convention hand-edit, no owning script, no `--undo`** | *(none)* — cave `0x5580C290` | `AoWEPACK.dpl` |
 | Astral Ward (ex Spell Ward) — rescoped to block Town Gate + Warp Party only, and renamed | ✅ **CONFIRMED WORKING (2026-09-07)** (rename applied same day, untested) | `build_spellward_rescope.py` (+ `build_resstr_names.py`, `build_pfs_typos.py`, `build_ziggurat_manual.py`) | `AoWEPACK.dpl`, `Dict\ResStr.mld`+`.txt`, `Release\Spells.pfs` |
-| Power Leech (ex Power Leak) — steal 25% of rival node power | 🔨 APPLIED, UNTESTED (2026-09-07; income row 2026-09-09) | `build_powerleech.py`, `build_powerleech_ui.py` (+ `build_resstr_names.py`, `build_pfs_typos.py`, `build_ziggurat_manual.py`) | `AoWEPACK.dpl`, `AoWz.exe`, `Dict\ResStr.mld`+`.txt`, `Release\Spells.pfs` |
+| Power Leech (ex Power Leak) — steal 25% of rival Power-node power | 🔨 APPLIED, UNTESTED (2026-09-07; income row 2026-09-09) | `build_powerleech.py`, `build_powerleech_ui.py` (+ `build_resstr_names.py`, `build_pfs_typos.py`, `build_ziggurat_manual.py`) | `AoWEPACK.dpl`, `AoWz.exe`, `Dict\ResStr.mld`+`.txt`, `Release\Spells.pfs` |
 | Terror — spell ATK 16 → 12 (five immediates, all move together) | 🔨 APPLIED, UNTESTED (2026-09-09) | `build_terror_atk12.py` | `AoWEPACK.dpl` |
 | Haste — +8 maximum movement points, no hex-cost change | applied 2026-10-19 | `build_haste_moves.py` (+ `build_pfs_typos.py`, `build_ziggurat_manual.py`) | `AoWEPACK.dpl`, `Release\Spells.pfs`, `Release\Ability.pfs` |
 | Global enchantments stay cancellable and dispellable after a reload | applied 2026-10-21 | `build_globalench_active.py` | `AoWEPACK.dpl` |
 | Spellbook: "cast now" or the casting page decided on the charged cost | applied 2026-10-21 | `build_spellbook_castpage.py` | `AoWz.exe` |
-| Lethargy (ex Slow) — halved movement, 50% chance of one strike fewer, AI value in both combat modes (Embrittle too); Haste 50% chance of +1 strike each way | 🔨 APPLIED, UNTESTED (2026-09-25; 50% roll 2026-10-14) | `build_lethargy.py` (+ `build_resstr_names.py`, `build_pfs_typos.py`, `build_ziggurat_manual.py`) | `AoWEPACK.dpl`, `Dict\ResStr.mld`+`.txt`, `Release\Spells.pfs`, `Release\Ability.pfs` |
+| Lethargy (ex Slow) — halved movement, 50% chance of one strike fewer, AI value in both combat modes (Embrittle too); Haste 50% chance of +1 strike each way; 3 combat rounds, range 4, power 15 | 🔨 APPLIED, UNTESTED (2026-09-25; 50% roll 2026-10-14; rounds and range 2026-11-03; power 2026-11-21) | `build_lethargy.py`, `build_lethargy_rounds_range.py` (+ `build_resstr_names.py`, `build_pfs_typos.py`, `build_ziggurat_manual.py`) | `AoWEPACK.dpl`, `Dict\ResStr.mld`+`.txt`, `Release\Spells.pfs`, `Release\Ability.pfs` |
 | Warp Party ban — per-map "Disable Warp Party" switch (cast only; research untouched) | 🔨 APPLIED 2026-09-27; editor half driven live | `build_warpban.py` (+ `build_zigeditor.py`) | `AoWEPACK.dpl`, `AoWDevEd.exe` → `AoWzEd.exe` |
 | Living Flame (ex Fire Halo) — fire heals the enchanted unit, map and battle | applied 2026-10-22, launch-proved | `build_livingflame.py`, `build_firefeed.py` v3 (+ `build_resstr_names.py`, `build_pfs_typos.py`) | `AoWEPACK.dpl`, `Dict/ResStr`, `Release\Spells.pfs`, `Release\Ability.pfs` |
 | Tremors — ×4 damage to walls and gates, manual and auto-combat | applied 2026-10-27 | `build_tremors_walls.py` | `AoWTCPCK.dpl`, `AoWEPACK.dpl` |
+| Warp Party and Town Gate give every unit moved a level of Void Sickness (`03-abilities-added.md`, "Void Sickness"); both cards say so | applied 2026-11-02 | `build_voidsickness.py` (+ `build_pfs_typos.py`, `Spells.pfs` 44 and 48) | `AoWEPACK.dpl`, `Release/Spells.pfs` |
+| Turn Undead (spell) — each strike lands on 7 hexes in manual battles, with Mind Decay's 7-hex aim outline; 3 extra auto-combat targets; damage 6 → 2 per strike; mana 11 → 12 | applied 2026-11-05, launch-proved | `build_turnundead_area.py`, `build_turnundead_area_tc.py`, `build_turnundead_area_pfs.py` (+ `manual_data.json`) | `AoWEPACK.dpl`, `AoWTCPCK.dpl`, `Release/Spells.pfs` |
+| Combat-only spells (`[spell+0xC] == 2`) cost casting points, not mana | applied 2026-11-09 | `build_combatspell_nomana.py` | `AoWEPACK.dpl` |
+| Friendly spells and Healing reach an allied player's units in manual combat | applied 2026-11-21 | `build_ally_spells_tc.py` | `AoWTCPCK.dpl` |
+| Pyre of Vitality: a red sparkle on every hex of an enchanted city (AoWx's Fountain of Life sparkle) | applied 2026-11-22 | `build_pyre_sparkle.py` | `AoWEPACK.dpl`, `Release\Spells.pfs`, `Images\Effects\PYRESPRK.ILB` |
+| Card texts brought in line with the engine: the six Masteries, Warmonger, Stoning, Desiccate, and the Sailing and Burning cards; second pass, 34 more (Vertigo's and Frozen's durations, the Champions' bonus at range, Shield, Dark Gift, typos, the manual's vocabulary) | applied 2026-12-17 | `build_card_texts_2026_12_17.py` (+ rows in `build_pfs_typos.py`, the description constants of ten `_pfs` builders, `build_dual_moves_pfs.py`'s pin) | `Release\Spells.pfs`, `Release\Ability.pfs` |
+| British spelling in spell, ability and unit texts (60 words in 51 records; "Defense" stays, the stat's name on screen) | applied 2026-12-17 | `build_british_spelling.py` (+ rows in `build_pfs_typos.py`, `build_dual_moves_pfs.py`, `build_blazing_moon_pfs.py`) | `Release\Spells.pfs`, `Release\Ability.pfs`, `Release\Unitres.pfs` |
 | Per-unit intrinsic spellbook | SPECULATIVE (feasible/hard, 72%) | none | `AoWEPACK.dpl` + `AoWz.exe` |
 | HP/MV casting cost (extra sacrifice on top of points) | SPECULATIVE (85% "in addition", 60% "instead of") | none | `AoWEPACK.dpl` |
 | Unit-enchantment cost/upkeep scaled by target level | SPECULATIVE (85% upkeep, 55% cast-cost) | none | `AoWEPACK.dpl` |
@@ -142,10 +149,12 @@ the day-1 grant walk the whole registry, so a tier completed after the spell exi
 A tier completed BEFORE did not: every Water I granted before 2026-10-22 lacked Regeneration, which
 then showed as a lone "Water I" entry in the research book (the owner's report; the raw research
 lists in `Save/autosave.asg` and every game in `EmailIn/` showed it).  At every player's turn
-start `cave_catchup` grants each spell in `ADDED` (ids 79-99 and 109) to a player who knows every
-vanilla member of its group, with a "Spell learned" line; before the first turn of this build it
-would have reached Regeneration in all ten games and Weight of the World in five.  A spell added
-later with an id outside `ADDED` needs a new range there.
+start `cave_catchup` grants each spell in `ADDED` (ids 79-99, 109 and, since 2026-11-03, 131-511)
+to a player who knows every vanilla member of its group, with a "Spell learned" line; before the
+first turn of this build it would have reached Regeneration in all ten games and Weight of the World
+in five.  Cosmos groups count since 2026-11-03: the group test took `sphere - 1` and dropped sphere
+0, so Reborn Dragon (Cosmos IV) would never have reached a game that already had Cosmos IV; the grid
+is 28 groups now, and the cave fills its 384 bytes exactly.
 
 **A spell moved INTO a dual tier strands research in progress** (2026-10-27, the owner's report).
 Research stores the entry's representative spell id.  Games that chose Earth II with Entangle as
@@ -877,10 +886,22 @@ backup `AoWEPACK.dpl.pre-stormeffectroll`.
 | 4 | Ice | `0x02` | — | none |
 | 5 | Lightning | `0x04` | — | none |
 | 6 | **Pestilence** | `0x10` | `0x10` | **Poisoned** (`0x60`) |
+| 7 | Acid (`build_acid_storm.py`, 2026-11-16) | Physical (byte 7 at `0x558E8337`) | — | none |
 
-(Terrain bonus: standing on the storm's "on-type" terrain currently ×4 base strength — was ×8
-before an earlier patch, live-verified, no `.pre-*` for it — treat `ExecuteStormDamage`'s tail as
-already-modded when layering.) The **only** callers of `ExecuteDamageEffects` are
+**A unit at sea takes four times the storm's damage rating** (corrected 2026-12-17; this note called
+it a terrain bonus). Before the storm switch `bl` is set for a unit with Sailing
+(`GetAbilityEnabled(0x17)` at `0x55780682`) or, without it, for a swimmer (`GetMoveTypes & 2`) on a
+hex its other movement types cannot enter (`0x5578069B`..`0x5578071B`). After the switch
+(`ebp` = attack, `esi` = damage) `0x5578079A` holds `imul esi,esi,2` twice where vanilla has one
+doubling (`mov eax,esi / add eax,eax / mov esi,eax`, same 6 bytes): damage ×4 live, ×2 vanilla; the
+attack is not changed. A hand edit with no owning script and no `--undo`; treat
+`ExecuteStormDamage`'s tail as already modded when layering. The Sailing card states it since
+2026-12-17 ("Card texts brought in line with the engine" below).
+**Open, for the owner (2026-12-17):** no script or dated record sets ×4 (this note said only that
+the install held ×8 before an earlier patch lowered it), and until 2026-12-17 the Sailing card said
+"double damage from Storms". Is ×4 the value meant, or should the engine go back to ×2?
+
+The **only** callers of `ExecuteDamageEffects` are
 `ExecuteStormDamage` and `PoisonP.TPoisonPlant.TriggerArmyDamage @0x557C41D2` — xref-verified.
 ⚠ Holy/Unholy Ground's own `TriggerArmyDamage` only ever call `ExecuteDamageRole` for typed
 damage; their `0x40`/`0x20` constants are **damage types**, not effect masks — they never apply a
@@ -1288,39 +1309,37 @@ sites, 108 ctor-sweep ids, 108 `Spells.pfs` records.
 Tome items (`TItem+0x38`, tag `0x14`), hero cast state (`THero+0x84/0x88/0x8C/0x90`), and the
 `.pfs` record key itself (= spell id + 10, directory supports wide u32 keys).
 
-### ⭐ The real constraint — `AoWTC.SpellTypes`, byte[0..130] in `AoWTCPCK.dpl`
+### ⭐ The real constraint — `AoWTC.SpellTypes`, moved to 512 entries (2026-11-03)
 
-`AoWTC.SpellTypes @0x4672F4` (AoWTCPCK.dpl DATA, exported; `AoW.exe` imports it at IAT slot
-`0x45EBEC`) is a **132-byte** table declared range `[0,130]` (Delphi bound-check pairs
-@`0x4180E8`/`0x41B034`; byte 131 is padding). `SpellTypes[id]` = the spell's tactical-combat
-class (0 = not castable in combat). Consumers: the exe research-book filter @`0x42F304` (inside
-the population function whose neighbouring `id` compare @`0x42F2F1` now hosts tier research's
-nilguard cave) drops `id≥100` spells whose byte is 0 from the research list — **this read has no
-bound check**, so an id ≥ 131 reads whatever data follows the table; the combat AI
-(`TCAI.CheckUnit`, four `EvalBattle` sites, `EvalPath`) and combat targeting/path UI all key off
-the same byte. `AoWDevEd.exe` does **not** import it — editor listing is unaffected.
+`AoWTC.SpellTypes` (AoWTCPCK.dpl, exported; `AoWz.exe` imports it at `0x45EBEC`) holds each
+spell's tactical-combat class (0 = not castable in combat); the combat AI (`TCAI.CheckUnit`,
+`EvalBattle`, `EvalPath`) and the combat targeting and path UI key off it. Vanilla declares it
+byte[0..130] at DATA `0x4672F4`, followed by live data (`AoWTC.BreathHit @0x467378`, `BreathDir
+@0x4673A8`), so ids 79–99 and 109 were the whole budget for new spells — all taken on 2026-11-03
+(Cracks Call, 99, the last).
 
-**Consequences — the spell-id budget: 22 safe new ids, 79–99 and 109.** Strategic-only spells:
-use 79–99 (byte stays 0, ids <100 never hit the research filter). Combat-castable spells: any of
-the 22, with the `SpellTypes` byte set to a donor spell's class value — a one-byte file patch in
-`AoWTCPCK.dpl` DATA, own-module data, no reloc concerns. Reserve **109** for a combat-capable
-spell specifically (as an id ≥100 it's dropped from research while its byte is 0, and a nonzero
-byte implies a tactical class). **Any new spell id ≥ 100 must get a non-zero `SpellTypes[id]`
-byte or it silently vanishes from the spellbook** — the build rule for every new-spell script.
-
-⚠ **131 is a genuine wall, and widening it is worse than hitting it.** The table is sized to
-exactly 131 bytes and the next byte is live data (`AoWTC.BreathHit @0x467378`, then
-`BreathDir @0x4673A8`). Raising the nine `[0..130]` bound pairs converts a loud `ERangeError`
-into a **silent read of the breath tables**, and writing a `SpellTypes` byte past 130 corrupts
-them. Relocating the table properly means repointing **12 CODE disp32 refs**, the DATA pointer
-`0x004693F8`, **nine bound-check pairs**, and the export RVA (the exe's IAT slot re-binds by name
-automatically) — unnecessary until more than 22 new spells exist. **A worked template for exactly
-this relocation already exists**: `build_abiltypes_relocate.py` moved the analogous ability table
-(`AbilTypes`) to a new 256-entry buffer, repointing 13 references and 9 bound pairs — see
-`03-abilities-added.md`. The same recipe (relocate → repoint disp32 refs → repoint bound pairs →
-repoint export RVA) applies to `SpellTypes`, scaled to its 12 disp32 refs and 13 `bound` sites on 9
-`{0,130}` limit words (`0x40CDC4`, `0x415120`, `0x4180E8`, `0x41B034` ×5, `0x41E00C`, `0x41EDF0`,
-`0x423428`, `0x427628`, `0x4288A0`; census of vanilla TCPCK 2026-10-21).
+**`build_spelltypes_relocate.py` moved it to CODE `0x00460000`, ids 0..511**: the 12 code reads and
+the DATA pointer `0x004693F8` repointed (`.reloc` kept), the 9 bound pairs `[0,130]` → `[0,511]` (13
+`bound` instructions, each guarding one of those reads), and the export, so the exe's import binds
+to the new table by name. The old table stays, unread. Proved live: AoWTCPCK loaded rebased at
+`0x00F40000`, all 13 sites and the exe's import pointed at the new table, and the bounds read
+`[0,511]`. `AoWzEd.exe` does not import it.
+- **New spells take ids 131–511** (131: Insult Jormungandr, 2026-11-07; 132: Inspiration, 2026-11-09; 133: Thousand Threads, 134: Acid Storm, 135: Spontaneous Combustion, 2026-11-16; 136: Martyr's Flame, 2026-11-17; 137: Sand Storm, 2026-11-19; 138: Essence Shift, 139: Magic Missile, 2026-11-21; 140: Sulphur Haze, 2026-11-25; 141: Steam Veil, 2026-12-02). A combat spell sets its class byte (a donor's value); a world-map
+  spell leaves it 0. `build_dual_sphere.py`'s `cave_catchup` already covers 131–511.
+- **Never hard-code the table address.** Scripts resolve it through `spelltypes.py`, which reads the
+  export entry; the eight that write class bytes (`build_battlecast_unitspells.py`,
+  `build_cracks_call_tc.py`, `build_deathfire_tc.py`, `build_lethe_tc.py`, `build_mist_tc.py`,
+  `build_vafur_flames_tc.py`, `build_wotw_tc.py`, `build_embrittle.py`) do.
+- **The book's id ≥ 100 filter is gone.** It hid an id ≥ 100 spell whose byte is 0, in vanilla's
+  book loop (`0x42F2F1`–`0x42F31B`) and in four copies: `build_tierresearch_exe.py`'s `cave_group`,
+  both `row_asm` icon caves and `cave_nilguard`, and `build_magictab_tiername.py`'s member walk. Each
+  now jumps past the test (`jl` → `jmp`). Only the empty slot 109 ever held a 0 there, so nothing
+  visible changed. ⚠ The safeguard went with it: a combat spell left at 0 is listed and cannot be
+  cast in battle, where it used to vanish from the book.
+- ⚠ Inioch's AoWx relocation (`Inioch/AoWx_to_Zig--But_wait_there_s_more/patch scripts/
+  patch_spelltypes_relocate_v1.py`) lists 11 reads and misses the vanilla one at `0x004159EC`. His
+  first attempt raised the bounds without moving the table and wrote ids 200 and 202 into
+  `BreathDir`: never write a byte past 130 without the move.
 
 ### `Spells.pfs` record anatomy — why data-side edits reach further than expected
 
@@ -1542,7 +1561,8 @@ restores `80 78 22 02 75 3B` at `0x557792E8`, `0x40` at `0x557EF981` and `0x557E
 ## Power Leech (ex Power Leak) — 🔨 APPLIED, UNTESTED (2026-09-07)
 
 **The design.** Power Leak's halving is gone; the caster now steals **25% of the power income of
-every magic node owned by another player** — the owner loses exactly what the caster gains. Only
+every Power node owned by another player** — the owner loses exactly what the caster gains. The six
+sphere nodes are not leeched (the owner's ruling of 2026-12-11, following the node test below). Only
 one may be active map-wide, which was **already vanilla** and needed no code. Cost 100, upkeep 10,
 unchanged.
 
@@ -1567,6 +1587,12 @@ four bytes past the end of the written window.
 `--undo --apply` restores both host writes and zeroes `0x55848000..0x558483FF`; the round trip was
 proved SHA-256 identical to the pre-apply file. It touches no backup.
 
+The script asserts zero from the cave's end to `ZONE_END`, `0x55849000` since 2026-12-17. The bound
+was `0x5584A000`, which took in `combatunitguard.py`'s cave at `0x55849000` (claimed 2026-09-11):
+from then every run, the dry run included, aborted with "reservation 55848400..5584A000 is not
+zero" although the patch was live. The bytes `--apply` and `--undo` write are unchanged; the dry
+run reports "3 already applied".
+
 ### The power pipeline
 
 ```
@@ -1575,8 +1601,8 @@ TPlayerMagicControl.NewTurn @0x5577CC2C
     GetNetPower @0x5577CEC4                      <-- the halving, and the leech hook
       GetPower @0x5577CA00    sums [pmc+0x40] TPowerSourceList
         TPlayerStructurePowerSource.Power @0x55761B54 -> call [[src+8] vmt +0x1F8]
-            TPowerNode.GetPower       @0x557D03C8   the seven node types
-            TProductionPlace.GetPower @0x557BE468   cities
+            TPowerNode.GetPower       @0x557D03C8   Power nodes
+            TProductionPlace.GetPower @0x557BE468   cities and the six sphere nodes
         THeroPowerSource.Power @0x557867D0          hero RES x Spellcasting
         TExternalPowerSource.Power @0x5577C2FC
 ```
@@ -1614,21 +1640,21 @@ cave_powerleech(EAX = pmc) -> EAX                       @0x55848000
 nodepower(EAX = pmc, EDI = anchor) -> EAX               @0x5584810F
     for each source in [pmc+0x40]:
         if [srcvmt+0x50] != (EDI - 0x6E874)   continue    not a TPlayerStructurePowerSource
-        s = [src+8] ; if [[s]+0x1F8] != EDI   continue    not a TPowerNode
+        s = [src+8] ; if [[s]+0x1F8] != EDI   continue    not a Power node
         sum += call EDI   (EAX = s)                       the node's own GetPower
 ```
 
-**Node discriminator: the VMT slot, not `IsClass` and not a seven-way ClassID compare.** All seven
-node classes descend from `TPowerNode` and override only `ClassID` and `GetMagicSphere`, so all
-seven share `TPowerNode.GetPower` in slot `+0x1F8` — true for exactly those seven, false for cities
-and false for `TRandomNode` (a `TProductionPlace` descendant), and it survives a node type added
-later.
+**The node test matches Power nodes only.** `[[s]+0x1F8] == TPowerNode.GetPower` holds for
+`TPowerNode` alone, a `TPlayerStructure` child; it is the only VMT in the live file whose `+0x1F8`
+holds `0x557D03C8` (read 2026-12-13). The six sphere nodes are `TProductionPlace` children whose
+`+0x1F8` is `TProductionPlace.GetPower @0x557BE468`, the slot cities use, so they are not leeched;
+nor are cities or `TRandomNode`. `build_essence_shift.py` measured the split in game on 2026-11-21.
 
-| node | VMT | ClassID | sphere |
-|---|---|---|---|
-| Power | `0x557CFFE4` | `0x2019A` | — |
-| Life / Death / Earth | `0x557C046C` / `0x557BFFA4` / `0x557BFAE0` | `0x20371` / `0x204AE` / `0x204CE` | 1 / 2 / 3 |
-| Air / Fire / Water | `0x557C0DF4` / `0x557BF624` / `0x557C092C` | `0x2094E` / `0x203DE` / `0x204B3` | 4 / 5 / 6 |
+| node | VMT | ClassID | sphere | parent, `+0x1F8` |
+|---|---|---|---|---|
+| Power | `0x557CFFE4` | `0x2019A` | — | `TPlayerStructure`, `TPowerNode.GetPower` |
+| Life / Death / Earth | `0x557C046C` / `0x557BFFA4` / `0x557BFAE0` | `0x20371` / `0x204AE` / `0x204CE` | 1 / 2 / 3 | `TProductionPlace`, `TProductionPlace.GetPower` |
+| Air / Fire / Water | `0x557C0DF4` / `0x557BF624` / `0x557C092C` | `0x2094E` / `0x203DE` / `0x204B3` | 4 / 5 / 6 | `TProductionPlace`, `TProductionPlace.GetPower` |
 
 The `+0x50` source-class test comes **first and is not optional**: a `TPowerSourceList` also holds
 `THeroPowerSource` and `TExternalPowerSource`, whose `[src+8]` is not a `TStructure` at all.
@@ -1881,7 +1907,7 @@ same SHA-256 in both exes.
 | what | script | detail |
 |---|---|---|
 | name | `build_resstr_names.py` | NATIVE `Power Leak` (`ResStr.txt:7495`) → `[US]` `Power Leech`. One row covers the spell name, the enchantment name and the "already active" refusal |
-| description | `build_pfs_typos.py` | `Spells.pfs` record **58** tag `0x0A`, 108 → 195 chars. ⚠ **Hard ceiling 205 characters**: this record's body directory is MIXED (tags 10/11/12 are u8 entries, 13..17 are u32) and tag 12 sits at offset 158, so `158 + (new − 112) ≤ 255`. Longer text aborts loudly with "exceeds the u8 directory ceiling" |
+| description | `build_pfs_typos.py` | `Spells.pfs` record **58** tag `0x0A`, 108 → 195 chars (2026-09-07), then 135 (2026-12-13): "every magic node" became "every Power node", and the text now fits the spellbook's ~146-character clip, which the 195-character text overran. ⚠ **Hard ceiling 205 characters**: this record's body directory is MIXED (tags 10/11/12 are u8 entries, 13..17 are u32) and tag 12 sits at offset 158, so `158 + (new − 112) ≤ 255`. Longer text aborts loudly with "exceeds the u8 directory ceiling" |
 | manual | `build_ziggurat_manual.py` | `NEWMECH_POWERLEECH`, **10** bullets, beside `NEWMECH_SPELLWARD` in `r_newmech()`; the `NEWMECH_SPELLWARD` bullet that read "Power Leak and the rest" now reads Power Leech, and the tenth bullet (2026-09-09) names the two Magic-window row labels. Rebuild produced no new warnings |
 
 Live `Spells.pfs` record 58: mana 100, upkeep 10, research 110, sphere 0, tier 4 — none changed.
@@ -1890,7 +1916,7 @@ Live `Spells.pfs` record 58: mana 100, upkeep 10, research 110, sphere 0, tier 4
 
 - [ ] Cast Power Leech. The spell book and the Magic window's global-enchantment list both name it
       **Power Leech**, and its description names 25%, "held by a rival" and the one-at-a-time rule.
-- [ ] With a rival holding **N** magic nodes, the caster's power income rises by **3 × N** and the
+- [ ] With a rival holding **N** Power nodes, the caster's power income rises by **3 × N** and the
       rival's falls by **3 × N**. Both numbers move on the turn the spell lands, not the next one.
 - [ ] The caster's **own** nodes are not leeched — capture one of the rival's and the total moves
       by +9 net (3 stops being leeched, 12 joins the caster's own base), not by +12.
@@ -2141,7 +2167,7 @@ the auto-combat AI never cast it: `TCombatSpell.fcGetDamageValueEx` scores a spe
 drops a zero-value target. Embrittle, a `TSlow` instance, inherited both.
 
 **What Lethargy does.**
-- **Movement halved, rounded up**, for the rest of combat: `TCombatUnit.GetMoves @0x55724FE0`
+- **Movement halved, rounded up**, while the status lasts: `TCombatUnit.GetMoves @0x55724FE0`
   returns `(mv+1)>>1` while the source unit has `0x84`. That getter is what AoWTCPCK's
   `TTacticalCombatUnit.NewTurn` refills `[cu+0x5C]` from each turn, what the tactical AI reads,
   and what auto-resolve reads.
@@ -2207,6 +2233,42 @@ same hash (2026-09-25 and 2026-10-14).
 Unproven: that `GetSynchronised` is true at `TCMeleeMoveTE.LastMove` in every tactical battle — the
 sibling TE methods' synced draws say so; if wrong, each hasted or lethargic melee pops "Invalid
 AoWHSMap.Random use" and the strike change always lands.
+
+### 3 combat rounds, range 4, power 15 — `build_lethargy_rounds_range.py` (2026-11-03; power 2026-11-21)
+
+Owner, 2026-11-03. Was: the whole battle, range 12. The script's docstring holds the sites.
+- **Duration: Entangle's timer.** `0x84` is a `TSlowEnchantmentAbility`, a unit enchantment whose
+  GetDurationMode (VMT `+0x10C`) was `TUnitEnchantmentAbility`'s 0 (no timer). `TEntangledAbility`,
+  the same family with the same `CreateEnchantment` override, answers mode 2 (combat turns) and
+  GetTotalDuration (`+0x118`) 2. Lethargy's slots now answer 2 and 3 for id `0x84`; Embrittled
+  `0xB2`, the class's other instance, keeps the originals. `Expand` writes the count to
+  `data[+0xE]`; `TUnitEnchantmentAbility.NewCombatTurn @0x55765AAC`, run on every combat object at
+  every turn change, decrements it when the starting side equals `data[+0xF]` and removes the
+  status at 0.
+- **The tick side must be written.** `TUnitEnchantmentAbilityData.Create` sets `data[+0xF]` to
+  `0xFF`, which no side matches. Entangle writes the caster's `[obj+0x45]`
+  (`TEntangleSpellCA.Execute`, `0x557F8A5B`); `cave_tick` does the same in `TSlowCA.Execute` at
+  `0x557F886D`, reached only on a fresh application. `[obj+0x45]` is the combat player index
+  (`TCombatObject.GetSide` maps it to a side), the index `TCombat.NewTurn @0x5572743C` stamps into
+  the turn action; `TFastCombat`'s VMT uses the same NewTurn, so auto-resolve ticks alike. Cast in
+  the caster's turn T, the status goes at the start of T+3: the target spends 3 of its own turns
+  lethargic. A re-cast on a lethargic unit
+  fizzles, so the count is never refreshed. The card reads "(n/3 turns)", and
+  `build_combatlog_ticks.py`'s expiry hook logs "is no longer Lethargy".
+- **Range.** `TSlow.Create` writes `[spell+0x39]` = 12, and Embrittle is built from the same
+  constructor, so Slow's own `call TSlow.Create` in `RegisterCombatSpells` (`0x557FA66A`) is
+  retargeted to a cave that writes 4. Embrittle keeps 12. Proved at package init by
+  `launch_proof.py`, 2026-11-03.
+- **Power 15** (owner, 2026-11-21). `TSlow.CreateCA` rolls `HitRole(power − target RES)`, the live
+  `clamp(50 + 5d, 10, 90)` %. `TSlow.Create` writes `[spell+0x34]` = 18 (`0x557F88EF`: vanilla 9,
+  doubled by `build_statdouble.py`); the same cave writes 15 after the constructor, which stays at
+  18. Embrittle's own `SPELL_POWER` went from 9 to 15 the same day (`05-spells-added.md`). The power
+  is not serialised, and `build_lethargy.py`'s AI value reads `[spell+0x34]`, so nothing else
+  changes. Proved by hand on Linux: a hidden copy launched normally and its live `TSlow` objects
+  read id 110 power 15 range 4 and id 109 power 15 range 12 (instances found by scanning writable
+  memory for the VMT that the class reference `0x557F4DC0` holds).
+- Text: `Spells.pfs` record 120 in `build_pfs_typos.py`, `NEWMECH_LETHARGY` and `LATEST` in the
+  manual, the Lethargy `z` range and ATK (`15/0`) in `manual_data.json`.
 
 ### Empty hexes are refused — `build_spell_unit_target.py` (2026-10-04)
 
@@ -2338,6 +2400,264 @@ to-hit roll unchanged. City buildings ("Structure") keep ×1 (owner).
   combat logs read the stored figure.
 - Weight of the World (a `TTremors` instance) reaches neither: no `0x31004`, spell id 91, no `dtWall`.
 - Unproven: the AI still values a Tremors hit on a wall at ×1.
+
+## Turn Undead (spell) — radius 1, damage 2 per strike, mana 12 (2026-11-05)
+
+Owner's rework. It was prompted by a Leader killed outright, first blamed on the spell; the touch
+ability had done it, and the owner kept the rework. `build_turnundead_area.py` (AoWEPACK),
+`build_turnundead_area_tc.py` (AoWTCPCK) and `build_turnundead_area_pfs.py` (`Spells.pfs` 111);
+their docstrings have the sites.
+- Before: one target; 3 strikes (vanilla 1; no script owns that byte), each power 24 against
+  Resistance for 6 holy damage. Each landed strike rolls Vertigo from the holy damage
+  (`HitRole(10 − RES)`) and, when it deals damage to a survivor, grants Turned (`0x22`: cannot act,
+  3 of the unit's own combat turns). The touch ability grants the same two.
+- Damage 6 → 2 per strike (1 for the first hours), 3 strikes kept: 39–42 % of the old expected
+  damage at every power − RES gap from −4 to +12; maximum 6, was 18. The chance that a strike lands,
+  which decides Turned and the Vertigo rolls, is unchanged. Mana 11 → 12.
+- Manual battles: each strike lands on the target hex and its six neighbours. The single-target CA
+  is skipped (`0x0040C32C`); at the landing (`0x0040C6DD`) each live unit there that the spell can
+  affect (its own undead test, Mental Discipline included) gets a synced reseed and the spell's
+  `CreateCA`. Both sides, the caster included. Living units get no CA, so the combat log shows no
+  miss for them. The target is still an enemy unit, and the spell keeps its own effect and sound.
+- Aiming shows the 7-hex outline that Mind Decay, Disease Cloud, Triple Fireball and four others use
+  (`TRangedPathHS.Show`'s case `0x004283A4`): its per-spell switch covers ids 104–130 only, so 101 is
+  sent there from the switch's default (`0x0042848B`).
+- Auto-combat: 3 extra targets (`[spell+0x3A]`, vanilla Mind Decay's count), 4 in all, each struck 3
+  times. Vanilla picks them at random from the target's side, so a living pick fizzles.
+- Manual row (`manual_data.json`): mana 12, 24/2, 3/12 radius 1, 4 targets.
+- Card (`Spells.pfs` 111 tag 10, `build_pfs_typos.py`, 2026-12-13; vanilla's flavour line until
+  then): "Each of 3 strikes hits all undead, friend or foe, on the target hex and the 6 around it; in
+  auto-combat, the target and up to 3 other enemies." 142 characters, under the spellbook's ~146
+  clip; "friend or foe" covers the caster. `build_turnundead_area_pfs.py` finds the record by either
+  opening (`DESC_START`).
+- Unproven: not yet cast in a battle. The battle AI values only the unit it aims at, so it ignores
+  the other six hexes, its own undead among them.
+
+## Combat-only spells cost no mana (2026-11-09)
+
+Owner's rule: a spell castable only in combat costs its caster's casting points and nothing from the
+mana reserve, so auto-combat cannot drain the reserve. `build_combatspell_nomana.py` (AoWEPACK); its
+docstring has the sites.
+- The test is `[spell+0xC] == 2`, the set of places a spell can be cast (bit 0 world map, bit 1
+  combat): `TCombatSpell.Create` writes 2, the unit-spell Creates 3, `TSpell.Create` 1. Every
+  battle spell the mod adds is built through a `TCombatSpell` subclass, so the rule covers them; the
+  Evoker family is not the test (8 of its 40 spells are world-map spells and keep their cost).
+- Unit enchantments cast in battle (set 3) and world-map spells keep their mana cost.
+- The charge: `TSpell.CombatCastingDone`'s call into `THero.CastingDone` marks a combat-only spell's
+  cost, and `THero.CastingDone` then skips `SetMana` and subtracts only the casting points. The two
+  mana tests on the battle paths (`CanCastCombatSpell`, `CanCastSpell`) pass a combat-only spell, so
+  it casts with an empty reserve. Casting-point tests, the Evoker discount and Mastery multipliers
+  are unchanged: the points charged are still `CastingMana`.
+- The combat log's cast line says "spends N casting points on" for the same test
+  (`build_combatlog_actions.py` v4, 2026-11-16; undo that first).
+- Unproven: not yet cast in a battle.
+
+## Friendly spells and Healing on an allied player's units in battle (2026-11-21)
+
+Port of AoWx 1.37.420 (Inioch's `patch_tc_ally_enchant_v1.py`, share9; read, not run).
+`build_ally_spells_tc.py` (AoWTCPCK); its docstring has the sites.
+- Vanilla: an allied player's army next to a battle joins it on the side of the player it is allied
+  with (`AoWE.GetCombatSide` `0x5575B6B0`), but clicking a friendly spell or Healing onto one of its
+  units did nothing. `MouseDownEvent`'s unit-target gate (`0x0041F5A6`..`0x0041F645`) compares
+  players; the hover cursor and everything after the click compare sides, so the cursor offered a
+  cast that the click refused.
+- Now, on another player's unit (hook `0x0041F63B`, cave `0x0045D000`, 55 B): an action whose side
+  mask has the enemy bit casts as before; one with the own-side bit casts when the unit is on the
+  caster's side. Enemies are still refused.
+- What reaches allies: every unit enchantment castable in battle (`TUnitSpell`, side mask 1;
+  vanilla's and the eight of `build_battlecast_unitspells.py`) and the Healing ability
+  (`THealingAbility`, the only ability with mask 1; owner 2026-11-21: Healing too). Enmity of Nine
+  Hells, Cosmetic Surgery and the battle spells (`TCombatSpell`, mask 2) are unchanged; Dispel Magic
+  (mask 3) already reached any unit.
+- Upkeep: a lasting enchantment belongs to the caster. `ExecuteSpell` passes the caster unit's
+  player to `TEnchantment.SetSource` `0x5577C140`, which registers it with that player's magic
+  control: the caster pays the upkeep each turn and can end the enchantment in the Magic window;
+  unpaid upkeep or the caster's defeat removes it (`TUnitEnchantment.Dispel` finds the unit
+  map-wide). Enmity of Nine Hells already works this way on another player's unit. If the alliance
+  ends, the enchantment stays on the unit and its upkeep stays with the caster.
+- The battle AI is unchanged (owner 2026-11-21). It casts no friendly spell in battle (its spell loop
+  `0x004187F7` skips any spell without the enemy bit), and its Healing loop (`0x0041917A`) visits
+  only its own player's units.
+- Unproven: not tried in a battle with an allied army. The cave was run in an emulator over twelve
+  mask and side cases.
+
+## Shock Wave pushes the units it damages (2026-11-21)
+
+Port of AoWx 1.37.420 (Inioch's `patch_tc_shockwave_push_v1.py`, share9; read, not run), with the
+owner's rulings of 2026-11-21. `build_shockwave_push.py` (AoWTCPCK); its docstring has the sites.
+- Manual battles: when the third ring has struck, each unit that took damage from this cast and
+  still stands on its hex is moved one hex away from the caster. Both sides; the caster never.
+  Farthest units first, so a line of units all move. The destination is the neighbour farthest from
+  the caster (on a tie, either). A unit, a standing wall or gate, a flee hex, the map edge or ground
+  the unit cannot enter (the engine's own move check, Weight of the World grounding included) blocks
+  it, and the unit stays (owner). Rubble does not block.
+- "Damaged" is measured, not rolled: hit points are recorded before ring 1 (tick 175) in AoWTCPCK BSS
+  `0x46CB00` and compared after ring 3. A unit whose rolls all missed, an immune one, or one a Mirror
+  Image copy covered stays (owner: damaged units only; AoWx pushes every survivor).
+- The move is the engine's own one-step move (`TCombatMoveTE.ExecuteDefaultMove`) run directly, not
+  submitted: no moves spent (the unit's `[+0x5C]` is restored), no free swing, no Vafur Flames step;
+  a Fire Walker still lights the new hex. No animation: AoWx's hop needs his Gust carrier hooks.
+- Auto-combat: damage only (owner).
+- No randomness. The battle replay re-runs logged CAs, not TE code, so a replay shows no push.
+- Card (`Spells.pfs` 137, `build_pfs_typos.py`) and the manual's behaviour list say so.
+- Unproven: not cast in a battle. The caves ran under unicorn (`shockwave_push_emulate.py`: hand-set
+  layouts and 3000 random battles against a model of the rules).
+
+## Pyre of Vitality: the city sparkle (2026-11-22)
+
+Port of AoWx 1.37.420's Fountain of Life sparkle (Inioch's `patch_city_enchant_ui_v1.py` v3, share9;
+read, not run). Pyre of Vitality is vanilla's Fountain of Life renamed (spell 52, `TFountainOfLife`,
+one city), so the cities that sparkle are AoWx's. `build_pyre_sparkle.py` (AoWEPACK, `Spells.pfs`,
+`Images\Effects\PYRESPRK.ILB`); its docstring has the sites.
+- A city under Pyre of Vitality shows a slow sparkle on every hex it covers, each hex out of step with
+  the others. Vanilla drew nothing for this enchantment; its Gold Rush, Anti-Magic Shell and
+  Warmonger overlays are drawn by the same `TCityOverlayHS.Show`.
+- Who sees it: every player who can see the city, through the gate vanilla's overlays use
+  (`[city+0x64]`).
+- Art: AoWx's 12 frames (his `DUALDF.ILB` 1150–1161, 48×48, bmAlpha 90) with each pixel's hue set to
+  the red-orange of Pyre's own cast twinkle (`TwinkRed`); owner's ruling 2026-11-22: red, not AoWx's
+  blue. They sit in `Spells.pfs` record 62's image slot 1, which nothing else reads (the cast effect
+  and `ShowFountain` use slot 0). The extracted AoWx frames are in
+  `Modding Resources/Inioch/aowx_city_sparkle/` (not published).
+- Detection: city enchantment bit `0x01` of `[city+0x5C]`. `TCity.MakeVisible` only adds the overlay
+  to the scene for the bits in its mask byte `0x557AA930`, now `0x0F` (was `0x0E`).
+- No randomness: the frame is the map tick over 6 plus 7 ticks per hex.
+- The dry run and an editor save (2026-12-17): the script wrote slot 1 with start phase `f20` 9, and
+  AoWzEd writes a new `f20` into every animated slot each time it saves `Spells.pfs` whole (live 1
+  that day). The slot test compared every field, so every run aborted with "record 62 slot 1 holds
+  something else" although the feature was live. The slot is now recognised with any `f20`
+  (`ours()`): `--apply` leaves such a slot as it is, `--undo` removes it, an empty slot still gets
+  `f20` 9. The cave never reads `f20`.
+- Unproven: not seen on a city in game (look, placement, pace). Launched to the main menu.
+
+## Card texts brought in line with the engine (2026-12-17)
+
+`build_card_texts_2026_12_17.py` (`Release/Spells.pfs` tag 10, `Release/Ability.pfs` tag 5), applied
+2026-12-17: the manual review of that day found eleven card texts that still stated vanilla's rule
+or an older tuning; a second pass the same day took 34 more that the audits and the wording review
+listed, and re-worded Warmonger's ("Second pass" below). Text only. The docstring holds each old and new text, the engine fact with its
+address, and the `--undo` (it puts back the text each row replaced; apply and undo round-trip both
+files byte for byte).
+
+| record | card | the text said | it says now |
+|---|---|---|---|
+| `Spells.pfs` 70 | Air Mastery | ships and fliers "move at double speed", enemy ones halved; "Earth spells cost double" | "ships and fliers pay 1 MP less per hex, enemy ones 2 more. Earth spells cost 50% more, Air spells 25% less." |
+| 74, 55, 73, 71, 72 | Earth, Water, Fire, Life, Death Mastery | the opposed sphere's spells "cost double" | "[opposed] spells cost 50% more, [own] spells 25% less." |
+| 68 | Warmonger | "start at the veteran (silver medal) experience level" | "start with 15 experience points: a gold medal at tier 1, silver at tier 2, copper at tiers 3 and 4." |
+| 132 | Stoning | "five stones" | "eight stones" |
+| 51 | Desiccate | "leaving only desert" | "drying it one step: snow to grass, grass and dirt to steppe, steppe and wasteland to desert." |
+| `Ability.pfs` 33 | Sailing | "double damage from Storms and the Vortex spell" | "four times the damage from Storms, and the Vortex spell hits it hardest." |
+| 137 | Burning | "(16 Atk 4 Dam)" | "(20 Atk vs Res, 4 Dam)" |
+
+- Engine side, read live and vanilla that day: Mastery cave `0x55812880` (opposed ×1.5, own ×0.75);
+  Air Mastery's movement `0x5577FEF7` (−1 on a cost above 2) and `0x5577FF32` (+2); Warmonger
+  `mov edx,0xF` at `0x5580C02D`; Stoning's shots byte 8 at `0x557F9491`; Desiccate's per-hex ladder
+  cave `0x5580C001`; the storm multiplier `0x5578079A` (×4, the storm section above); Vortex's cave
+  `0x5584D780` (damage 14 Sailing, 10 swimmers, 4 others); Burning `0x557BA463` (20) and
+  `0x557BA474` (4).
+- Files, first pass: `Spells.pfs` 118314 → 118538 B, `Ability.pfs` 42679 → 42712 B; every other
+  record and field byte-identical, CRC repaired. "favor" and
+  "neighbors" became "favour" and "neighbours" in the two texts that held them.
+- Couplings: `build_pfs_typos.py`'s `Ability.pfs` 137 row carries the new Burning text as its `new`
+  (keep the two tables in step). Each text goes stale with a re-tune of what it states: the Mastery
+  multipliers (`build_mastery_cost.py`), Warmonger's 15 XP and the medal ladder tier × 2 / 6 / 15
+  (`build_copper_medal.py`), Vortex's damage (`build_vortex_rebalance.py`), the Burning tick, and
+  the hand edits behind Air Mastery, Stoning, Desiccate and the storm multiplier.
+- `Dict/Release.mld`'s rows for five Masteries and Warmonger were keyed on the old texts and are
+  orphaned, as the other five already were. `Ziggurat release/Release/` holds the old files until
+  `mod_manifest.py --stage`. An editor opened before the apply writes the old texts back if it
+  saves its resources; the script's dry run then shows the rows as pending.
+- Unproven: not seen in game. The spellbook shows three wrapped lines and clipped Grip of Winter's
+  text near 146 characters; four of the new spell texts are 138 to 143 (vanilla's longest is 142).
+
+### Second pass (2026-12-17)
+
+The same script: 34 more rows, and Warmonger's row re-worded. `FIXES` holds each old and new text.
+
+| record | card | the text said | it says now |
+|---|---|---|---|
+| `Ability.pfs` 108 | Vertigo | "for an entire day" | "for 3 turns" |
+| 105 | Frozen | "for 3 turns" | "for 3 rounds" |
+| 156, 170, 157, 171 | Holy and Unholy Champion, ability and enchantment | "Increases Attack (+5) and Damage (+5) of strikes against the forces of evil." | "Increases Attack and Damage against the forces of evil: +5 each in melee, +2 each at range." ("good" for Unholy) |
+| 186 | Shield | "against missiles coming from the front or front-left directions. 75% proc chance in auto combat." | "against ranged attacks coming from the front or front-left. 75% chance per shot in auto-combat." |
+| `Spells.pfs` 87, `Ability.pfs` 179 | Dark Gift | "+3 lifestealing" | "+3 Life Stealing" |
+| `Ability.pfs` 136 | Cosmagic Scrying | "Cosmagic surgery" | "Cosmagic Scrying" |
+| `Spells.pfs` 12, 114, 124, 133, `Ability.pfs` 128 | Bird's View, Disease Cloud, Fire Breath, Flaming Arrow, Life Stealing | "Allows caster see", "Envelopes", "could product", "target .", "Hitpoints" | "Allows the caster to see", "Envelops", "could produce", "target.", "hit points" |
+| `Ability.pfs` 90, 91, 205, 94, 95, 161 | Asleep, Blessing of Stygia, Rallied, Mistform, Static Shield, Spectral Wings | the text began with the card's own name ("Asleep: the unit ...") | the name is gone ("The unit cannot act ...", "+30 morale ...") |
+| 207, 210, 212, 213, 217 | Searing Aura, Rime Aura, Smoky Haze, Stone Gaze, Dread Aura | "In auto-resolve" | "In auto-combat" |
+| 165, 206 | Summoned, Skirmisher | "In manual combat, ...", "Manual combat only." | "In a battle fought by hand, ...", "Only in battles fought by hand." |
+| 56, 181 | Leadership, Drillmaster | "in the stack" | "in the party" |
+| `Spells.pfs` 48, 57, 62, 63, 68 | Town Gate, Tranquility, Pyre of Vitality, Gold Rush, Warmonger | "town", "settlement" | "city" |
+
+- Engine side, read live and vanilla that day: Vertigo's duration mode 1 (world-map turns), length 3
+  at `0x557BAC54` (vanilla's); Frozen's mode 2 (combat turns) at `0x557BA0A0`, length 3 at
+  `0x557BA0A4` (vanilla 2); the Champions' +2 and +2 at range are `build_ranged_slayers.py`'s branch
+  in `CreateRangedAttackCA` `0x5576EAE4` (abilities `0x92`, `0x93`, enchantments `0xA0`, `0xA1`);
+  Dark Gift's heal `add eax,3` at `0x5580DCAF`; Shield as `build_shield.py` builds it (−5 on the
+  attack number of ranged blows, bearings (D − F) mod 6 in {0, 5}, 3 in 4 for each shot in
+  auto-combat). "Cosmagic Scrying" is what `Dict/ResStr.mld` shows for the string "Cosmagic
+  Surgery"; the spell's and the ability's code are vanilla's.
+- The card window prints the ability's name above its text: `AoWz.exe` `0x0040701C` writes GetName
+  (VMT +0x58) to `HeaderLbl` and the text to `InfoMemo`, called at `0x0040AB9B` (unit window) and
+  `0x004349FC` (battle panel). The six texts that began with their name lost it for that reason.
+- Shield's card names the front and the front-left: the owner confirmed that side in game on
+  2026-08-27 (`01-combat-maths.md`, "Handedness"), and `build_shield.py`'s comments now say so.
+  `EARLIER` holds the row's first wording of that day, which named no side.
+- Files: `Spells.pfs` 118542 → 118537 B, `Ability.pfs` 42712 → 42720 B. The script writes through
+  `build_heroic_spellcasting.py`'s record codec (`plan()` refuses a new text that is part of the
+  old one), recognises a row by its whole text and aborts when a record holds a text it does not
+  know. `EARLIER` holds Warmonger's first-pass text, so `--undo` returns that row to the text
+  before the first pass.
+- Couplings: `build_pfs_typos.py`'s rows for `Spells.pfs` 48, 87 and `Ability.pfs` 56, 90, 105, 108,
+  128, 156, 157, 170, 171, 179, 186 carry the new texts as `new`. The description constants of
+  `build_lethe_pfs.py`, `build_blessing_stygia_pfs.py`, `build_airwater_pfs.py`,
+  `build_rally_pfs.py`, `build_skirmisher_pfs.py`, `build_searingaura_pfs.py`,
+  `build_rimeaura_pfs.py`, `build_smokyhaze_pfs.py`, `build_stonegaze_pfs.py` and
+  `build_dreadaura_pfs.py` carry them too (their dry runs compare the whole record).
+  `build_dual_moves_pfs.py` accepts both spellings of Disease Cloud's first word. `Dict/Release.mld`'s
+  rows for Tranquility, Gold Rush, Disease Cloud, Flaming Arrow and the Cosmagic card are orphaned.
+- Left as they were: `Spells.pfs` 137 Shock Wave ("In manual combat": 152 characters with the
+  manual's term) and 81 Town Quake ("town": 177 characters already); every name (build scripts look
+  records up by name); `Unitres.pfs`.
+- Unproven: not seen in game. The card's header was read from the exe, not seen on a card.
+
+## British spelling in spell, ability and unit texts (2026-12-17)
+
+`build_british_spelling.py` (`Release/Spells.pfs` tag 10, `Release/Ability.pfs` tag 5,
+`Release/Unitres.pfs` tag `0x1A`), applied 2026-12-17 on the owner's rule of British English
+throughout. One word per row, nothing else in a text changes; the table in the script is the
+record. 60 words in 51 records.
+
+| file | records | words |
+|---|---|---|
+| `Spells.pfs` | 11 Conceal Area, 43 Fury, 54 Enchanted Roads, 77 Animate Hero, 79 Call Hero, 83 Healing Showers, 105 Blazing Moon, 115 Terror, 131 Vaporize | centred, Instils, travelling, favour, favourable, vigour, towards, paralysing, vapour |
+| `Ability.pfs` | 125 Extra Strike | offence |
+| `Unitres.pfs` | 41 unit descriptions | armour 7, armoured 7, honour 8, honoured 2, specialised 2, utilise 2, and one each of fuelled, sabres, instils, travelling, humour, organised, rivalling, ploughing, utilising, moulded, equalised, practise (the verb), manoeuvres, capitalise, neighbours, terrorising, travellers, favours, travelled, sulphur, civilised, wilfully |
+
+- **"Defense" stays** (20 uses in spell and ability texts): it names the stat, and the game's own
+  interface writes it so. `AoWz.exe`'s forms caption `DefLbl` "Defense" in `THeroUpgradeDlg` and
+  `TLeaderSetupWin`, and the hint of `UDefense` in `TUnitWindow` and `TTCUnit` reads "Defense is
+  the ability of a unit to avoid being hit by physical attacks." (`Dict/AoW.txt` lists the same
+  strings). No live module and no dictionary holds "Defence". One card already says "Defence"
+  (`Ability.pfs` 178, Bloodlust) and was left: the cards are 20 to 1, and unifying them either way
+  is the owner's call (the manual's prose says "Defence").
+- Names are not in these fields, so Channeling, Tunneling and Vaporize keep the game's spelling;
+  the sound file names in `Spells.pfs` tag 11 (`VAPOR.WAV`) are untouched.
+- The write is `build_heroic_spellcasting.py`'s whole-file writer (split / join, `decode_dir` /
+  `encode_dir`). Each file must first rebuild byte for byte from its parts; an edited record keeps
+  its tags, their order, every other field and its directory shape. For `Spells.pfs` and
+  `Ability.pfs` the result is byte-identical to the same edits made with `build_pfs_typos.py`'s
+  `plan()`. `--undo` puts the American words back; apply and undo round-trip the three files.
+- Files: `Spells.pfs` 118538 → 118542 B, `Ability.pfs` 42712 → 42712 B, `Unitres.pfs`
+  187692 → 187727 B.
+- Couplings: `build_pfs_typos.py`'s rows for `Spells.pfs` 43 and 83 carry "Instils" and "vigour"
+  as their `new`; `build_dual_moves_pfs.py` recognises record 83 by "Restores the vigo";
+  `build_blazing_moon_pfs.py`'s `SPELL_DESC` says "towards". Fifteen dry runs of scripts that own
+  parts of `Unitres.pfs` print the same before and after (none reads tag `0x1A`).
+  `Dict/Release.mld`'s rows keyed on the old English texts are orphaned, as with any text edit.
+- Not scanned for spelling: `TEXT.pfs` (20 American words: center, favor, toward, color ...) and
+  `ITEMS.PFS` ("Armor" 6 times).
+- Unproven: not seen in game.
 
 ## Open items
 

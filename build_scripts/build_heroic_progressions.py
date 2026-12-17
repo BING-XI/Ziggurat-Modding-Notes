@@ -4,9 +4,16 @@ build_heroic_progressions.py -- every unit type's ALWAYS heroic set = one more l
 multi-level ability that rises on the unit's own ranks, Spell Casting excepted.  Data only:
 Ziggurat/Release/Unitres.pfs, tag ALWAYS_TAG.  Owner's rule 2026-10-20.
 
-    python build_scripts/build_heroic_progressions.py              dry run (lists every grant)
-    python build_scripts/build_heroic_progressions.py --apply
-    python build_scripts/build_heroic_progressions.py --undo [--apply]
+RETIRED 2026-12-15.  The owner ruled the Always level-up out ("the 'Always' levelup ... was a
+mistake ... guaranteed progression stops at gold; progression of multi-level abilities will be one
+of the heroic options").  build_heroic_always_off.py took the 84 sets this script had written off
+the file, with three authored ones, and its --undo puts them back through this module's
+plan_grants / always_owner.  A forward run (dry or --apply) now stops with RETIRED and writes
+nothing: the sets would be dead data, granted by nothing.  --undo still runs and finds nothing of
+this script's shape.  plan_grants, always_owner, with_level and level_field stay, as a library.
+
+    python build_scripts/build_heroic_progressions.py              RETIRED -- stops, writes nothing
+    python build_scripts/build_heroic_progressions.py --undo [--apply]   nothing left of its shape
 
 "Rises on the unit": its level, accumulated over base -> Copper -> Silver -> Gold (tags 0x19,
 0x20, 0x1E, 0x1F; a medal set is a delta, so the running maximum), is higher at Gold than at base.
@@ -166,6 +173,10 @@ def main():
     ap.add_argument("--apply", action="store_true", help="write Unitres.pfs (default: dry run)")
     ap.add_argument("--undo", action="store_true", help="remove the Always sets this script wrote")
     a = ap.parse_args()
+    if not a.undo:
+        raise SystemExit("RETIRED 2026-12-15: the owner ruled the Always set out, and this script "
+                         "no longer writes one (build_heroic_always_off.py took the sets off the "
+                         "file; its --undo puts them back).  Nothing written.")
     if not os.path.isfile(os.path.join(GAME, "AoWzEd.exe")):
         raise SystemExit(f"[ERR] {GAME} is not the Ziggurat folder")
     caps, names = ability_names.levels(), ability_names.names()

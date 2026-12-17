@@ -113,7 +113,7 @@ import os, sys, struct
 sys.dont_write_bytecode = True
 import zigexe
 import aowepack_patch as P
-from aowepack_patch import asm, kill_aow, show
+from aowepack_patch import asm, kill_aow, show, write_atomic
 import exe_patch as X
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -705,15 +705,13 @@ def main():
     if apply_:
         if dst != "INSTALLED":
             img = zone_image(dd, caves)
-            with open(DLL, "r+b") as f:
-                f.seek(P.va2off(dd, ZONE[0]))
-                f.write(img)
-                for va, _van, new in hooks:
-                    f.seek(P.va2off(dd, va))
-                    f.write(new)
-                for va, van in RETIRED:
-                    f.seek(P.va2off(dd, va))
-                    f.write(van)
+            dnew = bytearray(dd)
+            o = P.va2off(dd, ZONE[0]); dnew[o:o + len(img)] = img
+            for va, _van, new in hooks:
+                o = P.va2off(dd, va); dnew[o:o + len(new)] = new
+            for va, van in RETIRED:
+                o = P.va2off(dd, va); dnew[o:o + len(van)] = van
+            write_atomic(DLL, dnew, expect=dd)
         for x, state, img, sites, _info in plans:
             if state == "INSTALLED":
                 continue
@@ -723,7 +721,7 @@ def main():
             x.d[co:co + len(img)] = img
             for off, _va, _old, new, _desc in sites:
                 x.d[off:off + len(new)] = new
-            open(x.path, "wb").write(x.d)
+            write_atomic(x.path, x.d)
     else:
         for x, state, img, sites, _info in plans:
             if state == "VANILLA":
@@ -735,14 +733,13 @@ def main():
                 x.d[co:co + len(img)] = bytes(len(img))
                 for off, _va, old, _new, _desc in sites:
                     x.d[off:off + len(old)] = old
-            open(x.path, "wb").write(x.d)
+            write_atomic(x.path, x.d)
         if dst != "VANILLA":
-            with open(DLL, "r+b") as f:
-                for va, van in [(va, van) for va, van, _new in hooks] + RETIRED:
-                    f.seek(P.va2off(dd, va))
-                    f.write(van)
-                f.seek(P.va2off(dd, ZONE[0]))
-                f.write(bytes(ZONE[1] - ZONE[0]))
+            dnew = bytearray(dd)
+            for va, van in [(va, van) for va, van, _new in hooks] + RETIRED:
+                o = P.va2off(dd, va); dnew[o:o + len(van)] = van
+            o = P.va2off(dd, ZONE[0]); dnew[o:o + (ZONE[1] - ZONE[0])] = bytes(ZONE[1] - ZONE[0])
+            write_atomic(DLL, dnew, expect=dd)
 
     back = open(DLL, "rb").read()
     for va, van, new in hooks:

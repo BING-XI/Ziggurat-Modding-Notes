@@ -21,9 +21,14 @@ at 0x4171DD and passed to `TCAI.MultDEV 0x414418` (EDX = DEV, ECX = multiplier, 
 
 A unit's touch is worth DEV x 100, a hero's DEV x 1, so an AI hero or leader walks up to a wounded
 friend or an undead enemy (the non-adjacent approach move at 0x417276 has no hero term) and then never
-uses the ability: every other proposal outranks it by two orders of magnitude.  Hero MELEE uses x50
-(`0x415729`: `C7 45 EC 32 00 00 00`), and none of MultDEV's other callers passes 1.  Inioch's AoWx 410
-changelog calls it the same bug ("pulling a '1' flag as a 0.01 multiplier").
+uses the ability: every other proposal outranks it by two orders of magnitude.  Vanilla hero MELEE
+uses x50 (`0x415729`: `C7 45 EC 32 00 00 00`), and none of MultDEV's other callers passes 1.  Inioch's
+AoWx 410 changelog calls it the same bug ("pulling a '1' flag as a 0.01 multiplier").
+
+COUPLING -- build_hero_courage.py (2026-11-05) raises hero melee at 0x41572C to x80 and leaves this
+touch value at x50 (owner's ruling), so x50 is no longer "hero melee's own value": a hero's melee now
+outranks its touch by 80 : 50.  build_ai_selfheal.py's HERO_PCT copies this value.  The dry run
+below only reads 0x415729 for display.
 
 THE CHANGE -- one byte, the low byte of the imm32
     004171F5  01 -> 32                                          ; x1 -> x50, hero melee's value
@@ -49,6 +54,7 @@ import shutil
 import struct
 import subprocess
 import sys
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -58,6 +64,7 @@ BACKUP_DIR = os.path.join(GAME, "backups")        # never beside the target (rul
 
 # ---- tunable ------------------------------------------------------------------------------------
 HERO_TOUCH_PCT = 50       # multiplier for a hero/leader touch move; vanilla 1, units 100, hero melee 50
+                          # (80 with build_hero_courage.py)
 
 # ---- engine facts (vanilla AoWTCPCK.dpl, preferred base 0x400000) --------------------------------
 VANILLA_PCT = 1
@@ -73,7 +80,7 @@ BLOCK = (                                                 # hex text; the imm32 
     "c745ec0a000000" "eb07" "c745ec64000000"
     "8b45f4" "50" "6a01" "8b4dec" "8b559c" "8b45fc" "e8c5d1ffff")
 MULTDEV = 0x00414418
-HERO_MELEE = (0x00415729, bytes.fromhex("c745ec32000000"))   # reference value, read only
+HERO_MELEE = 0x00415729   # mov dword [ebp-0x14], imm32 -- read for display only (build_hero_courage.py)
 
 AOW_PROCS = ("AoW", "AoWz", "AoWCompat", "AoWzCompat", "AoWDevEd", "AoWzEd", "AoWEd", "AoWSetup")
 
@@ -182,11 +189,12 @@ def main():
 
     d = bytearray(open(TARGET, "rb").read())
     cur = check_block(d)
-    ho = va2off(d, HERO_MELEE[0])
-    melee_ok = bytes(d[ho:ho + 7]) == HERO_MELEE[1]
+    ho = va2off(d, HERO_MELEE)
+    melee = "%d @0x415729" % struct.unpack_from("<I", d, ho + 3)[0] \
+        if bytes(d[ho:ho + 3]) == b"\xc7\x45\xec" else "?? (0x415729 differs)"
     print("build_ai_touch_herovalue -- %s" % TARGET)
     print("hero/leader touch multiplier @%08X = %d   (vanilla %d, units 100, hero melee %s)"
-          % (SITE, cur, VANILLA_PCT, "50 @0x415729" if melee_ok else "?? (0x415729 differs)"))
+          % (SITE, cur, VANILLA_PCT, melee))
     if cur > 0x7F:
         sys.exit("ABORT: imm32 %#x is not a value this script writes" % cur)
     state = "vanilla" if cur == VANILLA_PCT else "applied" if cur == HERO_TOUCH_PCT else \
@@ -220,9 +228,9 @@ def main():
     if check_block(fresh) != cur:
         sys.exit("ABORT: the site changed under us -- re-run")
     o = va2off(fresh, IMM)
-    with open(TARGET, "r+b") as f:
-        f.seek(o)
-        f.write(bytes([want]))
+    patched = bytearray(fresh)
+    patched[o] = want
+    write_atomic(TARGET, patched, expect=fresh)
     back = open(TARGET, "rb").read()
     got = check_block(back)
     assert got == want, "write did not stick: %d" % got

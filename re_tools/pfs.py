@@ -136,7 +136,9 @@ USER = os.path.join(GAME, "User")
 # a 4th ability owner at +0x44; unpatched installs simply never carry the tag.
 # 0x21-0x23 are the heroic OPTIONS, not medal deltas: a heroic unit gains exactly one of them
 # (build_scripts/build_heroicchoice_data.py; their six stat deltas each sit at 0x24 + 6*k + i).
-# 0x36 is the heroic ALWAYS set, gained by every heroic unit besides its option.
+# 0x36 was the heroic ALWAYS set, gained by every heroic unit besides its option from 2026-10-20
+# until the owner ruled it out (2026-12-15): an empty tag remains on many records, and nothing
+# grants one now (build_scripts/build_heroic_always_off.py).
 UNIT_OWNERS = [(0x19, "base"), (0x20, "copper"), (0x1E, "silver"), (0x1F, "gold"),
                (0x21, "heroic 1"), (0x22, "heroic 2"), (0x23, "heroic 3"), (0x36, "heroic always")]
 

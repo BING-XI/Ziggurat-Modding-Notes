@@ -32,6 +32,8 @@ USAGE
     python veh_capture.py --self-test          # prove the whole chain works, no game involved
     python veh_capture.py                      # launch AoWz.exe, wait for the first access violation
     python veh_capture.py --exe AoWzEd.exe     # the editor instead
+    python veh_capture.py --args "C:\path\copy.asg"   # command-line arguments (the game loads a save
+                                               # given this way, as the PBEM email wrapper does)
     python veh_capture.py --attach 1234        # inject into an ALREADY-RUNNING process (never kills it)
     python veh_capture.py --census             # arm nothing; log every exception the game raises:
                                                # registers, stack return addresses, and for a
@@ -841,7 +843,10 @@ class Capture:
         si = STARTUPINFOW()
         si.cb = C.sizeof(si)
         pi = PROCESS_INFORMATION()
-        ok = k32.CreateProcessW(exe_path, None, None, None, False, CREATE_SUSPENDED,
+        cmd = None
+        if getattr(self.args, "args", None):
+            cmd = C.create_unicode_buffer('"%s" %s' % (exe_path, self.args.args))
+        ok = k32.CreateProcessW(exe_path, cmd, None, None, False, CREATE_SUSPENDED,
                                 None, workdir, C.byref(si), C.byref(pi))
         if not ok:
             raise RuntimeError("CreateProcessW(%s) failed, error %d"
@@ -1714,6 +1719,9 @@ def build_parser():
                         "name is resolved to whichever tree holds the RUNNABLE copy. "
                         "⚠ AoW.exe / AoWCompat.exe are the VANILLA pair -- only pass one on purpose."
                         % (zigexe.GAME_EXE, zigexe.LIVE_EDITOR))
+    p.add_argument("--args", metavar="TEXT",
+                   help="command-line arguments for the launched target, verbatim (quote a path "
+                        "with spaces inside them)")
     p.add_argument("--attach", type=int, metavar="PID",
                    help="inject into an already-running process instead of launching one. "
                         "Never terminates it.")

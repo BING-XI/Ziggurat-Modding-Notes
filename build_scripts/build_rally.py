@@ -5,7 +5,8 @@ AoWz.exe.  Owner's design 2026-10-21.
 
 THE ABILITY
     Activated in battle, no target: clicking it (the unit panel, or the unit window's Use) fires at
-    once and spends the unit's action, so once per combat round.  Every allied unit within RADIUS
+    once and spends the unit's action.  Once per battle and per unit (v2, owner 2026-12-13: "useable
+    only once per battle"; until then once per combat round).  Every allied unit within RADIUS
     hexes of the user, the user included:
       * a panicked one (0x6C) rolls 50 % to recover (one roll each);
       * gains Rallied (0xC3) if it lacks it: +MORALE morale for the rest of the battle.
@@ -16,6 +17,26 @@ THE ABILITY
     path both call Changed, which recomputes morale, so the bonus and the cure act mid-battle.
     Auto-resolve has no hex positions: there every ally is in range.
 
+ONCE PER BATTLE (v2, 2026-12-13)
+    The mark is combatunit_slot.py's RALLY_SPENT: bit 3 of the slot's byte 2, +0x6A on a
+    TTacticalCombatUnit and +0x66 on a TFastCombatUnit.  Combat objects are built zero-filled for
+    every battle and are never streamed, so the mark starts clear and dies with the battle.  Every
+    way into Rally passes a gate that reads it:
+      * the two pinned stubs E_STUB_EFFECT / E_STUB_VALUE now jump to rally_gate_effect /
+        rally_gate_value.  The value gate returns 0 for a unit that has rallied, so cave_fcpre
+        offers no command and cave_aiprop proposes no move.  The effect gate sets the mark, then
+        runs rally_effect; a unit already marked gets nothing.
+      * rally_click's HasAbility call is rally_gate_click: holds Rally AND has not rallied.
+    rally_value, rally_effect, cave_te, cave_aiprop, cave_fcpre and cave_fcexec are byte for byte
+    what they were, and no cave moved: the stubs are 5-byte jumps, so only their targets changed,
+    and rally_click's 6-byte `call [ecx+0xA8]` became a 5-byte `call` and a nop.
+    Two Rally units in one army each keep their own Rally.  A unit that was rallied by an ally's
+    Rally is not marked: it holds Rallied, and may still use its own.  The gate caves sit in the
+    slots' free tails: rally_gate_value 0x558B29F0, rally_gate_effect 0x558B2A10,
+    rally_gate_click 0x0043BAA0.
+    State 2026-12-13: v2 applied the same day; launch-proved (game and editor).  Not run in a
+    battle.  v1 was applied 2026-10-21.
+
 THE AI RULE (rally_value, shared by both AIs; owner 2026-10-21)
     value = PANIC_DV per panicked ally in range + BUFF_DV per ally in range without Rallied, when
     at least one ally in range is panicked;
@@ -24,7 +45,8 @@ THE AI RULE (rally_value, shared by both AIs; owner 2026-10-21)
     Cause Fear (0x33), and no enemy caster could cast Terror (spell 105) -- the owning player has it
     researched (TPlayerMagicControl +0x30, or the engine's know-every-spell case ListSpells tests),
     and the caster is a hero/leader with Spell Casting, or a unit whose Spell Casting level is at
-    least Terror's tier (read live: TSpell +0x21).  Else 0 (no rally).
+    least Terror's tier (read live: TSpell +0x21).  Else 0 (no rally).  0 as well, without a count,
+    once the unit has rallied this battle (rally_gate_value, before the rule is reached).
 
 WIRING
     AoWEPACK  R  0x557BCD53  `call RegisterAbility` (Fire Protection's) -> cave_reg: replays it,
@@ -70,11 +92,14 @@ Surgical --undo, all three modules.  Records: build_rally_pfs.py.  Ceilings: LAD
 
 Couplings: build_ai_selfheal.py's executor knows RALLY; the AoWTCPCK caves call AoWEPACK at
 E_STUB_EFFECT / E_STUB_VALUE (pinned stubs) and the exe calls AoWTCPCK at T_CLICK (pinned).
+combatunit_slot.py: byte 2's bit 3 is Rally's (v2); build_combatunit_slot.py's sizes are untouched.
+The gates are rel32 throughout: nothing here needs a .reloc entry.
 
     python build_scripts/build_rally.py            dry run + state (three modules)
     python build_scripts/build_rally.py --apply
     python build_scripts/build_rally.py --undo
     python build_scripts/build_rally.py --dis
+    python build_scripts/build_rally.py --emulate  the three gates on stub objects (unicorn)
 """
 import os, struct, sys
 sys.dont_write_bytecode = True
@@ -83,6 +108,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 import aowepack_patch as P
 import exe_patch as XP
 from aowepack_patch import asm, jmp_to, run
+import combatunit_slot as S
 
 EPACK = P.TARGET
 TCPCK = os.path.join(P.GAME, "AoWTCPCK.dpl")
@@ -95,6 +121,11 @@ RADIUS_HN = 1 + 3 * RADIUS * (RADIUS + 1)       # first spiral hex number of rin
 MORALE = 30
 PANIC_DV, BUFF_DV = 1000, 300
 PANICKED, CAUSE_FEAR, SPELLCASTING, TERROR = 0x6C, 0x33, 0x34, 105
+
+# once per battle (v2): the mark is one bit of the per-battle slot combatunit_slot.py lays out
+SPENT = S.RALLY_SPENT                                   # 0x08: bit 3 of byte 2, never written whole
+SPENT_TAC = S.TAC_SLOT + S.B_MIRROR_DRAW                # +0x6A on a TTacticalCombatUnit
+SPENT_FAST = S.FAST_SLOT + S.B_MIRROR_DRAW              # +0x66 on a TFastCombatUnit
 
 # ---------------------------------------------------------------- AoWEPACK
 E_SLOT = (0x558B2400, 0x558B3000)
@@ -578,10 +609,47 @@ def build_fcexec(va):
     """, va)
 
 
+def build_gate_value(va, at):
+    """rally_gate_value(EAX = actor, EDX = tactical) -> EAX = DV.  What E_STUB_VALUE jumps to: a unit
+    that has rallied this battle is worth 0, so neither AI asks for a second Rally."""
+    return asm(f"""
+        mov  ecx, {SPENT_FAST:#x}
+        test edx, edx
+        je   gv_test
+        mov  ecx, {SPENT_TAC:#x}
+    gv_test:
+        test byte ptr [eax + ecx], {SPENT:#x}
+        jne  gv_zero
+        jmp  {at['rally_value']:#x}
+    gv_zero:
+        xor  eax, eax
+        ret
+    """, va)
+
+
+def build_gate_effect(va, at):
+    """rally_gate_effect(EAX = actor, EDX = tactical).  What E_STUB_EFFECT jumps to: the mark, then
+    rally_effect; a unit already marked gets nothing."""
+    return asm(f"""
+        mov  ecx, {SPENT_FAST:#x}
+        test edx, edx
+        je   ge_test
+        mov  ecx, {SPENT_TAC:#x}
+    ge_test:
+        test byte ptr [eax + ecx], {SPENT:#x}
+        jne  ge_out
+        or   byte ptr [eax + ecx], {SPENT:#x}
+        jmp  {at['rally_effect']:#x}
+    ge_out:
+        ret
+    """, va)
+
+
 def e_layout():
     at, caves, va = {}, [], E_SLOT[0]
     stubs_end = E_STUB_VALUE + 8
-    order = ["cave_fcpre", "cave_fcexec", "cave_morale", "rally_value", "rally_effect", "cave_reg"]
+    order = ["cave_fcpre", "cave_fcexec", "cave_morale", "rally_value", "rally_effect", "cave_reg",
+             "rally_gate_value", "rally_gate_effect"]
     sizes = {}
     # two passes: lengths do not depend on the addresses (rel32 / disp32 throughout)
     for _pass in range(2):
@@ -592,18 +660,21 @@ def e_layout():
         blobs = {"cave_fcpre": build_fcpre(at["cave_fcpre"]), "cave_fcexec": build_fcexec(at["cave_fcexec"]),
                  "cave_morale": build_morale(at["cave_morale"]),
                  "rally_value": build_value(at["rally_value"]),
-                 "rally_effect": build_effect(at["rally_effect"]), "cave_reg": build_reg(at["cave_reg"], at)}
+                 "rally_effect": build_effect(at["rally_effect"]), "cave_reg": build_reg(at["cave_reg"], at),
+                 "rally_gate_value": build_gate_value(at["rally_gate_value"], at),
+                 "rally_gate_effect": build_gate_effect(at["rally_gate_effect"], at)}
         sizes = {n: len(b) for n, b in blobs.items()}
-    stubs = asm(f"jmp {at['rally_effect']:#x}", E_STUB_EFFECT)
+    stubs = asm(f"jmp {at['rally_gate_effect']:#x}", E_STUB_EFFECT)
     stubs += b"\x90" * (E_STUB_VALUE - E_STUB_EFFECT - len(stubs))
-    stubs += asm(f"jmp {at['rally_value']:#x}", E_STUB_VALUE)
+    stubs += asm(f"jmp {at['rally_gate_value']:#x}", E_STUB_VALUE)
     caves = [("stubs", E_STUB_EFFECT, stubs)] + [(n, at[n], blobs[n]) for n in order]
     return at, caves
 
 
 # ================================================================ AoWTCPCK caves
-def build_click(va):
-    """rally_click(EAX = the unit's HS) -> EAX = -1."""
+def build_click(va, at):
+    """rally_click(EAX = the unit's HS) -> EAX = -1.  Its "holds Rally" test is rally_gate_click, which
+    also refuses a unit that has rallied this battle."""
     src = f"""
         push ebx
         push esi
@@ -631,7 +702,8 @@ def build_click(va):
         jne  c_out
         mov  edx, {RALLY:#x}
         mov  ecx, dword ptr [eax]
-        call dword ptr [ecx + 0xa8]
+        call {at.get('rally_gate_click', 0):#x}
+        nop
         test al, al
         je   c_out
         mov  dword ptr [ebx + 0x34], {RALLY:#x}
@@ -755,14 +827,42 @@ def build_aiprop(va):
     return pic(src, va, "ebx", {"GETABIL": T_CELL_GETABIL})
 
 
+def build_gate_click(va):
+    """rally_gate_click(EAX = the unit's TTacticalCombatUnit) -> AL = 1: it holds Rally and has not
+    rallied this battle.  Takes the place of rally_click's `call [ecx+0xA8]` (HasAbility)."""
+    return asm(f"""
+        push eax
+        mov  edx, {RALLY:#x}
+        mov  ecx, dword ptr [eax]
+        call dword ptr [ecx + 0xa8]
+        pop  edx
+        test al, al
+        je   k_out
+        test byte ptr [edx + {SPENT_TAC:#x}], {SPENT:#x}
+        jne  k_no
+        mov  al, 1
+        ret
+    k_out:
+        ret
+    k_no:
+        xor  eax, eax
+        ret
+    """, va)
+
+
 def t_layout():
-    caves, va = [], T_SLOT[0]
-    for n, fn in (("rally_click", build_click), ("cave_te", build_te), ("cave_aiprop", build_aiprop)):
-        b = fn(va)
-        caves.append((n, va, b))
-        va = (va + len(b) + 0xF) & ~0xF
+    """Two passes, as e_layout(): rally_click calls the last cave, so it needs its address first."""
+    at, caves, va = {}, [], T_SLOT[0]
+    for _pass in range(2):
+        caves, va = [], T_SLOT[0]
+        for n, fn in (("rally_click", lambda v: build_click(v, at)), ("cave_te", build_te),
+                      ("cave_aiprop", build_aiprop), ("rally_gate_click", build_gate_click)):
+            b = fn(va)
+            at[n] = va
+            caves.append((n, va, b))
+            va = (va + len(b) + 0xF) & ~0xF
     assert caves[0][1] == T_CLICK
-    return {n: v for n, v, _b in caves}, caves
+    return at, caves
 
 
 # ================================================================ AoWz.exe cave
@@ -824,9 +924,14 @@ T_AT, T_CAVES = t_layout()
 # entry points, asserted against the layout on every run (and read by rng_audit.py --owners)
 ENTRY = {"cave_fcpre": 0x558B2410, "cave_fcexec": 0x558B2470, "cave_morale": 0x558B2480,
          "rally_value": 0x558B24A0, "rally_effect": 0x558B27A0, "cave_reg": 0x558B2920,
-         "rally_click": 0x0043B900, "cave_te": 0x0043B9A0, "cave_aiprop": 0x0043B9F0}
+         "rally_gate_value": 0x558B29F0, "rally_gate_effect": 0x558B2A10,
+         "rally_click": 0x0043B900, "cave_te": 0x0043B9A0, "cave_aiprop": 0x0043B9F0,
+         "rally_gate_click": 0x0043BAA0}
 RNG_SITES = (0x558B2895, 0x558B28A9)            # rally_effect: P1 synced (tactical), P2 raw (auto)
 assert all({**E_AT, **T_AT}[n] == va for n, va in ENTRY.items()), "the cave layout moved"
+# v2 keeps v1's six engine caves and the first three tactical caves byte for byte: only the stubs'
+# targets and six bytes of rally_click changed, and the gates were added in the slots' free tails
+assert len([n for n, _va, _b in E_CAVES]) == 9 and len([n for n, _va, _b in T_CAVES]) == 4, "caves"
 call_to = lambda src, dst: b"\xE8" + struct.pack("<i", dst - (src + 5))
 E_HOOKS = [(R_SITE, call_to(R_SITE, REGISTER), call_to(R_SITE, E_AT["cave_reg"])),
            (M_SITE, M_VAN, call_to(M_SITE, E_AT["cave_morale"]) + b"\x90")]
@@ -847,7 +952,97 @@ def go(argv):
     XP.run("build_rally [AoWz.exe]", X_HOOKS, X_CAVES, X_SLOT, argv)
 
 
+# ================================================================ emulation
+def emulate():
+    """The once-per-battle gates on stub objects (unicorn), through the caves as they will be
+    installed: the two engine stubs and rally_gate_click.  Stubbed: HasAbility (VMT +0xA8),
+    rally_value (returns a token) and rally_effect (counts its calls).  Nothing is written."""
+    from unicorn import Uc, UC_ARCH_X86, UC_MODE_32
+    from unicorn import x86_const as X
+    ok = [True]
+
+    def check(name, cond, detail=""):
+        ok[0] = ok[0] and bool(cond)
+        print("  %-62s %s%s" % (name, "PASS" if cond else "FAIL", ("  " + str(detail)) if detail else ""))
+
+    HEAP, STACK, RET = 0x10000000, 0x20000000, 0x30000000
+    TOKEN, COUNT = 0x5A5A, HEAP + 0x40
+    OBJ, VMT, HAS = HEAP + 0x100, HEAP + 0x400, HEAP + 0x800
+
+    def machine(base, lo, hi, caves, stubs):
+        """The slot's pages with `caves` in them, a stack, and `stubs` {va: code}."""
+        mu = Uc(UC_ARCH_X86, UC_MODE_32)
+        p = lambda v: v & ~0xFFF
+        mu.mem_map(p(lo), p(hi - 1) - p(lo) + 0x1000)
+        for _n, va, blob in caves:
+            mu.mem_write(va, bytes(blob))
+        mu.mem_map(HEAP, 0x1000)
+        mu.mem_map(STACK, 0x1000)
+        mu.mem_map(RET, 0x1000)
+        for va, code in stubs.items():
+            mu.mem_write(va, bytes(code))
+        return mu
+
+    def call(mu, va, eax=0, edx=0):
+        mu.reg_write(X.UC_X86_REG_ESP, STACK + 0x800)
+        mu.mem_write(STACK + 0x800, struct.pack("<I", RET))
+        mu.reg_write(X.UC_X86_REG_EAX, eax)
+        mu.reg_write(X.UC_X86_REG_EDX, edx)
+        mu.emu_start(va, RET, count=10000)
+        return mu.reg_read(X.UC_X86_REG_EAX)
+
+    r8 = lambda mu, a: bytes(mu.mem_read(a, 1))[0]
+    fresh = lambda mu: (mu.mem_write(OBJ, bytes(0x80)), mu.mem_write(VMT, bytes(0x200)),
+                        mu.mem_write(OBJ, struct.pack("<I", VMT)))
+    print("build_rally -- emulation of the once-per-battle gates")
+    E = machine(0x55700000, E_SLOT[0], E_SLOT[1], E_CAVES, {
+        E_AT["rally_value"]: asm(f"mov eax, {TOKEN:#x}; ret", E_AT["rally_value"]),
+        E_AT["rally_effect"]: asm(f"inc dword ptr [{COUNT:#x}]; ret", E_AT["rally_effect"])})
+    r32 = lambda a: struct.unpack("<I", bytes(E.mem_read(a, 4)))[0]
+    fresh(E)
+    check("value stub, a unit that has not rallied: the rule's value", call(E, E_STUB_VALUE, OBJ, 0) == TOKEN)
+    check("value stub, tactical object: the rule's value", call(E, E_STUB_VALUE, OBJ, 1) == TOKEN)
+    call(E, E_STUB_EFFECT, OBJ, 0)
+    check("effect stub, auto-resolve: the effect ran and the mark is at +0x66",
+          r32(COUNT) == 1 and r8(E, OBJ + SPENT_FAST) == SPENT and r8(E, OBJ + SPENT_TAC) == 0,
+          "%d, %02x %02x" % (r32(COUNT), r8(E, OBJ + SPENT_FAST), r8(E, OBJ + SPENT_TAC)))
+    call(E, E_STUB_EFFECT, OBJ, 0)
+    check("effect stub again, same unit: nothing runs", r32(COUNT) == 1, r32(COUNT))
+    check("value stub after that: 0, so no AI asks for a second Rally", call(E, E_STUB_VALUE, OBJ, 0) == 0)
+    fresh(E)
+    call(E, E_STUB_EFFECT, OBJ, 1)
+    check("effect stub, tactical: the effect ran and the mark is at +0x6A",
+          r32(COUNT) == 2 and r8(E, OBJ + SPENT_TAC) == SPENT and r8(E, OBJ + SPENT_FAST) == 0)
+    check("value stub, tactical object after that: 0", call(E, E_STUB_VALUE, OBJ, 1) == 0)
+    check("...and the auto-resolve mark of that object is still clear", call(E, E_STUB_VALUE, OBJ, 0) == TOKEN)
+    fresh(E)
+    E.mem_write(OBJ + SPENT_TAC, bytes([0x07]))                 # Mirror Image's three draw bits
+    call(E, E_STUB_EFFECT, OBJ, 1)
+    check("the draw bits are kept when the mark is set", r8(E, OBJ + SPENT_TAC) == 0x0F, "%02x" % r8(E, OBJ + SPENT_TAC))
+    E.mem_write(OBJ + SPENT_TAC, bytes([0x08 & 0xF9]))           # Mirror Image's `and`, bit 3 kept
+    check("Mirror Image's masked clear keeps the mark", r8(E, OBJ + SPENT_TAC) == SPENT)
+
+    T = machine(0x400000, T_SLOT[0], T_SLOT[1], T_CAVES, {})
+    yes, no = HAS, HAS + 0x10
+    T.mem_write(yes, b"\xB0\x01\xC3")                           # mov al, 1; ret
+    T.mem_write(no, b"\x30\xC0\xC3")                            # xor al, al; ret
+    for label, has in (("holds Rally", yes), ("lacks Rally", no)):
+        fresh(T)
+        T.mem_write(VMT + 0xA8, struct.pack("<I", has))
+        got = call(T, T_AT["rally_gate_click"], OBJ) & 0xFF
+        check("click gate, a fresh unit that %s: %d" % (label, 1 if has == yes else 0), got == (1 if has == yes else 0), got)
+    fresh(T)
+    T.mem_write(VMT + 0xA8, struct.pack("<I", yes))
+    T.mem_write(OBJ + SPENT_TAC, bytes([SPENT]))
+    got = call(T, T_AT["rally_gate_click"], OBJ) & 0xFF
+    check("click gate, a unit that has rallied this battle: 0", got == 0, got)
+    print("\n%s" % ("all gates pass" if ok[0] else "A GATE FAILED"))
+    return ok[0]
+
+
 if __name__ == "__main__":
+    if "--emulate" in sys.argv[1:]:
+        sys.exit(0 if emulate() else 1)
     check_ids()
     argv = sys.argv[1:]
     if "--apply" in argv or "--undo" in argv:

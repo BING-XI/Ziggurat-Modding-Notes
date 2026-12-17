@@ -7,6 +7,12 @@ Compiled with the .NET Framework 4 C# compiler that ships with Windows
 (%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe), x86, WinForms.  No new dependency for players:
 .NET Framework 4.8 is part of Windows 10 and 11.
 
+On Linux (from 2026-11-26): Roslyn from a .NET SDK (DOTNET_ROOT, else ~/.dotnet; its newest
+sdk/*/Roslyn/bincore/csc.dll) against the .NET Framework 4.8 reference assemblies Mono ships
+(ZIG_NETFX_REFS, else the newest /usr/share/wine/mono/wine-mono-*/lib/mono/4.8-api).  /langversion:5
+keeps the source within what Windows' csc.exe compiles.  The exe is written beside the target and
+renamed over it, so a running AoWzSetup keeps its old file and nothing is closed.
+
 LOOK (owner, 2026-10-18: "the same artistic elements as AoWSetup")
     Taken at build time from the VANILLA root files and embedded as resources: TLoaderForm's
     MainImage (398x449 BMP, DFM Picture.Data) -> main.bmp, AoWSetup.exe's icon -> setup.ico (also the
@@ -28,6 +34,10 @@ UPDATES TAB (owner, 2026-10-19)
     exe: in the author's tree a task would install a release over the working copy.
     ZigUpdater.cmd still turns Off back to Ask (owner ruling 2026-09-29), and the update window
     writes Mode too; the tab shows what is stored each time Settings opens.
+    Check for Updates (2026-11-26, owner: players choose the frequency, up to hourly): Hourly /
+    Daily / Weekly / Monthly = Updater "Every", read the same way (anything else = Daily), greyed
+    while Off is selected.  OK writes it; a change to or from Hourly also runs -Register, which
+    gives the task its hourly trigger or takes it away.
 
 WHAT IT REPLACES (AoWSetup.exe TLoaderForm, read 2026-10-18; Zig notes/07-ui.md §22)
     Every AoWSetup setting, same registry values and encodings under
@@ -45,9 +55,9 @@ USAGE
     python build_aowzsetup.py           compile into Modding Resources\AoWzSetup\ (dry run)
     python build_aowzsetup.py --apply   compile to Ziggurat\AoWzSetup.exe
     python build_aowzsetup.py --undo    delete Ziggurat\AoWzSetup.exe
-    --apply and --undo first close a running AoWzSetup.exe.
+    On Windows, --apply and --undo first close a running AoWzSetup.exe.
 """
-import os, sys, struct, subprocess
+import glob, os, sys, struct, subprocess
 sys.dont_write_bytecode = True
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -61,6 +71,31 @@ WAV = os.path.join(SRC_DIR, "startbtn.wav")
 ROOT = os.path.dirname(GAME)                 # the vanilla install: AoWSetup.exe, startbtn.wav
 TARGET = os.path.join(GAME, "AoWzSetup.exe")
 CSC = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Microsoft.NET", "Framework", "v4.0.30319", "csc.exe")
+
+
+def _newest(paths):
+    """The path whose version-number parts sort highest (8.0.428 > 8.0.99)."""
+    import re
+    key = lambda p: [int(n) for n in re.findall(r"\d+", p)]
+    return max(paths, key=key) if paths else None
+
+
+def compiler():
+    """The csc command line with its references, for this OS."""
+    if os.name == "nt":
+        return [CSC, "/nologo", "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll"]
+    root = os.environ.get("DOTNET_ROOT") or os.path.expanduser("~/.dotnet")
+    dotnet = os.path.join(root, "dotnet")
+    csc = _newest(glob.glob(os.path.join(root, "sdk", "*", "Roslyn", "bincore", "csc.dll")))
+    refs = os.environ.get("ZIG_NETFX_REFS") or \
+        _newest(glob.glob("/usr/share/wine/mono/wine-mono-*/lib/mono/4.8-api"))
+    if not (os.path.isfile(dotnet) and csc):
+        sys.exit("ABORT: no .NET SDK with Roslyn (set DOTNET_ROOT)")
+    if not refs or not os.path.isfile(os.path.join(refs, "mscorlib.dll")):
+        sys.exit("ABORT: no .NET Framework 4.8 reference assemblies (set ZIG_NETFX_REFS)")
+    return [dotnet, csc, "/nologo", "/noconfig", "/nostdlib+", "/langversion:5"] + \
+        ["/r:" + os.path.join(refs, a + ".dll")
+         for a in ("mscorlib", "System", "System.Drawing", "System.Windows.Forms")]
 
 
 def extract_icon(exe, out):
@@ -153,15 +188,29 @@ def compile_to(out):
     purple_mirrored(ICO)
     extract_main_image(van_setup, BMP)
     import shutil
-    shutil.copyfile(os.path.join(ROOT, "startbtn.wav"), WAV)
-    cmd = [CSC, "/nologo", "/target:winexe", "/platform:x86", "/optimize+", "/out:" + out,
-           "/win32icon:" + ICO, "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll",
+    # Matched without case: on Linux the GOG file is startbtn.WAV.
+    wav = [f for f in os.listdir(ROOT) if f.lower() == "startbtn.wav"]
+    assert wav, "no startbtn.wav in %s" % ROOT
+    shutil.copyfile(os.path.join(ROOT, wav[0]), WAV)
+    # Off Windows the exe is written beside its target and renamed over it (see the docstring), in
+    # a folder of its own: csc names the assembly after the output file.
+    tmp = out
+    if os.name != "nt":
+        tmpdir = out + ".build"
+        os.makedirs(tmpdir, exist_ok=True)
+        tmp = os.path.join(tmpdir, os.path.basename(out))
+    cmd = compiler() + ["/target:winexe", "/platform:x86", "/optimize+", "/out:" + tmp,
+           "/win32icon:" + ICO,
            "/resource:%s,main.bmp" % BMP, "/resource:%s,setup.ico" % ICO,
            "/resource:%s,startbtn.wav" % WAV, SRC]
     r = subprocess.run(cmd, capture_output=True, text=True)
-    print(r.stdout.strip())
+    print((r.stdout + r.stderr).strip())
     for f in (ICO, BMP, WAV):                # extracted vanilla assets: embedded now, not kept
         os.remove(f)
+    if tmp != out:
+        if r.returncode == 0:
+            os.replace(tmp, out)
+        shutil.rmtree(os.path.dirname(tmp))
     if r.returncode != 0:
         sys.exit("ABORT: csc failed")
     print("  built %s (%d B)" % (out, os.path.getsize(out)))
@@ -169,7 +218,7 @@ def compile_to(out):
 
 def main():
     print("build_aowzsetup")
-    if "--apply" in sys.argv or "--undo" in sys.argv:
+    if os.name == "nt" and ("--apply" in sys.argv or "--undo" in sys.argv):
         close_running()
     if "--undo" in sys.argv:
         if os.path.exists(TARGET):

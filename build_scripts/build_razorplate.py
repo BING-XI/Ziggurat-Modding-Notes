@@ -126,7 +126,7 @@ function.  Only dv_body's E[cut] (30 / 18 Protection / 48 Embrittled / 30 both, 
 COPIES build_embrittle.py's rule: re-tune it with Embrittle.  The cut itself follows on its own.
 Hook F sits between build_livingflame.py's 0x55726A0A and build_embrittle.py's 0x55726A3A, overlapping
 neither; it is build_flight_fall.py's forced core roll (0x55781B0D) on the battle twin of the routine.
-build_panic_cleardamage.py's ExecuteDamage hook clears Panic on a striker that takes the cut.  The log
+The log
 lines depend on build_combatlog_exe.py's ring and RING_TACTICAL and on build_replaylog.py's memo chain
 (checked at run time); with either absent the guards make them silent.  build_simfly.py's raze
 predictor reads GetDefenderDV and so sees the cut.

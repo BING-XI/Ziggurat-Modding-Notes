@@ -28,9 +28,12 @@ THE GAZE
     clamped 10..90 by the engine.  A failed victim gains Petrified (ExpandAbility, which calls
     Changed); after the loop, TCombat.CheckTerminate, so petrifying a side's last free unit ends the
     battle as a death would.
-RNG   manual combat: before each victim's draws System.RandSeed := TAoWHSMap.Random(map, $FFFFFF)
-      (section 4.4's bridge; the end-turn event is synchronised, raw draws there are not).
-      Auto-resolve: P2 COMBAT RAW.  Sites: RNG_SITES.
+RNG   P2 COMBAT RAW.  Auto-resolve: after TCombat.Execute's re-anchor.  Manual combat: after the
+      turn-start anchor build_replay_turnseed.py draws once per TNewCombatTurnCA.Execute and records
+      in the action, so the battle replay rolls the same; replicated only while that script is
+      applied.  Sites: RNG_SITES.  The 24 B of nop before g_roll held a per-victim TAoWHSMap.Random
+      anchor until 2026-11-05 (it popped "Invalid AoWHSMap.Random use" in the replay); they keep
+      g_roll, thaum_chain's site and cave_reg where they were.
 
 PETRIFIED
     A second TStunnedAbility instance (TStunnedAbility.Create, id 0xCC, name, duration mode 3 =
@@ -94,6 +97,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 import aowepack_patch as P
 from aowepack_patch import asm, jmp_to, run
 from piccave import pic, ansistr
+import thaum_chain as TC          # build_thaumaturgy.py calls in from the gaze cave
 
 EPACK = P.TARGET
 TCPCK = os.path.join(P.GAME, "AoWTCPCK.dpl")
@@ -108,13 +112,13 @@ E_SLOT = (0x558B5000, 0x558B5800)
 R_SITE = 0x557BCC9B
 REGISTER, CEA, GETMEM, LSTRASG = 0x55750238, 0x5576601C, 0x55701008, 0x55701150
 ISCLASS, HSRANDOM, RANDINT, HITROLE = 0x557010C0, 0x5577827C, 0x55701080, 0x55725D98
+BRIDGE_PAD = "; ".join(["nop"] * 24)     # where the per-victim anchor was (RNG above)
 GETOPPSIDE, GETOBJECTS, FCVALID = 0x55726688, 0x55726DBC, 0x5574E784
 CHECKTERM, GETUNDESTROYED, STUN_CREATE = 0x557274D8, 0x55726E28, 0x557BA4A0
 VMT_TCOMBATUNIT, VMT_FAST = 0x55715A94, 0x5571D4BC
 CELL_TENH = 0x5571DA7C                          # TEnhancementAbility VMT - 0x40
 VMT_STUN = 0x557B600C
 CELL_STUN = VMT_STUN - 0x40
-VAR_AOWHSMAP, CELL_RANDSEED = 0x558FA040, 0x558FB720
 VMT_NEG, ENH_SLOTS, STUN_SLOTS = 0x40, 0x10C, 0x114
 SLOT_NEWCOMBATTURN, SLOT_GETDEFENSE = 0xF8, 0x60
 E_SITES = {   # name: (va, vanilla, resume, function lo, hi)
@@ -545,11 +549,7 @@ def build_gaze(va):
         call g_cone
         test al, al
         je   g_next
-        mov  eax, dword ptr [edi + {{MAPVAR}}]
-        mov  edx, 0xffffff
-        call {HSRANDOM:#x}
-        mov  ecx, dword ptr [edi + {{SEED}}]
-        mov  dword ptr [ecx], eax
+        {BRIDGE_PAD}
     g_roll:
         mov  eax, 2
         call {RANDINT:#x}
@@ -609,8 +609,8 @@ def build_gaze(va):
         pop  ebx
         ret
     """
-    return pic(src, va, "edi", {"FAST": VMT_FAST, "TCU": VMT_TCOMBATUNIT, "MAPVAR": VAR_AOWHSMAP,
-                                "SEED": CELL_RANDSEED, "CONEM4": ("TAIL", -4)}, CONE_BYTES)
+    return pic(src, va, "edi", {"FAST": VMT_FAST, "TCU": VMT_TCOMBATUNIT, "CONEM4": ("TAIL", -4)},
+               CONE_BYTES)
 
 
 def build_reg(va, gaze_va, pdef_va):
@@ -1013,7 +1013,7 @@ assert {**E_AT, **T_AT} == ENTRY, "the cave layout moved"
 
 
 def rng_sites():
-    """The gaze's re-anchor (TAoWHSMap.Random), its proc (@RandInt) and its HitRole call."""
+    """The gaze's proc (@RandInt) and its HitRole call; no TAoWHSMap.Random since 2026-11-05."""
     code = dict((n, b) for n, _va, b in E_CAVES)["cave_gaze"]
     base = E_AT["gaze"]
     out = []
@@ -1026,15 +1026,19 @@ def rng_sites():
 
 
 RNG_SITES = rng_sites()
-assert [t for _s, t in RNG_SITES] == [HSRANDOM, RANDINT, HITROLE], RNG_SITES
+assert [t for _s, t in RNG_SITES] == [RANDINT, HITROLE], RNG_SITES
 # literal, so rng_audit.py --owners attributes the draws here
-RNG_SITE_ANCHOR, RNG_SITE_PROC, RNG_SITE_HITROLE = 0x558B53C1, 0x558B53D3, 0x558B53F1
-assert [s for s, _t in RNG_SITES] == [RNG_SITE_ANCHOR, RNG_SITE_PROC, RNG_SITE_HITROLE], RNG_SITES
+RNG_SITE_PROC, RNG_SITE_HITROLE = 0x558B53D3, 0x558B53F1
+assert [s for s, _t in RNG_SITES] == [RNG_SITE_PROC, RNG_SITE_HITROLE], RNG_SITES
+THAUM_SITE = 0x558B53E0             # thaum_chain.SITES; BRIDGE_PAD keeps it here
+_gz = dict((n, b) for n, _va, b in E_CAVES)["cave_gaze"]
+assert _gz[THAUM_SITE - E_AT["gaze"]:][:7] == TC.SITES[THAUM_SITE][1], "the thaum site moved"
 
 
 def go(argv):
     module(EPACK, 0x55700000)
-    run("build_stonegaze [AoWEPACK]", E_HOOKS, E_CAVES, E_SLOT, E_INTERIOR, argv)
+    run("build_stonegaze [AoWEPACK]", E_HOOKS, TC.accept(E_CAVES, "build_stonegaze.py", argv), E_SLOT,
+        E_INTERIOR, argv)
     module(TCPCK, 0x00400000)
     run("build_stonegaze [AoWTCPCK]", T_HOOKS, T_CAVES, T_SLOT, [], argv)
     module(EPACK, 0x55700000)

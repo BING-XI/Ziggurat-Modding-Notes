@@ -76,6 +76,7 @@ same DLL. Undo surgically instead: restore ORIG_HOOK at HOOK_VA and zero the .rg
 Needs: pip install keystone-engine capstone
 """
 import argparse, os, shutil, struct, sys
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -286,7 +287,7 @@ def main():
     d[hook_off:hook_off + 7] = patched_hook
 
     try:
-        open(path, "wb").write(d)
+        write_atomic(path, d)
     except PermissionError:
         print(f"[{DLL}] LOCKED - close AoWDevEd.exe and AoW.exe, then retry")
         return 1

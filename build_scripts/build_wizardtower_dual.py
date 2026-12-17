@@ -1,21 +1,19 @@
 #!/usr/bin/env python
 r"""
-build_wizardtower_dual.py -- Wizard's Towers offer two spells and re-roll (AoWEPACK.dpl half).
+build_wizardtower_dual.py -- Wizard's Towers offer two spells (AoWEPACK.dpl half).
 Owner's rulings 2026-10-25 (05-spells-added.md, "Death/Fire -- the first pair", Wizard's Towers):
 
-  * A Custom tower (one hand-picked spell) offers that spell and never re-rolls.  Every other
-    tower offers two different spells (two offers may share a sphere); each player may buy each
-    once (CanBuy already refuses a known spell).
+  * A Custom tower (one hand-picked spell) offers that spell.  Every other tower offers two
+    different spells (two offers may share a sphere); each player may buy each once (CanBuy
+    already refuses a known spell).
   * A spell is eligible when its sphere is ticked and its tier is in the tower's level set; a dual
     spell (sphere 7, build_dual_sphere.py's TABLE) when BOTH its spheres are ticked, counting as
     level tier+1.  Only spells whose GetEnabled (vmt+0x64) passes; never Warp Party (id 0x22) when
     the map's ban flag map+0x193 is set (build_warpban.py).
-  * Random towers re-roll both offers every d20 days; a re-roll also changes the tower hex's
-    terrain to a different one of Grass 1, Desert 2, Snow 3, Steppe 4, Wasteland 5, Dirt 0xC (any
-    level, never Water) that the tower has art for -- not Grass if an offer is a Death spell, not
-    Wasteland if one is a Life spell (dual spheres count).  The day-1 roll keeps the map terrain.
-  * Old saves: a random tower that already has its first spell rolls the second and re-rolls on
-    the next day.
+  * The offers are rolled once, on day 1, and keep the map's terrain.  (Until 2026-11-07 random
+    towers re-rolled every d20 days with a terrain change; owner, 2026-11-07: a mistake, removed.
+    A re-roll is now bought in the tower window: build_tower_reroll.py.)
+  * Old saves: a random tower that already has its first spell rolls the second on the next day.
   * The AI buys the cheaper valid offer, then the other if it can still afford it.
   * Price unchanged: 3/8 of the research cost (BuyCost, the owner's hand-edit cave 0x5580C211).
   * New towers (the editor) get a random sphere set, never Life with Death; existing ones keep
@@ -25,7 +23,7 @@ STATE (TWizardsTower instance 0x38 -> 0x40, dword 0x557D54EC; no subclass, no .r
   +0x38 dword  the second offer (0 = none)                           rwInteger id 0x22
   +0x3C byte   level set, bit n = level n+1 (0 = derive from +0x33)  \
   +0x3D byte   1 = rolled by this code                                > one rwInteger, id 0x23
-  +0x3E word   day of the next re-roll                               /
+  +0x3E word   unused since 2026-11-07 (was the next re-roll's day)  /
   (TStructure's chain uses 0, 1, 3, 4, 0x62, 0x63; the tower 0x1E-0x21.)
 
 SITES
@@ -44,16 +42,19 @@ SITES
           too when CanBuy passes (same SetGems + known-list Add as vanilla, no token: ArmyPlaced is
           synchronised).
 
-RNG: P1 SYNCED DRAW (host TWizardsTower.NewDay; vanilla GetRandomSpell drew P1 there): offer A,
-  offer B, the re-roll terrain and the d20, all TAoWHSMap.Random 0x5577827C.  The rdtsc in
-  cave_create feeds no game state.
+RNG: P1 SYNCED DRAW (host TWizardsTower.NewDay; vanilla GetRandomSpell drew P1 there): offer A
+  and offer B in cave_roll, TAoWHSMap.Random 0x5577827C.  The rdtsc in cave_create feeds no game
+  state.
 
 COUPLINGS: reads build_dual_sphere.py's dual_find 0x558B6100 and build_warpban.py's map+0x193.
   The exe half (build_wizardtower_dual_exe.py) needs this half; the editor half
-  (build_wizardtower_dual_editor.py) writes +0x3C.
+  (build_wizardtower_dual_editor.py) writes +0x3C.  build_tower_reroll.py calls cave_list and
+  cave_roll at their pinned addresses (PINNED below) and checks their bytes; keep them there.
 
-Slot 0x558B8000-0x558B8FFF, exclusive.  PIC.  Surgical --undo (restores 0x38; towers saved while
-applied carry ids 0x22/0x23, which vanilla's reader skips).
+Slot 0x558B8000-0x558B8FFF, exclusive.  PIC.  Every cave pinned at the 2026-10-25 packing (the
+hooks point into it; the 2026-11-07 re-tune left holes where hassph/terrain/sched were).
+Surgical --undo (restores 0x38; towers saved while applied carry ids 0x22/0x23, which vanilla's
+reader skips).
 
     python build_scripts/build_wizardtower_dual.py            dry run + state
     python build_scripts/build_wizardtower_dual.py --apply
@@ -74,8 +75,6 @@ TOWER_VMT = 0x557D5508
 INST_VA, INST_OLD, INST_NEW = 0x557D54EC, 0x38, 0x40
 TAG_B, TAG_PACK = 0x22, 0x23
 WARP_ID, WARP_FLAG = 0x22, 0x193
-TERRAINS = (1, 2, 3, 4, 5, 0xC)
-GRASS, WASTELAND, LIFE, DEATH = 1, 5, 1, 2
 DUAL_SPHERE = 7
 
 AOWHSMAP, AOWHSSET = 0x558FA040, 0x558FA044
@@ -84,7 +83,6 @@ GETCOUNT, GETSPELL = 0x55779AC0, 0x55779AC8
 INDEXOF, ILIST_ADD = 0x55702EA4, 0x55702E74
 GETPLAYERS, RANDOM, SETGEMS = 0x557544D0, 0x5577827C, 0x55751F38
 LSTRCLR = 0x55701140
-ILTER_VALID = 0x5570352C            # thunk -> ILTer.TILTerrainMO.ValidTerrainType (art exists)
 BUYCOST, CANBUY = 0x557D5EC8, 0x557D5EF4
 
 VMT_SLOTS = {   # name: (slot va, vanilla target)
@@ -111,51 +109,6 @@ def build_swap(va):
         pop  edx
         ret
     """, va)
-
-
-def build_hassph(va):
-    """EAX = spell id, EDX = sphere -> AL = the spell is of that sphere (a dual one counts both)."""
-    return pic(f"""
-        push ebx
-        push esi
-        push edi
-        mov  esi, eax
-        mov  edi, edx
-        xor  eax, eax
-        test esi, esi
-        je   s_out
-        {{ANC}}
-        mov  eax, dword ptr [ebx + {{HSSET}}]
-        mov  eax, dword ptr [eax + 0x84]
-        mov  edx, esi
-        call {GETSPELL:#x}
-        test eax, eax
-        je   s_no
-        movzx ecx, byte ptr [eax + 0x20]
-        cmp  ecx, edi
-        je   s_yes
-        cmp  ecx, {DUAL_SPHERE}
-        jne  s_no
-        mov  edx, esi
-        call {DUAL_FIND:#x}
-        je   s_no
-        movzx ecx, byte ptr [eax + 2]
-        cmp  ecx, edi
-        je   s_yes
-        movzx ecx, byte ptr [eax + 3]
-        cmp  ecx, edi
-        je   s_yes
-    s_no:
-        xor  eax, eax
-        jmp  s_out
-    s_yes:
-        mov  eax, 1
-    s_out:
-        pop  edi
-        pop  esi
-        pop  ebx
-        ret
-    """, va, "ebx", {"HSSET": AOWHSSET})
 
 
 def build_list(va):
@@ -325,128 +278,6 @@ def build_roll(va, at):
     """, va, "esi", {"MAP": AOWHSMAP})
 
 
-def build_terrain(va, at):
-    """EAX = tower: move its hex to another of TERRAINS it has art for (Grass and Wasteland
-    filtered by the offers).  Frame: -0x20 candidates (dwords), -0x24 count, -0x28 flags
-    (bit 0 Death offer, bit 1 Life offer)."""
-    tlist = ", ".join(str(t) for t in TERRAINS)
-    loop = []
-    for t in TERRAINS:
-        loop.append(f"""
-        mov  edx, {t}
-        call t_try""")
-    return pic(f"""
-        push ebp
-        mov  ebp, esp
-        sub  esp, 0x28
-        push ebx
-        push esi
-        push edi
-        mov  ebx, eax
-        {{ANC}}
-        xor  edi, edi
-        mov  eax, dword ptr [ebx + 0x34]
-        mov  edx, {DEATH}
-        call {at['hassph']:#x}
-        or   edi, eax
-        mov  eax, dword ptr [ebx + 0x38]
-        mov  edx, {DEATH}
-        call {at['hassph']:#x}
-        or   edi, eax
-        mov  eax, dword ptr [ebx + 0x34]
-        mov  edx, {LIFE}
-        call {at['hassph']:#x}
-        add  eax, eax
-        or   edi, eax
-        mov  eax, dword ptr [ebx + 0x38]
-        mov  edx, {LIFE}
-        call {at['hassph']:#x}
-        add  eax, eax
-        or   edi, eax
-        mov  dword ptr [ebp - 0x28], edi
-        mov  dword ptr [ebp - 0x24], 0
-        {''.join(loop)}
-        mov  edx, dword ptr [ebp - 0x24]
-        test edx, edx
-        je   t_out
-        mov  eax, dword ptr [esi + {{MAP}}]
-        call {RANDOM:#x}
-        mov  edi, dword ptr [ebp + eax*4 - 0x20]
-        mov  eax, ebx
-        mov  edx, dword ptr [eax]
-        call dword ptr [edx + 0x78]
-        movsx eax, al
-        push eax
-        mov  eax, ebx
-        mov  edx, dword ptr [eax]
-        call dword ptr [edx + 0x7c]
-        movsx eax, al
-        push eax
-        push 0
-        push edi
-        mov  eax, ebx
-        mov  edx, dword ptr [eax]
-        call dword ptr [edx + 0x74]
-        movsx ecx, al
-        xor  edx, edx
-        mov  eax, dword ptr [esi + {{MAP}}]
-        mov  edi, dword ptr [eax]
-        call dword ptr [edi + 0xd0]
-    t_out:
-        pop  edi
-        pop  esi
-        pop  ebx
-        mov  esp, ebp
-        pop  ebp
-        ret
-    t_try:
-        movzx eax, byte ptr [ebx + 0x18]
-        cmp  eax, edx
-        je   t_skip
-        cmp  edx, {GRASS}
-        jne  t_w
-        test byte ptr [ebp - 0x28], 1
-        jne  t_skip
-    t_w:
-        cmp  edx, {WASTELAND}
-        jne  t_art
-        test byte ptr [ebp - 0x28], 2
-        jne  t_skip
-    t_art:
-        push edx
-        mov  eax, ebx
-        call {ILTER_VALID:#x}
-        pop  edx
-        test al, al
-        je   t_skip
-        mov  eax, dword ptr [ebp - 0x24]
-        mov  dword ptr [ebp + eax*4 - 0x20], edx
-        inc  dword ptr [ebp - 0x24]
-    t_skip:
-        ret
-    """, va, "esi", {"MAP": AOWHSMAP})
-
-
-def build_sched(va):
-    """EAX = tower: next re-roll = today + d20."""
-    return pic(f"""
-        push ebx
-        push esi
-        mov  ebx, eax
-        {{ANC}}
-        mov  eax, dword ptr [esi + {{MAP}}]
-        mov  edx, 20
-        call {RANDOM:#x}
-        mov  edx, dword ptr [esi + {{MAP}}]
-        add  eax, dword ptr [edx + 0x174]
-        inc  eax
-        mov  word ptr [ebx + 0x3e], ax
-        pop  esi
-        pop  ebx
-        ret
-    """, va, "esi", {"MAP": AOWHSMAP})
-
-
 def build_known(va):
     """EAX = spell id, EDX = player id -> AL = that player knows it (or the id is 0)."""
     return pic(f"""
@@ -598,10 +429,11 @@ def build_rw(va):
 
 
 def build_newday(va, at):
+    """NewDay(EAX tower).  A random tower rolls its offers the first time it passes here (day 1,
+    or the day after an older save is loaded, which rolls only the second); never again."""
     return pic(f"""
         push ebx
         push esi
-        push edi
         mov  ebx, eax
         {{ANC}}
         cmp  byte ptr [ebx + 0x30], 0
@@ -611,41 +443,19 @@ def build_newday(va, at):
         mov  dword ptr [ebx + 0x38], 0
         jmp  n_out
     n_random:
-        mov  eax, dword ptr [esi + {{MAP}}]
-        mov  edi, dword ptr [eax + 0x174]
         cmp  byte ptr [ebx + 0x3d], 0
-        jne  n_state
+        jne  n_out
         mov  byte ptr [ebx + 0x3d], 1
-        cmp  edi, 1
-        jle  n_first
+        xor  edx, edx
+        mov  eax, dword ptr [esi + {{MAP}}]
+        cmp  dword ptr [eax + 0x174], 1
+        jle  n_roll
         cmp  dword ptr [ebx + 0x34], 0
-        je   n_first
+        setne dl
+    n_roll:
         mov  eax, ebx
-        mov  edx, 1
         call {at['roll']:#x}
-        lea  eax, [edi + 1]
-        mov  word ptr [ebx + 0x3e], ax
-        jmp  n_out
-    n_first:
-        mov  eax, ebx
-        xor  edx, edx
-        call {at['roll']:#x}
-        mov  eax, ebx
-        call {at['sched']:#x}
-        jmp  n_out
-    n_state:
-        movzx eax, word ptr [ebx + 0x3e]
-        cmp  edi, eax
-        jl   n_out
-        mov  eax, ebx
-        xor  edx, edx
-        call {at['roll']:#x}
-        mov  eax, ebx
-        call {at['terrain']:#x}
-        mov  eax, ebx
-        call {at['sched']:#x}
     n_out:
-        pop  edi
         pop  esi
         pop  ebx
         ret
@@ -888,33 +698,24 @@ def build_create(va):
 
 
 # ---- layout -------------------------------------------------------------------------------------
+# The 2026-10-25 packing, pinned: the VMT slots and the two call sites point at rw, newday, exec,
+# buy, upd, placed and create, and build_tower_reroll.py calls list and roll, so a cave that
+# shrinks must not move the ones after it.  run() asserts that no two caves overlap.
+PINNED = {"swap": 0x558B8000, "list": 0x558B8070, "roll": 0x558B8170, "known": 0x558B8380,
+          "player": 0x558B83C0, "valid": 0x558B83E0, "pick": 0x558B8430, "rw": 0x558B8490,
+          "newday": 0x558B84C0, "exec": 0x558B8550, "buy": 0x558B85D0, "upd": 0x558B85E0,
+          "placed": 0x558B8620, "create": 0x558B8720}
+BUILDERS = {"swap": lambda va, at: build_swap(va), "list": lambda va, at: build_list(va),
+            "roll": build_roll, "known": lambda va, at: build_known(va),
+            "player": lambda va, at: build_player(va), "valid": build_valid, "pick": build_pick,
+            "rw": lambda va, at: build_rw(va), "newday": build_newday, "exec": build_exec,
+            "buy": lambda va, at: build_buy(va), "upd": build_upd, "placed": build_placed,
+            "create": lambda va, at: build_create(va)}
+
+
 def layout():
-    caves, at, va = [], {}, SLOT[0]
-
-    def put(n, b):
-        nonlocal va
-        caves.append(("cave_" + n, va, b))
-        at[n] = va
-        va = (va + len(b) + 0xF) & ~0xF
-
-    put("swap", build_swap(va))
-    put("hassph", build_hassph(va))
-    put("list", build_list(va))
-    put("roll", build_roll(va, at))
-    put("terrain", build_terrain(va, at))
-    put("sched", build_sched(va))
-    put("known", build_known(va))
-    put("player", build_player(va))
-    put("valid", build_valid(va, at))
-    put("pick", build_pick(va, at))
-    put("rw", build_rw(va))
-    put("newday", build_newday(va, at))
-    put("exec", build_exec(va, at))
-    put("buy", build_buy(va))
-    put("upd", build_upd(va, at))
-    put("placed", build_placed(va, at))
-    put("create", build_create(va))
-    return at, caves
+    at = dict(PINNED)
+    return at, [("cave_" + n, at[n], BUILDERS[n](at[n], at)) for n in PINNED]
 
 
 def checks():
@@ -948,4 +749,8 @@ if __name__ == "__main__":
     print("  layout:", ", ".join("%s %08X" % (n, v) for n, v in AT.items()))
     print("  slot used: %d of %d B" % (max(va + len(b) for _n, va, b in CAVES) - SLOT[0], SLOT[1] - SLOT[0]))
     checks()
+    if "--undo" in sys.argv[1:]:
+        _d = open(P.TARGET, "rb").read()
+        if _d[P.va2off(_d, 0x557D5DCE):P.va2off(_d, 0x557D5DCE) + 6] != bytes.fromhex("0f85bf000000"):
+            sys.exit("ABORT: build_tower_reroll.py is installed and calls cave_list/cave_roll; undo it first")
     run("build_wizardtower_dual", HOOKS, CAVES, SLOT, INTERIOR, sys.argv[1:], reloc_ok=RELOC_OK)

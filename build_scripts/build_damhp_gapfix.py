@@ -36,6 +36,7 @@ import os, sys, struct, shutil, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from build_statdouble import kill_aow  # noqa: E402
+from aowepack_patch import write_atomic  # noqa: E402
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(os.path.join(HERE, "..", ".."))
 BACKUP_DIR = os.path.join(GAME, "backups")   # rule 2026-09-03: snapshots live here, never the game root
@@ -137,7 +138,7 @@ def main():
     for (off, w, _l), v in zip(rows, want):
         assert 0 <= v < (1 << (8 * w)), "value %d does not fit %d byte(s)" % (v, w)
         d[off:off + w] = int(v).to_bytes(w, "little")
-    open(TARGET, "wb").write(bytes(d))
+    write_atomic(TARGET, bytes(d))
     print("\n%s -- %d immediates written."
           % ("UNDONE (ladder[0] everywhere)" if a.undo else "APPLIED (targets)", len(rows)))
 

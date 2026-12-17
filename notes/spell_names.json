@@ -605,7 +605,7 @@
  "96": {
   "class": "TEntangle",
   "name": "Curse of Lethe",
-  "note": "added by build_lethe.py 2026-10-25 -- a TEntangle instance putting units on 7 hexes to sleep (status 0x50) (Death/Water, tier 1)",
+  "note": "added by build_lethe.py 2026-10-25 -- a TEntangle instance putting units within 2 hexes to sleep (status 0x50; radius 1 until 2026-11-03) (Death/Water, tier 1)",
   "spell_id": 86,
   "unit": "CombatSpells",
   "vanilla": null
@@ -641,7 +641,7 @@
  },
  "113": {
   "class": "TDeathRay",
-  "name": "Death Rays",
+  "name": "Death Ray",
   "spell_id": 103,
   "unit": "CombatSpells",
   "vanilla": "Death Ray"
@@ -684,10 +684,10 @@
  "119": {
   "class": "TSlow",
   "name": "Embrittle",
+  "note": "added by build_embrittle.py 2026-09-01 -- a TSlow instance, not a new class. Named for the Entangle/Entangled and Bless/Blessed pattern: the spell is the imperative verb, the status ability (0xB2) is the past participle.",
   "spell_id": 109,
   "unit": "CombatSpells",
-  "vanilla": null,
-  "note": "added by build_embrittle.py 2026-09-01 -- a TSlow instance, not a new class. Named for the Entangle/Entangled and Bless/Blessed pattern: the spell is the imperative verb, the status ability (0xB2) is the past participle."
+  "vanilla": null
  },
  "120": {
   "class": "TSlow",
@@ -699,10 +699,10 @@
  "121": {
   "class": "TEntangle",
   "name": "Entangle",
+  "note": "moved to Life/Earth dual tier 1 by build_entangle_dual_pfs.py 2026-10-26 (sphere 7; build_dual_sphere.py's TABLE row)",
   "spell_id": 111,
   "unit": "CombatSpells",
-  "vanilla": "Entangle",
-  "note": "moved to Life/Earth dual tier 1 by build_entangle_dual_pfs.py 2026-10-26 (sphere 7; build_dual_sphere.py's TABLE row)"
+  "vanilla": "Entangle"
  },
  "122": {
   "class": "TTremors",
@@ -915,6 +915,126 @@
   "note": "added by build_vafur_flames.py + build_vafur_flames_tc.py 2026-10-29 -- a TDeathRay instance on Geyser's battle class: a jagged wall of fire up to 6 hexes whose flames strike 10/5 fire (Fire, tier 2)",
   "spell_id": 97,
   "unit": "CombatSpells",
+  "vanilla": null
+ },
+ "108": {
+  "class": "TFireAura",
+  "name": "Reborn Dragon",
+  "note": "added by build_reborn_dragon.py + build_reborn_dragon_pfs.py + build_reborn_chassis.py 2026-11-03 -- a TFireAura instance a hero casts on itself, once: it moves onto its Reborn Dragon chassis and may spend its skill points again (Cosmos, tier 4)",
+  "spell_id": 98,
+  "unit": "UnitSpells",
+  "vanilla": null
+ },
+ "109": {
+  "class": "TDeathRay",
+  "name": "Cracks Call",
+  "note": "added by build_cracks_call.py + build_cracks_call_tc.py 2026-11-03 -- a TDeathRay instance on Vaporize's battle class: an irresistible 15+d15 physical strike on one enemy unit that is not flying, floating or physically immune (Death/Earth, tier 3)",
+  "spell_id": 99,
+  "unit": "CombatSpells",
+  "vanilla": null
+ },
+ "141": {
+  "class": "TCrusade",
+  "name": "Insult Jormungandr",
+  "note": "added by build_insult_jormungandr.py + build_insult_jormungandr_pfs.py 2026-11-07 -- a TCrusade instance with no target: once, every water hex on every map level has a 1/20 chance of raising an independent Sea Serpent on the Raid order (Earth/Water, tier 3)",
+  "spell_id": 131,
+  "unit": "GlobalSpells",
+  "vanilla": null
+ },
+ "142": {
+  "class": "TStoneSkin",
+  "name": "Inspiration",
+  "note": "added by build_inspiration.py + build_inspiration_pfs.py 2026-11-09 -- a TStoneSkin instance with its own target test and cast; its enchantment 0x85 gives the unit 4 XP at the start of each of its owner's turns, a hero 8 (Life/Air, tier 1)",
+  "spell_id": 132,
+  "unit": "UnitSpells",
+  "vanilla": null
+ },
+ "143": {
+  "class": "TEntangle",
+  "name": "Thousand Threads",
+  "note": "added by build_threads.py + build_threads_tc.py + build_threads_pfs.py 2026-11-16 -- a TEntangle instance on Geyser's battle class: every unit within 3 hexes of the target hex rolls 10 against Resistance and is Webbed (0x61) as by the Web touch (Death/Earth, tier 1)",
+  "spell_id": 133,
+  "unit": "CombatSpells",
+  "vanilla": null
+ },
+ "144": {
+  "class": "TIceStormSpell",
+  "name": "Acid Storm",
+  "note": "added by build_acid_storm.py + build_acid_storm_pfs.py + build_acid_storm_fx.py 2026-11-16 -- a TIceStormSpell instance whose storm is a TIceStorm with a VMT copy on the new storm type 7: one Physical strike of 16/10 on every unit within 4 hexes, 16/20 on war machines, no terrain change, the Ice Storm animation recoloured acid green (Fire/Water, tier 2)",
+  "spell_id": 134,
+  "unit": "Storms",
+  "vanilla": null
+ },
+ "145": {
+  "class": "TEntangle",
+  "name": "Spontaneous Combustion",
+  "note": "added by build_combustion.py + build_combustion_tc.py + build_combustion_pfs.py 2026-11-16 -- a TEntangle instance on High Prayer's battle class: every unit on the field, both sides, that can catch fire is set Burning (0x7F) as a fire hit sets it, no roll (Air/Fire, tier 1)",
+  "spell_id": 135,
+  "unit": "CombatSpells",
+  "vanilla": null
+ },
+ "146": {
+  "class": "TStoneSkin",
+  "name": "Martyr's Flame",
+  "note": "added by build_martyrs_flame.py + build_martyrs_flame_pfs.py 2026-11-17 -- a TStoneSkin instance with its own target test and cast; its enchantment 0x87 makes the unit rise as a Fire Sprite (Unitres 228) for the rest of the battle when it dies in one (Life/Fire, tier 1)",
+  "spell_id": 136,
+  "unit": "UnitSpells",
+  "vanilla": null
+ },
+ "147": {
+  "class": "TDeathRay",
+  "name": "Sand Storm",
+  "note": "added by build_sand_storm.py + build_sand_storm_tc.py + build_sand_storm_haze.py + build_sand_storm_pfs.py 2026-11-19 -- a TDeathRay instance on High Prayer's battle class, no target: for the rest of the battle every missile, both sides, has a 40% chance to land on a hex next to its target, and Swarm fails 15% of the time; a sandy haze over the field (Earth/Air, tier 1)",
+  "spell_id": 137,
+  "unit": "CombatSpells",
+  "vanilla": null
+ },
+ "148": {
+  "class": "TLevelTerrain",
+  "name": "Essence Shift",
+  "note": "added by build_essence_shift.py + build_essence_shift_pfs.py 2026-11-21 (ported from AoWx, Inioch) -- a TLevelTerrain instance aimed at one of the caster's own nodes: it becomes the elemental node of the caster's sphere with the most picks (ties at random) when that raises its power; the hex turns to water or dirt when the new node needs it (Cosmos, tier 4)",
+  "spell_id": 138,
+  "unit": "GlobalTargetSpells",
+  "vanilla": null
+ },
+ "149": {
+  "class": "TFlamingArrow",
+  "name": "Magic Missile",
+  "note": "added by build_magic_missile.py + build_magic_missile_tc.py + build_magic_missile_pfs.py 2026-11-21 (ported from AoWx, Inioch) -- a TFlamingArrow instance with a VMT copy, battle class 6: one missile per 3 points of the caster's Resistance (at least 1), each 15/3 Magic, each flying a semicircle left then right in turn; the first unit, wall, structure or obstacle on a missile's curve stops it (Cosmos, tier 2)",
+  "spell_id": 139,
+  "unit": "CombatSpells",
+  "vanilla": null
+ },
+ "150": {
+  "class": "TEntangle",
+  "name": "Sulphur Haze",
+  "note": "added by build_sulphur_haze.py + build_sulphur_haze_tc.py + build_sulphur_haze_cloud.py + build_sulphur_haze_pfs.py 2026-11-25 -- a TEntangle instance on Geyser's battle class: a cloud over every hex within 4 of the target for 3 of the caster's turns; each unit in it, both sides, makes Poison Strike's roll at the cast and at each of the caster's turn starts (Air/Fire, tier 2)",
+  "spell_id": 140,
+  "unit": "CombatSpells",
+  "vanilla": null
+ },
+ "151": {
+  "class": "TDeathRay",
+  "name": "Steam Veil",
+  "note": "added by build_steam_veil.py + build_steam_veil_tc.py + build_steam_veil_pfs.py 2026-12-02 -- a TDeathRay instance on Geyser's battle class: a wall of steam two hexes deep (Vafur Flames' line from the target hex plus a second row one hex further from the caster) that blocks sight and catches missiles whose straight path enters it; from the caster's third turn after the cast each hex clears on 25% at each of the caster's turn starts (Fire/Water, tier 1)",
+  "spell_id": 141,
+  "unit": "CombatSpells",
+  "vanilla": null
+ },
+ "152": {
+  "class": "TSpellWard",
+  "name": "Sanctify Rivers",
+  "note": "added by build_sanctify_rivers.py + build_sanctify_rivers_pfs.py 2026-12-15 -- a TSpellWard instance with its own copy of the method table, whose record (type 0x59) makes a bridge over water bare water to the Undead while it stands (Life/Water, tier 2)",
+  "spell_id": 142,
+  "unit": "GlobalEnchantmentSpells",
+  "vanilla": null
+ },
+ "153": {
+  "class": "TEnchantWeapon",
+  "name": "Spirit Sight",
+  "note": "added by build_spirit_sight.py + build_spirit_sight_pfs.py 2026-12-15 -- a TEnchantWeapon instance with a per-instance VMT copy overriding only ValidTargetUnit; it grants the enchantment 0xD1 (True Seeing + two Vision levels in the sight calculation), and the shared TEnchantWeapon.ExecuteSpell's sel cave (build_satchels.py) maps 143 -> 0xD1; Life/Cosmos, tier 2; book icon 193: the AoWx Magic Sight eye on Ziggurat's Life/Cosmos yin-yang (Life left, Cosmos right); the cast overlay is the AoWx Magic Sight MSight.ILB (build_spirit_sight_pfs.py); the side image is still Enchant Weapon's",
+  "spell_id": 143,
+  "unit": "UnitSpells",
   "vanilla": null
  }
 }

@@ -17,6 +17,8 @@ UNTARGETABLE
     nothing happens); a holder is treated as not undead in both of its undead tests:
     S   0x557F7CA0  TTurnUndead.CreateCA (11 B) -> cave_tuspell: no damage CA, as for the living;
     V   0x557F7D25  TTurnUndead.fcGetDamageValueEx (11 B) -> cave_tuvalue: value 0 for the AI.
+    The manual-combat AI's third test (build_ai_turnundead_target.py, cave_gate 0x558D1400) holds a
+    copy of cave_has's 0xC7 check: change DISCIPLINE there too if the id moves.
 
 REGISTRATION (package init -- prove by launching the exe)
     0x557BCCF7  `call RegisterAbility` -> piccave.enhancement_reg (CreateEnhancementAbility, mask

@@ -65,6 +65,7 @@ surgically: restore the original 5 bytes listed in SITES and zero 0x55812100..0x
 Any snapshot this script mints goes to <game dir>\backups\.
 """
 import argparse, os, shutil, struct, sys
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -256,7 +257,7 @@ def main():
         data[c_off:c_off+len(code)] = code
         data[s_off:s_off+5] = redir
     try:
-        open(DLL, "wb").write(data)
+        write_atomic(DLL, data)
     except PermissionError:
         print("LOCKED - close AoW.exe / AoWCompat.exe / AoWDevEd.exe and retry"); return 1
     print(f"applied: {len(writes)} spell(s) now leave Chasm(0xB)/Sky(0xE) alone")

@@ -126,6 +126,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from build_statdouble import kill_aow  # noqa: E402
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(os.path.join(HERE, "..", ".."))
 BACKUP_DIR = os.path.join(GAME, "backups")   # rule 2026-09-03: snapshots live here, never the game root
@@ -489,7 +490,7 @@ def main():
         print("Authoring: write tag 0x%02X (HP) / 0x%02X (MV) into Release/ITEMS.PFS records."
               % (HP_TAG, MV_TAG))
 
-    open(DLL, "wb").write(bytes(d))
+    write_atomic(DLL, bytes(d))
 
 
 if __name__ == "__main__":

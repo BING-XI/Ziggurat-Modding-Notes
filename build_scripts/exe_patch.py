@@ -3,8 +3,9 @@ r"""
 exe_patch.py -- shared helpers for small hook scripts on the mod game exe (2026-09-25).
 
 Every run patches Ziggurat\AoWz.exe (zigexe.EXES).  Conventions as in
-aowepack_patch.py: dry run by default, verify-before-write, in-place r+b writes of owned bytes only,
-surgical --undo (no snapshot), kill any running AoW binary before writing.
+aowepack_patch.py: dry run by default, verify-before-write, surgical --undo (no snapshot), and a
+live file is written whole by rename (write_atomic, 2026-12-16), never in place under a running
+game.
 
 The exe always loads at 0x00400000 (DllCharacteristics 0, no DYNAMIC_BASE), so caves may use
 absolute addresses; its .reloc is still scanned so no hook displaces a fixup.  AoWz.exe has no
@@ -16,7 +17,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import zigexe                                               # noqa: E402
-from aowepack_patch import asm, kill_aow, show, jmp_to      # noqa: E402,F401
+from aowepack_patch import asm, kill_aow, show, jmp_to, write_atomic   # noqa: E402,F401
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(os.path.join(HERE, "..", ".."))
 BASE = 0x00400000
@@ -108,19 +109,22 @@ def run(title, hooks, caves, slot, argv=None, targets=None, reloc_ok=()):
         print("\n(dry run -- nothing written)")
         return
     kill_aow()
-    for exe, (path, d, state) in plan.items():
-        if (a.apply and state == "INSTALLED") or (a.undo and state == "VANILLA"):
-            continue
-        with open(path, "r+b") as f:
-            f.seek(va2off(d, lo))
-            f.write(b"\0" * (hi - lo))
-            if a.apply:
-                for _n, va, blob in caves:
-                    f.seek(va2off(d, va))
-                    f.write(blob)
-            for va, van, new in hooks:
-                f.seek(va2off(d, va))
-                f.write(new if a.apply else van)
+    todo = [(exe, path, d, state) for exe, (path, d, state) in plan.items()
+            if not ((a.apply and state == "INSTALLED") or (a.undo and state == "VANILLA"))]
+    stale = [exe for exe, path, d, _s in todo if open(path, "rb").read() != bytes(d)]
+    if stale:
+        sys.exit("ABORT: %s changed while this script ran: run it again" % ", ".join(stale))
+    for exe, path, d, state in todo:
+        out = bytearray(d)
+        out[va2off(d, lo):va2off(d, lo) + (hi - lo)] = b"\0" * (hi - lo)
+        if a.apply:
+            for _n, va, blob in caves:
+                o = va2off(d, va)
+                out[o:o + len(blob)] = blob
+        for va, van, installed in hooks:
+            o = va2off(d, va)
+            out[o:o + len(van)] = installed if a.apply else van
+        write_atomic(path, out, expect=d)
     verb = "APPLIED to" if a.apply else "UNDONE on"
     print("\n%s %s" % (verb, ", ".join(targets)))
     return "apply" if a.apply else "undo"

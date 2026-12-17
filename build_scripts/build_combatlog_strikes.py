@@ -50,6 +50,9 @@ LAYOUT
     DATA 0x558E9B20-0x558E9B23 (FLAG); 0x558E9B24-0x558E9B5F unused.
 
 FORWARD HAZARDS
+  * build_dreadaura.py (2026-12-13) calls entry 0x5589B000 (Cause Fear's roll and line) from its
+    aura cave, so the entry and its body are pinned.  --undo refuses while any call from outside
+    this script reaches the entry table: undo build_dreadaura.py first.
   * build_combatlog_dll.py owns the worker.  This script rewrites 18 of its bytes (the three verb
     tests).  Re-applying build_combatlog_dll.py (forbidden anyway: it would also revert two 5 %-slope
     bytes) would rewrite them and silently drop W2; if its worker is ever rebuilt, run this script's
@@ -413,9 +416,21 @@ def go(argv):
     run("build_combatlog_strikes [AoWTCPCK]", T_HOOKS, T_CAVES, T_SLOT, T_INTERIOR, argv)
 
 
+def foreign_callers():
+    """rel32 calls into the AoWEPACK entry table from outside this script's hooks and slot
+    (build_dreadaura.py calls Cause Fear's entry 0x5589B000)."""
+    module(EPACK, 0x55700000)
+    d = open(EPACK, "rb").read()
+    own = [(va, va + len(van)) for va, van, _n in E_HOOKS] + [E_SLOT]
+    return [s for s in P.rel32_into(d, ENT_VA - 1, LIT_VA) if not any(lo <= s < hi for lo, hi in own)]
+
+
 if __name__ == "__main__":
     argv = sys.argv[1:]
     preflight()
+    if "--undo" in argv and foreign_callers():
+        sys.exit("REFUSED: %s call into the entry table; undo build_dreadaura.py first"
+                 % ", ".join("%08X" % s for s in foreign_callers()))
     if "--apply" in argv or "--undo" in argv:
         go([a for a in argv if a not in ("--apply", "--undo")])   # both modules verify first
         print("\n" + "=" * 60)

@@ -6,8 +6,9 @@ AoWEPACK.dpl + AoWTCPCK.dpl.  Owner's design 2026-10-21 (25 %, chaining; missile
 
 WHICH ATTACKS -- MISSILES, every id made by the TRangedAttackAbility factory 0x5576ED48 or the
     TBoltsAbility factory 0x5576EDE8 (asserted against a scan of the whole DLL, cave registrations
-    included), minus Call Flames 0x1F (an area attack) and Throw Explosive Flask 0x4F (one throw,
-    build_satchels.py).  Breaths (TBreathAbility, own
+    included), minus Call Flames 0x1F (an area attack), Throw Explosive Flask 0x4F (one throw,
+    build_satchels.py) and Thunderstrike 0x21 (no flight; added 2026-11-20 by its session, source
+    only: the live set never held it).  Breaths (TBreathAbility, own
     fcExecuteCombatCommand) and Flame Throwing (own class) are other classes and never reach either
     hook.  Spells cast through the tactical ranged event carry ability id 0x34 and are not in the set.
 
@@ -69,7 +70,8 @@ MASK = 0x03FF
 CHANCE = 25                                     # percent, per shot (owner 2026-10-21)
 CALL_FLAMES = 0x1F                              # two eruptions around the target
 FLASK = 0x4F                                    # Throw Explosive Flask: one throw (build_satchels.py)
-NOT_MISSILES = {CALL_FLAMES, FLASK}
+THUNDER = 0x21                                  # Thunderstrike: no flight, Call Flames' kind (build_thunderstrike.py)
+NOT_MISSILES = {CALL_FLAMES, FLASK, THUNDER}
 
 # AoWEPACK
 E_SLOT = (0x558B2200, 0x558B2400)

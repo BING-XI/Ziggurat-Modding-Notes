@@ -22,9 +22,27 @@ WHAT THE USER SEES
     Afterwards every cave pair whose two mouths no longer meet under the new level set is
     deleted (both mouths), and the view returns to the previous level, or Surface.
 
-STORAGE -- build_maplevel4.py v4 owns it: the DISABLED mask is the byte [TAoWHSMap+0x41C],
-saved as property id 0x60; cave links (and build_fly_levels.py's flying) skip disabled levels.
-This script only edits that byte and the level list.
+  v3 (2026-11-01, the shared numbering: Inioch/Shared_Level_Numbering.md).  Below the
+  checkboxes, "Dungeon levels:" with a read-only edit and an up-down, 0..24.  N Dungeons = slots
+  6..5+N, contiguous; the Faery (5) is not offered.  Raising N appends slots, with every missing
+  slot below the highest a disabled placeholder; lowering it disables the Dungeons above N
+  after ONE "Delete everything on the removed Dungeon levels?" and trailing ones are removed.
+  A level switched back on that is a hidden placeholder is rebuilt to full size first
+  (build_level_flyweight.py lvl_rebuild 0x558CC008); a level switched off stays full for the
+  rest of the session and is shrunk when the map is next read.  ⚠ The level cap is still 5
+  (build_maplevel4.py), so AddMapLevel refuses slots >= 5 until stage 9 raises it.
+
+  v4 (2026-11-01, same day): New Map gets the same "Dungeon levels:" row (label, read-only edit,
+  up-down 0..24) in MapLevelPnl at y 92, and applies Dungeon I..N with the other levels; its mask
+  is written as the dword.  nm_show3 / nm_apply3 sit in v2's zeroed popup gap (0x55850990..);
+  v2's pinned nm_show (0x55850FE0) and nm_apply (0x55850EB0) are jumps to them, the rest of
+  their v2 bodies zeroed.  The New Map up-down is kept in G_CB slot 0 (Surface's checkbox,
+  never read back: nm_apply3 always sets bit 0).  The dry run recognises v3 by SHA-256.
+
+STORAGE -- build_maplevel4.py owns it: the DISABLED mask is the dword [TAoWHSMap+0x41C] (v6;
+v4 had the byte), saved as properties 0x10062 (dword) and 0x60 (low byte); cave links (and
+build_fly_levels.py's flying) skip disabled levels.  This script only edits the mask and the
+level list.
 
 THE EDITOR SIDE -- AoWDevEd.exe, 28 bytes, no cave of its own (the exe has no room for one)
     TMainForm.AddMapLevelClick @0x0042BDC8 keeps its first three instructions, the third being
@@ -54,6 +72,12 @@ THE DLL SIDE -- slot 0x55850800..0x558517FF (exclusive), PIC via one call/pop an
     0x55762364), keeps TCave objects (VMT 0x557B3018) whose partner -- twin_strict
     0x55844100, GetField, FindHS 0x2037E -- exists with the opposite polarity, and destroys the
     rest through [vmt-4]; it restarts after each destroy because a mouth takes its partner.
+    v3 layout: v2's data block, nm_click, nm_apply, the New Map table and nm_show stay
+    byte-identical at their VAs (the exe calls them by address); v2's popup entry 0x55850980
+    becomes `jmp popup3` and the rest of the v2 popup (0x55850985..0x55850E3F) is zeroed;
+    data2 (the v3 strings) 0x55851120, popup3 0x55851180; 4,060 of 4,096 B.  The up-down and
+    edit are vcl30 TUpDown (0x62038) / TEdit (0x4A604), the label is the imported TLabel class.
+    The dry run recognises v2 by the slot's SHA-256 and re-tunes it in place.
 
 Rolls: none.  Runs only from the editor's menu/toolbar, never at package init.
 USAGE   python build_levelset.py [--apply | --undo | --dis]    (then build_zigeditor.py --apply)
@@ -68,6 +92,7 @@ from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
 import zigexe
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -107,6 +132,32 @@ ONCLICK = 0xA4                                             # TControl.FOnClick (
 FORM_W, FORM_H = 306, 142
 BTN_W, BTN_H, BTN_Y = 80, 25, 74
 OK_X, CANCEL_X = 116, 204
+# ---- v3 (2026-11-01): the shared numbering (Inioch/Shared_Level_Numbering.md) ------------
+# Slots 0..29: 0 Surface, 1 Caverns, 2 Depths, 3 Firmament, 4 Abyss, 5 Faery (not offered),
+# 6..29 Dungeon I..XXIV; the mask is the DWORD [map+0x41C] (build_maplevel4.py v6).
+DUNGEON_FIRST, DUNGEON_MAX, MAX_SLOTS = 6, 24, 30
+DUNGEON_BITS = ((1 << MAX_SLOTS) - 1) & ~((1 << DUNGEON_FIRST) - 1)
+LVL_REBUILD = 0x558CC008                                    # build_level_flyweight.py entry
+IAT_TLABEL = 0x558FBB40                                     # StdCtrls..TLabel (class import)
+V_TEDIT, V_TUPDOWN, V_SETREADONLY = 0x4A604, 0x62038, 0x4F398          # vcl30 RVAs
+V_UD_SETMIN, V_UD_SETMAX, V_UD_SETPOS, V_UD_GETPOS, V_UD_SETASSOC = (
+    0x6EF68, 0x6EFB0, 0x6F054, 0x6EF30, 0x6EC70)
+FORM_H3, BTN_Y3 = 172, 104
+DL_X, DL_Y, DL_W = 16, 70, 96                  # "Dungeon levels:" label (y + 4) and its edit
+DE_X, DE_W, DE_H = 116, 40, 21
+# v2's entries are pinned: the editor exe calls levelset / nm_show / nm_apply by address
+V2_ENTRIES = {"levelset": 0x55850980, "nm_click": 0x55850E40, "nm_apply": 0x55850EB0,
+              "nmtab": 0x55850FA0, "nm_show": 0x55850FE0}
+V2_END = 0x55851120                            # v2's last byte + 1
+V2_SHA256 = "bc2cb5578efe86aa27168b92de0fa4a86b849a3c6e6f90b090476ad7b7768a4f"  # whole v2 slot
+V3_SHA256 = "d8351d525d8da92f1c2113d52e2f38d633a84cb968293d83699876ebb72be95b"  # whole v3 slot
+# ---- v4 (2026-11-01): New Map gains the Dungeon count too ----------------------------------
+# nm_show3 / nm_apply3 live in v2's zeroed popup gap; v2's pinned nm_show / nm_apply entries
+# become jumps to them.  The up-down's pointer is kept in G_CB slot 0 (Surface, always on, is
+# never read back: nm_apply3 ORs bit 0 in).
+GAP = (0x55850990, 0x55850E40)                 # v2's popup body after its entry jmp, zeroed in v3
+NM_DL_Y = 92                                   # the Dungeon row in MapLevelPnl (229 x 165)
+NM_DL_X, NM_DL_W, NM_DE_X = 8, 96, 108
 
 
 def astr(s):
@@ -147,7 +198,7 @@ def nm_table(addr):
                     for lv, x, y, w in NM_GRID)
 
 
-def button(a, cap, x, mr, default):
+def button(a, cap, x, mr, default, y=BTN_Y):
     tail = (f"""
     mov  eax, edi
     mov  dl, 1
@@ -172,7 +223,7 @@ def button(a, cap, x, mr, default):
     push {BTN_W}
     push {BTN_H}
     mov  edx, {x}
-    mov  ecx, {BTN_Y}
+    mov  ecx, {y}
     mov  eax, edi
     call dword ptr [ebx+0x4c]
     pop  ebx
@@ -180,32 +231,64 @@ def button(a, cap, x, mr, default):
 """
 
 
-def source(a):
-    """Locals, from esp: +0 form, +4..+0x17 checkbox[level 0..4], +0x18 TMainForm,
-    +0x1C result, +0x20 wanted bits, +0x24 old bits, +0x28 vcl30 base, +0x2C HSEPack base,
-    +0x30 loop index, +0x34 record, +0x38 accepted, +0x3C level being viewed."""
+def data2_block(base):
+    """v3's new strings, placed after the New Map part so the v2 data block keeps its bytes."""
+    d = bytearray()
+    addr = {}
+    for key, text in (("dlabel", "Dungeon levels:"),
+                      ("dask", "Delete everything on the removed Dungeon levels?")):
+        addr[key] = base + len(d) + 8
+        d.extend(astr(text))
+    return bytes(d), addr
+
+
+def bounds(x, y, w, h, reg="edi"):
     return f"""
-levelset:
+    push ebx
+    mov  ebx, [{reg}]
+    push {w}
+    push {h}
+    mov  edx, {x}
+    mov  ecx, {y}
+    mov  eax, {reg}
+    call dword ptr [ebx+0x4c]
+    pop  ebx
+"""
+
+
+def src_popup3(a, a2):
+    """v3 popup.  Locals, from esp: +0 form, +4..+0x17 checkbox[level 0..4], +0x18 TMainForm,
+    +0x1C result, +0x20 wanted bits, +0x24 old bits, +0x28 vcl30 base, +0x2C HSEPack base,
+    +0x30 loop index, +0x34 record, +0x38 accepted, +0x3C level being viewed, +0x40 the up-down,
+    +0x44 Dungeon count shown, +0x48 its edit.  Bits are SLOTS 0..29 (Shared_Level_Numbering.md);
+    the mask is the dword [map+0x41C]."""
+    def vcl(rva):
+        return f"""
+    mov  ecx, [esp+0x28]
+    add  ecx, {rva:#x}
+    call ecx"""
+    return f"""
+popup3:
     push ebp
     push ebx
     push esi
     push edi
-    sub  esp, 0x40
+    sub  esp, 0x60
     mov  esi, edx
     mov  edi, esp
     xor  eax, eax
-    mov  ecx, 0x10
+    mov  ecx, 0x18
     cld
     rep stosd
     mov  [esp+0x18], esi
     or   dword ptr [esp+0x1c], -1
-    call _a
-_a:
+    call _a3
+_a3:
     pop  ebp
-    sub  ebp, _a
+    sub  ebp, _a3
     mov  ebx, [ebp+{MAPGLOBAL:#x}]
     test ebx, ebx
-    je   _out
+    je   _out3
     mov  eax, [ebp+{IAT_TBUTTON:#x}]
     sub  eax, {V_TBUTTON:#x}
     mov  [esp+0x28], eax
@@ -216,8 +299,17 @@ _a:
     mov  eax, [eax+0x22c]
     movsx eax, byte ptr [eax+0x21d]
     mov  [esp+0x3c], eax
-    call cur_bits
+    call cur_bits3
     mov  [esp+0x24], eax
+    xor  ecx, ecx
+    mov  edx, {DUNGEON_FIRST}
+_nd:
+    bt   eax, edx
+    adc  ecx, 0
+    inc  edx
+    cmp  edx, {MAX_SLOTS}
+    jb   _nd
+    mov  [esp+0x44], ecx
 
     mov  eax, [ebp+{IAT_APP:#x}]
     mov  ecx, [eax]
@@ -230,26 +322,13 @@ _a:
     call dword ptr [ebp+{IAT_SETTEXT:#x}]
     mov  eax, esi
     mov  dl, 3
-    mov  ecx, [esp+0x28]
-    add  ecx, {V_BORDER:#x}
-    call ecx
+    {vcl(V_BORDER)}
     mov  eax, esi
     mov  dl, 4
-    mov  ecx, [esp+0x28]
-    add  ecx, {V_POSITION:#x}
-    call ecx
-    push ebx
-    mov  ebx, [esi]
-    push {FORM_W}
-    push {FORM_H}
-    xor  edx, edx
-    xor  ecx, ecx
-    mov  eax, esi
-    call dword ptr [ebx+0x4c]
-    pop  ebx
-
+    {vcl(V_POSITION)}
+{bounds(0, 0, FORM_W, FORM_H3, "esi")}
     mov  dword ptr [esp+0x30], 0
-_cb:
+_cb3:
     mov  eax, [esp+0x28]
     add  eax, {V_TCHECKBOX:#x}
     mov  dl, 1
@@ -287,66 +366,126 @@ _cb:
     bt   eax, ecx
     setb dl
     mov  eax, edi
-    mov  ecx, [esp+0x28]
-    add  ecx, {V_SETCHK:#x}
-    call ecx
+    {vcl(V_SETCHK)}
     mov  eax, [esp+0x34]
     cmp  byte ptr [eax], 0
-    jne  _cbn
+    jne  _cbn3
     mov  eax, edi
     xor  edx, edx
-    mov  ecx, [esp+0x28]
-    add  ecx, {V_SETENABLED:#x}
-    call ecx
-_cbn:
+    {vcl(V_SETENABLED)}
+_cbn3:
     inc  dword ptr [esp+0x30]
     cmp  dword ptr [esp+0x30], {len(GRID)}
-    jb   _cb
-{button(a, 'ok', OK_X, 1, True)}
-{button(a, 'cancel', CANCEL_X, 2, False)}
+    jb   _cb3
+
+    mov  eax, [ebp+{IAT_TLABEL:#x}]
+    mov  dl, 1
+    mov  ecx, esi
+    call dword ptr [eax+0x24]
+    mov  edi, eax
+    mov  edx, esi
+    mov  ecx, [eax]
+    call dword ptr [ecx+0x3c]
+    mov  eax, edi
+    lea  edx, [ebp+{a2['dlabel']:#x}]
+    call dword ptr [ebp+{IAT_SETTEXT:#x}]
+{bounds(DL_X, DL_Y + 4, DL_W, CB_H)}
+    mov  eax, [esp+0x28]
+    add  eax, {V_TEDIT:#x}
+    mov  dl, 1
+    mov  ecx, esi
+    call dword ptr [eax+0x24]
+    mov  edi, eax
+    mov  [esp+0x48], eax
+    mov  edx, esi
+    mov  ecx, [eax]
+    call dword ptr [ecx+0x3c]
+{bounds(DE_X, DL_Y, DE_W, DE_H)}
+    mov  eax, edi
+    mov  dl, 1
+    {vcl(V_SETREADONLY)}
+    mov  eax, [esp+0x28]
+    add  eax, {V_TUPDOWN:#x}
+    mov  dl, 1
+    mov  ecx, esi
+    call dword ptr [eax+0x24]
+    mov  edi, eax
+    mov  [esp+0x40], eax
+    mov  edx, esi
+    mov  ecx, [eax]
+    call dword ptr [ecx+0x3c]
+    mov  eax, edi
+    xor  edx, edx
+    {vcl(V_UD_SETMIN)}
+    mov  eax, edi
+    mov  edx, {DUNGEON_MAX}
+    {vcl(V_UD_SETMAX)}
+    mov  eax, edi
+    mov  edx, [esp+0x44]
+    {vcl(V_UD_SETPOS)}
+    mov  eax, edi
+    mov  edx, [esp+0x48]
+    {vcl(V_UD_SETASSOC)}
+{button(a, 'ok', OK_X, 1, True, BTN_Y3)}
+{button(a, 'cancel', CANCEL_X, 2, False, BTN_Y3)}
     mov  eax, esi
     call dword ptr [ebp+{IAT_SHOWMODAL:#x}]
     cmp  eax, 1
-    jne  _free
+    jne  _free3
     xor  edi, edi
     mov  dword ptr [esp+0x30], 0
-_rd:
+_rd3:
     mov  ecx, [esp+0x30]
     mov  eax, [esp+ecx*4+4]
     test eax, eax
-    je   _rdn
-    mov  ecx, [esp+0x28]
-    add  ecx, {V_GETCHK:#x}
-    call ecx
+    je   _rdn3
+    {vcl(V_GETCHK)}
     test al, al
-    je   _rdn
+    je   _rdn3
     mov  ecx, [esp+0x30]
     bts  edi, ecx
-_rdn:
+_rdn3:
     inc  dword ptr [esp+0x30]
     cmp  dword ptr [esp+0x30], 5
-    jb   _rd
+    jb   _rd3
+    mov  eax, [esp+0x40]
+    {vcl(V_UD_GETPOS)}
+    movsx eax, ax
+    test eax, eax
+    jns  _pd1
+    xor  eax, eax
+_pd1:
+    cmp  eax, {DUNGEON_MAX}
+    jle  _pd2
+    mov  eax, {DUNGEON_MAX}
+_pd2:
+    mov  ecx, eax
+    mov  eax, 1
+    shl  eax, cl
+    dec  eax
+    shl  eax, {DUNGEON_FIRST}
+    or   edi, eax
     or   edi, 1
     mov  [esp+0x20], edi
     mov  byte ptr [esp+0x38], 1
-_free:
+_free3:
     mov  eax, esi
     call dword ptr [ebp+{IAT_FREE:#x}]
     cmp  byte ptr [esp+0x38], 1
-    jne  _out
+    jne  _out3
     mov  eax, [esp+0x20]
     cmp  eax, [esp+0x24]
-    je   _out
+    je   _out3
 
     mov  dword ptr [esp+0x30], 1
-_cf:
+_cf3:
     mov  ecx, [esp+0x30]
     mov  eax, [esp+0x24]
     bt   eax, ecx
-    jae  _cfn
+    jae  _cfn3
     mov  eax, [esp+0x20]
     bt   eax, ecx
-    jb   _cfn
+    jb   _cfn3
     mov  eax, [ebp+ecx*4+{a['asktab']:#x}]
     add  eax, ebp
     push 0
@@ -354,18 +493,35 @@ _cf:
     mov  ecx, 3
     call dword ptr [ebp+{IAT_MSGDLG:#x}]
     cmp  ax, 6
-    je   _cfn
+    je   _cfn3
     mov  ecx, [esp+0x30]
     mov  eax, [esp+0x20]
     bts  eax, ecx
     mov  [esp+0x20], eax
-_cfn:
+_cfn3:
     inc  dword ptr [esp+0x30]
     cmp  dword ptr [esp+0x30], 5
-    jb   _cf
+    jb   _cf3
+    mov  eax, [esp+0x24]
+    mov  edx, [esp+0x20]
+    not  edx
+    and  eax, edx
+    and  eax, {DUNGEON_BITS:#x}
+    je   _cfd3
+    lea  eax, [ebp+{a2['dask']:#x}]
+    push 0
+    mov  dl, 3
+    mov  ecx, 3
+    call dword ptr [ebp+{IAT_MSGDLG:#x}]
+    cmp  ax, 6
+    je   _cfd3
+    mov  eax, [esp+0x24]
+    and  eax, {DUNGEON_BITS:#x}
+    or   [esp+0x20], eax
+_cfd3:
     mov  eax, [esp+0x20]
     cmp  eax, [esp+0x24]
-    je   _out
+    je   _out3
 
     mov  eax, [esp+0x18]
     mov  eax, [eax+0x22c]
@@ -375,14 +531,14 @@ _cfn:
     call ecx
 
     mov  dword ptr [esp+0x30], 1
-_cl:
+_cl3:
     mov  ecx, [esp+0x30]
     mov  eax, [esp+0x24]
     bt   eax, ecx
-    jae  _cln
+    jae  _cln3
     mov  eax, [esp+0x20]
     bt   eax, ecx
-    jb   _cln
+    jb   _cln3
     mov  eax, [ebx+0x10]
     mov  edx, ecx
     call {GETMAPLEVEL:#x}
@@ -392,119 +548,140 @@ _cl:
     mov  edx, [esp+0x30]
     mov  eax, ebx
     call {INITMAPLEVEL:#x}
-_cln:
+_cln3:
     inc  dword ptr [esp+0x30]
-    cmp  dword ptr [esp+0x30], 5
-    jb   _cl
+    cmp  dword ptr [esp+0x30], {MAX_SLOTS}
+    jb   _cl3
 
+    mov  dword ptr [esp+0x30], 1
+_rb3:
+    mov  ecx, [esp+0x30]
     mov  eax, [esp+0x20]
-    not  eax
-    and  eax, 0x1f
-    mov  byte ptr [ebx+{MASK_OFF:#x}], al
-_tr:
+    bt   eax, ecx
+    jae  _rbn3
+    mov  eax, [esp+0x24]
+    bt   eax, ecx
+    jb   _rbn3
+    mov  eax, [ebx+0x10]
+    cmp  ecx, [eax+0x14]
+    jae  _rbn3
+    mov  edx, ecx
+    call {GETMAPLEVEL:#x}
+    call {LVL_REBUILD:#x}                // a shrunk placeholder becomes a full blank level
+_rbn3:
+    inc  dword ptr [esp+0x30]
+    cmp  dword ptr [esp+0x30], {MAX_SLOTS}
+    jb   _rb3
+
+    call setmask3
+_tr3:
     mov  eax, [ebx+0x10]
     mov  ecx, [eax+0x14]
     cmp  ecx, 1
-    jle  _grow
+    jle  _grow3
     dec  ecx
     mov  eax, [esp+0x20]
     bt   eax, ecx
-    jb   _grow
+    jb   _grow3
     mov  edx, ecx
     mov  eax, ebx
     mov  ecx, [esp+0x2c]
     add  ecx, {H_REMOVE:#x}
     call ecx
-    jmp  _tr
-_grow:
+    jmp  _tr3
+_grow3:
     mov  eax, [esp+0x20]
     bsr  ecx, eax
     mov  eax, [ebx+0x10]
     cmp  ecx, [eax+0x14]
-    jl   _mask
+    jl   _mask3
     mov  eax, ebx
     mov  edx, [eax]
     call dword ptr [edx+0xac]
     test al, al
-    jne  _grow
-_mask:
-    mov  eax, [ebx+0x10]
-    mov  ecx, [eax+0x14]
-    mov  eax, 1
-    shl  eax, cl
-    dec  eax
-    mov  edx, [esp+0x20]
-    not  edx
-    and  eax, edx
-    mov  byte ptr [ebx+{MASK_OFF:#x}], al
-    call repair
+    jne  _grow3
+_mask3:
+    call setmask3
+    call repair3
 
     mov  eax, [esp+0x3c]
     cmp  eax, 3
-    je   _v0
+    je   _v03
     mov  ecx, [ebx+0x10]
     cmp  eax, [ecx+0x14]
-    jae  _v0
+    jae  _v03
     mov  ecx, [esp+0x20]
     bt   ecx, eax
-    jae  _v0
+    jae  _v03
     mov  [esp+0x1c], eax
-    jmp  _out
-_v0:
+    jmp  _out3
+_v03:
     mov  dword ptr [esp+0x1c], 0
-_out:
+_out3:
     mov  edx, [esp+0x1c]
-    add  esp, 0x40
+    add  esp, 0x60
     pop  edi
     pop  esi
     pop  ebx
     pop  ebp
     ret
 
-cur_bits:
+setmask3:                                // mask := existing slots minus the wanted set
     mov  eax, [ebx+0x10]
     mov  ecx, [eax+0x14]
-    cmp  ecx, 5
-    jbe  _c1
-    mov  ecx, 5
-_c1:
     mov  eax, 1
     shl  eax, cl
     dec  eax
-    movzx edx, byte ptr [ebx+{MASK_OFF:#x}]
+    mov  edx, [esp+4+0x20]
+    not  edx
+    and  eax, edx
+    mov  dword ptr [ebx+{MASK_OFF:#x}], eax
+    ret
+
+cur_bits3:                               // existing slots that are not disabled
+    mov  eax, [ebx+0x10]
+    mov  ecx, [eax+0x14]
+    cmp  ecx, {MAX_SLOTS}
+    jbe  _cb4
+    mov  ecx, {MAX_SLOTS}
+_cb4:
+    mov  eax, 1
+    shl  eax, cl
+    dec  eax
+    mov  edx, dword ptr [ebx+{MASK_OFF:#x}]
     not  edx
     and  eax, edx
     ret
 
-repair:
+repair3:
     push esi
     push edi
-_rs:
+_rs3:
     mov  eax, [ebx+0x100]
     call {SC_COUNT:#x}
     mov  edi, eax
     xor  esi, esi
-_ri:
+_ri3:
     cmp  esi, edi
-    jge  _rdone
+    jge  _rdone3
     mov  eax, [ebx+0x100]
     mov  edx, esi
     call {SC_GET:#x}
     inc  esi
     test eax, eax
-    je   _ri
+    je   _ri3
     lea  ecx, [ebp+{TCAVE_VMT:#x}]
     cmp  [eax], ecx
-    jne  _ri
+    jne  _ri3
     push eax
     movzx edx, byte ptr [eax+0x30]
     cmp  edx, 1
-    ja   _rok
+    ja   _rok3
     mov  ecx, [eax+4]
     movsx eax, byte ptr [ecx+0x12]
     call {TWIN_STRICT:#x}
     test eax, eax
-    js   _rorph
+    js   _rorph3
     mov  ecx, [esp]
     push eax
     movsx edx, byte ptr [ecx+0x10]
@@ -512,27 +689,27 @@ _ri:
     mov  eax, [ebx+0x10]
     call {GETFIELD:#x}
     test eax, eax
-    je   _rorph
+    je   _rorph3
     mov  edx, {TCAVE_ID:#x}
     mov  ecx, [eax]
     call dword ptr [ecx+0x80]
     test eax, eax
-    je   _rorph
+    je   _rorph3
     mov  ecx, [esp]
     movzx edx, byte ptr [ecx+0x30]
     xor  edx, 1
     cmp  byte ptr [eax+0x30], dl
-    jne  _rorph
-_rok:
+    jne  _rorph3
+_rok3:
     pop  eax
-    jmp  _ri
-_rorph:
+    jmp  _ri3
+_rorph3:
     pop  eax
     mov  dl, 1
     mov  ecx, [eax]
     call dword ptr [ecx-4]
-    jmp  _rs
-_rdone:
+    jmp  _rs3
+_rdone3:
     pop  edi
     pop  esi
     ret
@@ -780,6 +957,174 @@ _pout:
 """
 
 
+def src_nm_show3(a, a2, click):
+    """v4 nm_show: v2's checkboxes, then "Dungeon levels:" with a read-only edit and an up-down
+    (0..24, starts at 0) in MapLevelPnl.  The up-down goes to G_CB slot 0."""
+    v2 = src_nm_show(a, click)
+    tail = """
+    add  esp, 8
+    pop  edi
+    pop  esi
+    pop  ebx
+    pop  ebp
+    ret
+"""
+    assert v2.count(tail) == 1
+    dungeon = f"""
+    mov  eax, [ebp+{IAT_TLABEL:#x}]
+    mov  dl, 1
+    mov  ecx, ebx
+    call dword ptr [eax+0x24]
+    mov  edi, eax
+    mov  edx, [ebx+{NM_PANEL:#x}]
+    mov  ecx, [eax]
+    call dword ptr [ecx+0x3c]
+    mov  eax, edi
+    lea  edx, [ebp+{a2['dlabel']:#x}]
+    call dword ptr [ebp+{IAT_SETTEXT:#x}]
+{bounds(NM_DL_X, NM_DL_Y + 4, NM_DL_W, CB_H)}
+    lea  eax, [esi+{V_TEDIT:#x}]
+    mov  dl, 1
+    mov  ecx, ebx
+    call dword ptr [eax+0x24]
+    mov  edi, eax
+    push eax
+    mov  edx, [ebx+{NM_PANEL:#x}]
+    mov  ecx, [eax]
+    call dword ptr [ecx+0x3c]
+{bounds(NM_DE_X, NM_DL_Y, DE_W, DE_H)}
+    mov  eax, edi
+    mov  dl, 1
+    lea  ecx, [esi+{V_SETREADONLY:#x}]
+    call ecx
+    lea  eax, [esi+{V_TUPDOWN:#x}]
+    mov  dl, 1
+    mov  ecx, ebx
+    call dword ptr [eax+0x24]
+    mov  edi, eax
+    mov  [ebp+{G_CB:#x}], eax
+    mov  edx, [ebx+{NM_PANEL:#x}]
+    mov  ecx, [eax]
+    call dword ptr [ecx+0x3c]
+    mov  eax, edi
+    xor  edx, edx
+    lea  ecx, [esi+{V_UD_SETMIN:#x}]
+    call ecx
+    mov  eax, edi
+    mov  edx, {DUNGEON_MAX}
+    lea  ecx, [esi+{V_UD_SETMAX:#x}]
+    call ecx
+    mov  eax, edi
+    xor  edx, edx
+    lea  ecx, [esi+{V_UD_SETPOS:#x}]
+    call ecx
+    mov  eax, edi
+    pop  edx
+    lea  ecx, [esi+{V_UD_SETASSOC:#x}]
+    call ecx
+"""
+    return v2.replace(tail, dungeon + tail)
+
+
+def src_nm_apply3():
+    """v4 nm_apply: as v2, plus Dungeon I..N from the up-down (slots 6..5+N) and the dword mask.
+    AddMapLevel refuses past the cap byte (build_maplevel4.py), so a set beyond it stops there."""
+    return f"""
+    push ebp
+    push ebx
+    push esi
+    push edi
+    {anchor('_q0')}
+    mov  ebx, [ebp+{MAPGLOBAL:#x}]
+    test ebx, ebx
+    je   _qout
+    mov  eax, [ebp+{G_CB:#x}]
+    test eax, eax
+    je   _qout
+    mov  esi, [ebp+{IAT_TBUTTON:#x}]
+    sub  esi, {V_TBUTTON:#x}
+    lea  ecx, [esi+{V_UD_GETPOS:#x}]
+    call ecx
+    movsx ecx, ax
+    test ecx, ecx
+    jns  _qa
+    xor  ecx, ecx
+_qa:
+    cmp  ecx, {DUNGEON_MAX}
+    jle  _qb
+    mov  ecx, {DUNGEON_MAX}
+_qb:
+    mov  edi, 1
+    shl  edi, cl
+    dec  edi
+    shl  edi, {DUNGEON_FIRST}
+    or   edi, 1
+    push 1
+_q1:
+    mov  ecx, [esp]
+    mov  eax, [ebp+ecx*4+{G_CB:#x}]
+    test eax, eax
+    je   _q2
+    lea  edx, [esi+{V_GETCHK:#x}]
+    call edx
+    test al, al
+    je   _q2
+    mov  ecx, [esp]
+    bts  edi, ecx
+_q2:
+    inc  dword ptr [esp]
+    cmp  dword ptr [esp], 5
+    jb   _q1
+    add  esp, 4
+    xor  eax, eax
+    mov  [ebp+{G_CB:#x}], eax
+    mov  [ebp+{G_CB + 4:#x}], eax
+    mov  [ebp+{G_CB + 8:#x}], eax
+    mov  [ebp+{G_CB + 12:#x}], eax
+    mov  [ebp+{G_CB + 16:#x}], eax
+_q3:
+    mov  eax, [ebx+0x10]
+    mov  ecx, [eax+0x14]
+    cmp  ecx, 1
+    jle  _q4
+    dec  ecx
+    bt   edi, ecx
+    jb   _q4
+    mov  edx, ecx
+    mov  eax, ebx
+    mov  ecx, [ebp+{IAT_SETMODIFIED:#x}]
+    sub  ecx, {H_SETMODIFIED - H_REMOVE:#x}
+    call ecx
+    jmp  _q3
+_q4:
+    bsr  ecx, edi
+    mov  eax, [ebx+0x10]
+    cmp  ecx, [eax+0x14]
+    jl   _q5
+    mov  eax, ebx
+    mov  edx, [eax]
+    call dword ptr [edx+0xac]
+    test al, al
+    jne  _q4
+_q5:
+    mov  eax, [ebx+0x10]
+    mov  ecx, [eax+0x14]
+    mov  eax, 1
+    shl  eax, cl
+    dec  eax
+    mov  edx, edi
+    not  edx
+    and  eax, edx
+    mov  dword ptr [ebx+{MASK_OFF:#x}], eax
+_qout:
+    pop  edi
+    pop  esi
+    pop  ebx
+    pop  ebp
+    ret
+"""
+
+
 def check_code(code, va):
     ins = list(cs.disasm(code, va))
     assert sum(x.size for x in ins) == len(code), "block at %08X does not fully disassemble" % va
@@ -794,31 +1139,58 @@ def check_code(code, va):
 
 
 def build():
+    """v3 layout.  v2's data block and its New Map part keep their VAs and bytes (the editor
+    exe calls them by address); v2's popup entry becomes `jmp popup3`, the rest of v2's popup
+    body is zeroed, and v3's strings and popup follow the New Map part."""
+    blob = bytearray(SLOT[1] - SLOT[0])
+
+    def put(va, code):
+        blob[va - SLOT[0]:va - SLOT[0] + len(code)] = code
+
     data, a = data_block(SLOT[0])
-    va = (SLOT[0] + len(data) + 0xF) & ~0xF
-    blob = bytearray(data + b"\0" * (va - SLOT[0] - len(data)))
-    entries = {}
-    for name, fn in (("levelset", lambda: source(a)), ("nm_click", src_nm_click),
-                     ("nm_apply", src_nm_apply), ("nmtab", None),
-                     ("nm_show", lambda: src_nm_show(a, entries["nm_click"]))):
-        if fn is None:                               # data: the New Map checkbox table
-            a["nmtab"] = va
-            code = nm_table(a)
-            entries[name] = va
-            blob += code
-            nxt = (va + len(code) + 0xF) & ~0xF
-            blob += b"\0" * (nxt - va - len(code))
-            va = nxt
-            continue
-        code = bytes(ks.asm(fn(), va)[0])
+    assert SLOT[0] + len(data) <= V2_ENTRIES["levelset"], "v2 data block moved"
+    put(SLOT[0], data)
+    a["nmtab"] = V2_ENTRIES["nmtab"]
+    entries = dict(V2_ENTRIES)
+    for name, src in (("nm_click", src_nm_click()), ("nm_apply", src_nm_apply()),
+                      ("nm_show", src_nm_show(a, V2_ENTRIES["nm_click"]))):
+        code = bytes(ks.asm(src, entries[name])[0])
+        check_code(code, entries[name])
+        put(entries[name], code)
+    put(V2_ENTRIES["nmtab"], nm_table(a))
+    end_v2 = V2_ENTRIES["nm_show"] + len(bytes(ks.asm(src_nm_show(a, V2_ENTRIES["nm_click"]),
+                                                       V2_ENTRIES["nm_show"])[0]))
+    assert end_v2 <= V2_END, "v2's New Map part grew"
+    d2_va = (V2_END + 0xF) & ~0xF
+    data2, a2 = data2_block(d2_va)
+    put(d2_va, data2)
+    p_va = (d2_va + len(data2) + 0xF) & ~0xF
+    code = bytes(ks.asm(src_popup3(a, a2), p_va)[0])
+    check_code(code, p_va)
+    assert p_va + len(code) <= SLOT[1], "levelset v3 outgrew its slot (%d B over)" % (
+        p_va + len(code) - SLOT[1])
+    put(p_va, code)
+    entries["popup3"] = p_va
+    popup_end = p_va + len(code)
+    put(V2_ENTRIES["levelset"], bytes(ks.asm("jmp %#x" % p_va, V2_ENTRIES["levelset"])[0]))
+    # v4: New Map's own Dungeon count.  The new routines fill v2's zeroed popup gap; v2's pinned
+    # nm_show / nm_apply become jumps and the rest of their bodies is zeroed.
+    va = GAP[0]
+    for name, src in (("nm_show3", src_nm_show3(a, a2, V2_ENTRIES["nm_click"])),
+                      ("nm_apply3", src_nm_apply3())):
+        code = bytes(ks.asm(src, va)[0])
         check_code(code, va)
+        assert va + len(code) <= GAP[1], "%s overruns the v2 gap" % name
+        put(va, code)
         entries[name] = va
-        blob += code
-        nxt = (va + len(code) + 0xF) & ~0xF
-        blob += b"\0" * (nxt - va - len(code))
-        va = nxt
-    assert SLOT[0] + len(blob) <= SLOT[1], "levelset outgrew its slot"
-    return bytes(blob), entries
+        va = (va + len(code) + 0xF) & ~0xF
+    for old, new, src in (("nm_show", "nm_show3", src_nm_show(a, V2_ENTRIES["nm_click"])),
+                          ("nm_apply", "nm_apply3", src_nm_apply())):
+        n = len(bytes(ks.asm(src, V2_ENTRIES[old])[0]))
+        put(V2_ENTRIES[old], bytes(n))
+        put(V2_ENTRIES[old], bytes(ks.asm("jmp %#x" % entries[new], V2_ENTRIES[old])[0]))
+    used = popup_end - SLOT[0]
+    return bytes(blob[:used]), entries
 
 
 BLOB, ENTRIES = build()
@@ -988,12 +1360,11 @@ def main():
     exe = bytearray(open(EXE, "rb").read())
     zo = va2off(dll, DLL_BASE, SLOT[0])
     zone = bytes(dll[zo:zo + SLOT[1] - SLOT[0]])
-    k = ENTRIES["nm_click"] - SLOT[0]          # v1 (popup only) ended before the New Map part
+    import hashlib
     dll_st = ("zero" if not any(zone) else
               "ours" if zone[:len(BLOB)] == BLOB and not any(zone[len(BLOB):]) else
-              "ours, v1 (no New Map part)" if zone[:k] == BLOB[:k] and not any(zone[k:]) else
-              # the slot is exclusive; an older New Map part behind an identical popup is ours
-              "ours, older New Map part" if zone[:k] == BLOB[:k] else
+              "ours, v2 (NEEDS RE-TUNE to v4)" if hashlib.sha256(zone).hexdigest() == V2_SHA256 else
+              "ours, v3 (NEEDS RE-TUNE to v4)" if hashlib.sha256(zone).hexdigest() == V3_SHA256 else
               "FOREIGN")
     print("  DLL slot: %s" % dll_st)
     rel = relocs(exe, EXE_BASE)
@@ -1027,8 +1398,8 @@ def main():
         exe[at:at + len(o)] = n if apply_ else o
     exe[dat:dat + len(DFM_NEW)] = DFM_NEW if apply_ else DFM_ORIG
     kill_aow()
-    open(DLL, "wb").write(dll)
-    open(EXE, "wb").write(exe)
+    write_atomic(DLL, dll)
+    write_atomic(EXE, exe)
     print("%s -- now run build_zigeditor.py --apply to rebuild %s"
           % ("APPLIED" if apply_ else "UNDONE", zigexe.LIVE_EDITOR))
 

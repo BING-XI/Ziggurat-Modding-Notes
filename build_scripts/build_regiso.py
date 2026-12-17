@@ -95,6 +95,7 @@ import shutil
 import struct
 import subprocess
 import sys
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -253,8 +254,7 @@ def main():
             print("  backup -> backups\\%s" % os.path.basename(backup))
         for off, gen in todo:
             rewrite(data, off, gen, to_patched)
-        with open(path, "wb") as f:
-            f.write(data)
+        write_atomic(path, data)
         print("  %s: %d constants rewritten" % (name, len(todo)))
 
     print("\nre-verifying live files:")

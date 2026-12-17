@@ -168,6 +168,13 @@ See `../Editor_Lag_CopyPaste_Investigation_2026-07-07.md` for the findings these
   ⚠ Like `fieldrefs.py`, it resyncs the linear sweep: bare `capstone.disasm()` over a CODE section
   stops at the first undecodable byte and silently reports near-zero hits.
 
+## Added 2026-11-05 (address-dependent faults)
+
+- **highmem.py** — starts `AoWzEd.exe` (or `--exe`) suspended, reserves every free page below
+  `--below` (default `0x10000000`), resumes and leaves it running. Heaps and image buffers then
+  sit above the limit, which this machine never does by itself. `--map PID` prints committed
+  memory by band. Reproduces the vanilla `ILPACK.dpl` grey editor map (`12-re-toolchain.md` §13.1).
+
 ## Added 2026-10-22 (launch test)
 
 - **launch_proof.py** — the launch test for a package-init cave: kills running AoW binaries,
@@ -187,7 +194,9 @@ See `../Editor_Lag_CopyPaste_Investigation_2026-07-07.md` for the findings these
   registers, stack and memory out of the frozen process at leisure. Ported from Inioch's
   `Inioch/share6/patch scripts/diag_inject_veh.py`.
   `--self-test` (7 scenarios, no game involved) · `--dis` (read the shellcode back) ·
-  `--census` · `--skip N` · `--at MOD+0xRVA` · `--fault-range LO-HI` · `--code`. Patches nothing.
+  `--census` · `--skip N` · `--at MOD+0xRVA` · `--fault-range LO-HI` · `--code` · `--args`
+  (the command line: `--args '"<copy>.asg"'` loads that save at startup, as the PBEM email wrapper
+  does; use a scratch copy of a non-PBEM save). Patches nothing.
   ⭐ **`--census` entries are full records since 2026-09-25** (from Inioch's share8
   `diag_veh_logger.py`): registers, up to 0x400 B of stack (clamped at the thread's `fs:[4]`
   StackBase), and for a Delphi raise (`0x0EEDFADE`) the raise site plus the exception's class name

@@ -59,8 +59,11 @@ dlgdirs, coppermedal) applied since. Undo surgically instead: drop the .ctp sect
 method-table slot and the TMAINFORM resource data entry.
 
 Needs: pip install keystone-engine pillow
+⚠ Its header-room assert reads SizeOfHeaders (0x1000) and passes, but the 13 headers already end at file
+0x400 where CODE's raw data starts: a 14th header overwrites CODE (12-re-toolchain.md section 6.2).
 """
 import argparse, os, shutil, struct, sys
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -579,7 +582,7 @@ def main():
     struct.pack_into("<II", d, entry_off, dfm_new_rva, len(out))
 
     try:
-        open(path, "wb").write(d)
+        write_atomic(path, d)
     except PermissionError:
         print(f"[{EXE}] LOCKED - close the editor and retry"); return 1
     print(f"[{EXE}] written: .ctp @ rva {newva:#x} ({len(body)}B) = 2 stubs + "

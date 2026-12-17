@@ -1,4 +1,4 @@
-r"""World Map level strip, v5 -- the AoWz.exe (UI) half of the Firmament and Abyss map levels.
+r"""World Map level strip, v6 -- the AoWz.exe (UI) half of the Firmament, Abyss and Dungeon map levels.
 
 The World Map window's level strip (`TSWindow.ScannerTab`, a `TAOWTabPanel`) is a fixed grid of
 two rows of three cells (owner ruling 2026-09-27, built 2026-10-21):
@@ -7,10 +7,16 @@ two rows of three cells (owner ruling 2026-09-27, built 2026-10-21):
         Caverns  | Depths    | Abyss          cell 3 4 5  ->  level 1 2 4
 
 A cell is BLANK (the empty tab button, no caption, not clickable) unless its level exists on the
-map, is not switched off in the map's level mask ([TAoWHSMap+0x41C], build_maplevel4.py v4) and has at least one hex
+map, is not switched off in the map's level mask ([TAoWHSMap+0x41C], build_maplevel4.py) and has at least one hex
 explored by the seated player.  The level being viewed is always drawn.  Faery (level 5) does not
 exist yet, so its cell is always blank.  PgUp / PgDn walk Firmament 3 / Surface 0 / Caverns 1 /
-Depths 2 / Abyss 4 and skip blank levels.  Storage is untouched: this script only maps cells and
+Depths 2 / Abyss 4 / Dungeon I..XXIV 6..29 and skip levels that are not drawn.
+v6 (2026-11-01, the shared numbering): PgUp / PgDn call AoWEPACK's twin_strict (build_maplevel4.py
+v6, reached as [MAPSLOT] + (0x55844100 - 0x558FA040)) from the viewed level, and again from every
+level that is not drawn, so missing and masked slots are skipped by the walk and unexplored ones
+here; vis_levels reads the dword mask and covers 30 levels.  A Dungeon has no cell (owner ruling
+2026-11-01: the strip is left alone for now): LVL2CELL gives -1 for 6 and 7 and cave_setidx -1
+above 7, so viewing a Dungeon selects no cell.  CHAIN stays in cave A, unread.  Storage is untouched: this script only maps cells and
 keys onto level indices.  The DLL half is build_maplevel4.py.
 
 --------------------------------------------------------------------------------------
@@ -33,8 +39,8 @@ THE FIVE HOOK SITES  (AoWz.exe, image base 0x400000; same build as vanilla AoW.e
 3. `TMWindow.MapViewerSceneChanged`, call rel32 at 0x00451145 (-> aowInt TAOWTabPanel.SetIndex
    thunk 0x004031E4) retargeted to cave_setidx: level -> cell (-1 above level 7).
 4./5. `MapWindowKeyDown` PgUp 0x004514BF `4a`+call / PgDn 0x004514D5 `42`+call (call SetSceneL
-   0x00401E54): `dec`/`inc` become `90`, the calls go to cave_lvlup / cave_lvldn, which step along
-   CHAIN to the next drawn level (or stay) and tail-jump to SetSceneL.
+   0x00401E54): `dec`/`inc` become `90`, the calls go to cave_lvlup / cave_lvldn, which walk to the
+   next drawn level along the shared chain (or stay) and tail-jump to SetSceneL.
 
 --------------------------------------------------------------------------------------
 THE GRID -- a per-instance VMT, nothing in aowInt.dpl changes
@@ -94,8 +100,9 @@ CAVES (`.hcol`, RVA 0x212000, file 0x20C200, read/write/execute; absolute addres
                               my_draw, my_mdown, do_swap.
 Every cross-block reference is backward, so each block assembles in one pass.
 
-v4 (one row, Firmament | Surface | Caverns | Depths | Abyss) and the first v5 build (blank cells
-left undrawn, 2026-10-21) are recognised by their cave hashes and are rewritten in place by --apply.
+v4 (one row, Firmament | Surface | Caverns | Depths | Abyss), the first v5 build (blank cells
+left undrawn, 2026-10-21) and v5 are recognised by their cave hashes and are rewritten in place by
+--apply.
 
 RNG: none.  No resolved filesystem path, no username.
 
@@ -141,7 +148,9 @@ SETSCENEL = 0x00401E54     # HSEPack THSMapViewer.SetSceneL(eax = self, edx = le
 RET_CAPS  = 0x0045508F     # resume: the vanilla SetIndex(0) tail
 RET_TAB   = 0x00451C4C     # resume: ScannerTabChange's ret
 
-MASK_OFF  = 0x41C          # TAoWHSMap: disabled-levels mask byte (build_maplevel4.py v4)
+MASK_OFF  = 0x41C          # TAoWHSMap: disabled-levels mask, a dword since build_maplevel4.py v6
+MAX_SLOTS = 30             # the shared numbering: slots 0..29
+TWIN_STRICT, DLL_MAPGLOBAL = 0x55844100, 0x558FA040   # build_maplevel4.py v6's walk; [MAPSLOT] = &TheMap
 SEAT_OFF  = 0xA5           # TAoWHSMap: seated player
 
 # TAOWTabPanel instance / VMT
@@ -202,6 +211,12 @@ B_CODE   = CAVE_B + 0x140
 V4_CAVE_SHA = "638a5984c455600b09cc2e91a76b94acfe5e9df7433341f47470f64535fa7171"
 V5A_CAVE_SHA = ("604c50daf249778f6a4dd46af17dc559a7e45c16197768fc28a129a01e1eea28",   # cave A
                 "a3952d353ff307a883f35f1dded6f0f2ac63068024f3bfe6425afbf3a0c0724d")   # cave B
+# v5 as installed 2026-10-21 .. 2026-11-01 (re-tuned in place to v6 by --apply)
+V5_CAVE_SHA = ("648db65397d1d37b4d5b9b77c4e3d864e5c8c874f34c419fac00ce35c52660d6",   # cave A
+               "004ed5036b0243cb720f09573e2f5c6a0202ae99ae8145a8c7d8a521f9a247ec")   # cave B
+V5_SITES = [bytes.fromhex("e98e501d00909090909090"), bytes.fromhex("e987851d00"),
+            bytes.fromhex("e85e901d00"), bytes.fromhex("90e8ff8c1d00"),
+            bytes.fromhex("90e8218d1d00")]
 V4_SITES = [bytes.fromhex("e96e501d00909090909090"), bytes.fromhex("e96b851d00"),
             bytes.fromhex("e84a901d00"), bytes.fromhex("90e8f38c1d00"),
             bytes.fromhex("90e8218d1d00")]
@@ -260,14 +275,14 @@ def src_vis_levels():
         test esi, esi
         jz   Vdone
         mov  ecx, dword ptr [esi+0x14]               /* level count */
-        cmp  ecx, 8
+        cmp  ecx, {MAX_SLOTS}
         jbe  Vc
-        mov  ecx, 8
+        mov  ecx, {MAX_SLOTS}
     Vc:
         mov  ebp, 1
         shl  ebp, cl
         dec  ebp                                     /* levels that exist */
-        movzx eax, byte ptr [ebx+{MASK_OFF:#x}]
+        mov  eax, dword ptr [ebx+{MASK_OFF:#x}]
         not  eax
         and  ebp, eax                                /* ... and are switched on */
         movzx edi, byte ptr [ebx+{SEAT_OFF:#x}]      /* seated player */
@@ -321,7 +336,7 @@ def src_vis_levels():
         bts  dword ptr [{G_SEEN:#x}], ecx
     Vnext:
         inc  dword ptr [esp]
-        cmp  dword ptr [esp], 8
+        cmp  dword ptr [esp], {MAX_SLOTS}
         jb   Vlevel
         pop  eax
         mov  eax, dword ptr [{G_SEEN:#x}]
@@ -332,7 +347,7 @@ def src_vis_levels():
         test ecx, ecx
         jz   Vcur
         mov  ecx, dword ptr [ecx+0x38]               /* the viewed level is always drawn */
-        cmp  ecx, 7
+        cmp  ecx, {MAX_SLOTS - 1}
         ja   Vcur
         bts  eax, ecx
     Vcur:
@@ -726,37 +741,33 @@ def src_setidx():
 
 
 def src_step(b, name, up):
-    step = f"""
-        dec  eax
-        js   {name}out
-    """ if up else f"""
-        inc  eax
-        cmp  eax, {len(CHAIN)}
-        jae  {name}out
-    """
+    """PgUp / PgDn: twin_strict (build_maplevel4.py v6, reached as [MAPSLOT] + the link-time
+    difference) from the viewed level, again from each level that is not drawn, until a drawn
+    one or the end of the chain; then SetSceneL with it, or with the viewed level."""
     return f"""
         /* eax = THSMapViewer, edx = viewed level */
         push eax
         push ebx
+        push esi
         push edx
         call {b['vis_levels']:#x}
-        mov  ecx, eax
+        mov  esi, eax                                /* drawn levels */
+        mov  ebx, dword ptr [{MAPSLOT:#x}]
+        add  ebx, {(TWIN_STRICT - DLL_MAPGLOBAL) & 0xFFFFFFFF:#x}
+        mov  eax, dword ptr [esp]
+    {name}walk:
+        mov  dl, {0 if up else 1}
+        call ebx                                     /* eax = the next open level, or -1 */
+        test eax, eax
+        js   {name}stay
+        cmp  eax, {MAX_SLOTS - 1}
+        ja   {name}stay
+        bt   esi, eax
+        jnc  {name}walk
+        mov  dword ptr [esp], eax
+    {name}stay:
         pop  edx
-        xor  eax, eax
-    {name}find:
-        cmp  edx, dword ptr [eax*4+{A_CHAIN:#x}]
-        je   {name}step
-        inc  eax
-        cmp  eax, {len(CHAIN)}
-        jb   {name}find
-        jmp  {name}out
-    {name}step:
-        {step}
-        mov  ebx, dword ptr [eax*4+{A_CHAIN:#x}]
-        bt   ecx, ebx
-        jnc  {name}step
-        mov  edx, ebx
-    {name}out:
+        pop  esi
         pop  ebx
         pop  eax
         jmp  {SETSCENEL:#x}
@@ -864,13 +875,14 @@ class Image:
 
 
 def state(img):
-    """('orig' | 'v4' | 'v5' | 'mixed', problems)"""
+    """('orig' | 'v4' | 'v5a' | 'v5' | 'v6' | 'mixed', problems)"""
     probs = []
     sites = []
-    for lab, va, o, n, v4 in zip(SITE_LABELS, SITE_VAS, ORIG_SITES, NEW_SITES, V4_SITES):
+    for lab, va, o, n, v5, v4 in zip(SITE_LABELS, SITE_VAS, ORIG_SITES, NEW_SITES, V5_SITES,
+                                     V4_SITES):
         cur = img.read(va, len(o))
-        # a set: v4 and v5 assemble cave_lvldn at the same address, so PgDn matches both
-        sites.append({t for t, b in (("orig", o), ("v5", n), ("v4", v4)) if cur == b})
+        # a set: builds that assemble a block at the same address match more than one tag
+        sites.append({t for t, b in (("orig", o), ("v6", n), ("v5", v5), ("v4", v4)) if cur == b})
         if not sites[-1]:
             probs.append("%s @%08X: %s" % (lab, va, cur.hex(" ")))
     dfm = []
@@ -878,15 +890,15 @@ def state(img):
         nm = DFM_NAMES[fo]
         require(bytes(img.data[fo - len(nm):fo]) == nm, "%s: property name not where expected" % lab)
         cur = bytes(img.data[fo:fo + len(o)])
-        dfm.append("orig" if cur == o else "v5" if cur == n else None)
+        dfm.append("orig" if cur == o else "new" if cur == n else None)
         if dfm[-1] is None:
             probs.append("%s @file %X: %s" % (lab, fo, cur.hex(" ")))
     a = img.read(CAVE_A, CAVE_A_N)
     b = img.read(CAVE_B, CAVE_B_N)
     ha, hb = hashlib.sha256(a).hexdigest(), hashlib.sha256(b).hexdigest()
-    ca = ("zero" if not any(a) else "v5" if a == A_BLOB else "v4" if ha == V4_CAVE_SHA else
-          "v5a" if ha == V5A_CAVE_SHA[0] else None)
-    cb = ("zero" if not any(b) else "v5" if b == B_BLOB else
+    ca = ("zero" if not any(a) else "v6" if a == A_BLOB else "v5" if ha == V5_CAVE_SHA[0] else
+          "v4" if ha == V4_CAVE_SHA else "v5a" if ha == V5A_CAVE_SHA[0] else None)
+    cb = ("zero" if not any(b) else "v6" if b == B_BLOB else "v5" if hb == V5_CAVE_SHA[1] else
           "v5a" if hb == V5A_CAVE_SHA[1] else None)
     if ca is None:
         probs.append("cave A %08X holds bytes this script did not write" % CAVE_A)
@@ -900,16 +912,20 @@ def state(img):
         return "orig", []
     if all_sites("v4") and set(dfm) == {"orig"} and ca == "v4" and cb == "zero":
         return "v4", []
-    if all_sites("v5") and set(dfm) == {"v5"} and ca == "v5" and cb == "v5":
+    if all_sites("v6") and set(dfm) == {"new"} and ca == "v6" and cb == "v6":
+        return "v6", []
+    if all_sites("v5") and set(dfm) == {"new"} and ca == "v5" and cb == "v5":
         return "v5", []
-    if all_sites("v5") and set(dfm) == {"v5"} and ca == "v5a" and cb == "v5a":
+    if set(dfm) == {"new"} and ca == "v5a" and cb == "v5a":
         return "v5a", []
     return "mixed", []
 
 
 STATE_TEXT = {"orig": "unpatched", "v4": "v4 (one row) -- --apply rewrites it in place",
               "v5a": "first v5 build (blank cells undrawn) -- --apply rewrites it in place",
-              "v5": "applied (v5 -- two-row grid)", "mixed": "half-written -- run --apply",
+              "v5": "v5 (PgUp/PgDn on its own 0..4 chain) -- --apply rewrites it in place",
+              "v6": "applied (v6 -- two-row grid, PgUp/PgDn on the shared walk)",
+              "mixed": "half-written -- run --apply",
               "unknown": "unrecognised bytes"}
 
 
@@ -946,7 +962,7 @@ def apply_all(undo=False):
         st, probs = state(img)
         require(not probs, "%s: %s" % (os.path.basename(path), "; ".join(probs)))
         print("%s: %s" % (os.path.basename(path), STATE_TEXT[st]))
-        if (undo and st == "orig") or (not undo and st == "v5"):
+        if (undo and st == "orig") or (not undo and st == "v6"):
             print("    nothing to do")
             continue
         for va, o, n in zip(SITE_VAS, ORIG_SITES, NEW_SITES):
@@ -957,7 +973,7 @@ def apply_all(undo=False):
         img.write(CAVE_B, b"\0" * CAVE_B_N if undo else B_BLOB)
         img.save()
         back = Image(path)
-        want = "orig" if undo else "v5"
+        want = "orig" if undo else "v6"
         require(state(back)[0] == want, "%s: did not read back as %s" % (path, want))
         print("    written, reads back as %s" % want)
     print()
@@ -966,7 +982,7 @@ def apply_all(undo=False):
 
 def main():
     args = sys.argv[1:]
-    print("World Map level strip v5 (%s): cave A %08X %d/%d B, cave B %08X %d/%d B\n"
+    print("World Map level strip v6 (%s): cave A %08X %d/%d B, cave B %08X %d/%d B\n"
           % (", ".join(zigexe.EXES), CAVE_A, A_END - CAVE_A, CAVE_A_N,
              CAVE_B, B_END - CAVE_B, CAVE_B_N))
     if "--dis" in args:

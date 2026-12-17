@@ -240,6 +240,7 @@ address of a classref pointer and of a name literal, so each uses the standard
 absolute address. No RNG draw is added — HitRole is called by the untouched host.
 """
 import os, sys, struct, shutil, subprocess
+from aowepack_patch import write_atomic
 
 # The Windows console defaults to cp1252, which cannot encode the U+26A0 warning sign used
 # throughout. Without this the script writes its bytes correctly and THEN dies with a
@@ -285,10 +286,12 @@ RESEARCH_TIER = 3           # [spell+0x21]; 0 = not researchable
 MANA_COST     = 14          # [spell+0x14] -- Tremors (the other Earth tier-3 combat spell)
 RESEARCH_COST = 80          # [spell+0x18] -- likewise Tremors
 
-SPELL_POWER   = 9           # [spell+0x34]; HitRole(power - target Resistance) in TSlow.CreateCA.
-                            # Left at Slow's own value deliberately. Already on the Ziggurat
-                            # scale -- do NOT rescale it. THE tuning knob if the spell lands
-                            # too often or too rarely.
+SPELL_POWER   = 15          # [spell+0x34]; HitRole(power - target Resistance) in TSlow.CreateCA.
+                            # Owner, 2026-11-21, the same as Lethargy's (build_lethargy_rounds_
+                            # range.py). Was 9, thought to be Slow's, but build_statdouble.py had
+                            # already made Slow's 18. On the live doubled scale -- do NOT rescale.
+                            # Not serialised (TSpell.ReadWrite skips it), so this byte is the
+                            # value the game uses.
 
 DMG_CLAMP     = 126         # TCombatObject.ExecuteDamage @0x55726C58 asserts damage < 0x7F
                             # ("Invalid Damage Value"). Ziggurat already raised that bound from
@@ -329,7 +332,8 @@ DMG_INJS = ((0x55726A3A, 0x08, "TCombatObject.ExecuteDamageRole"),
 DMG_ORIG = bytes.fromhex("8bc38b10ff9280000000")        # mov eax,ebx / mov edx,[eax] / call [edx+0x80]
 
 # --- AoWTCPCK: the SpellTypes byte -------------------------------------------------
-SPELLTYPES_VA   = 0x004672F4
+import spelltypes                                  # noqa: E402
+SPELLTYPES_VA   = spelltypes.table_va()   # the live table (build_spelltypes_relocate.py)
 SPELLTYPES_OFF  = SPELLTYPES_VA - TCPCK_BASE            # resolved properly via va2off()
 ST_DONOR        = 110                                   # Slow -- same tactical class
 ST_VANILLA      = 0x00
@@ -366,7 +370,12 @@ AOW_PROCS = ["AoW", "AoWCompat", "AoWDevEd", "AoWEd"]
 def kill_aow():
     """Game files are locked while any AoW binary runs; AoWDevEd loads AoWEPACK.dpl too.
     Standing authorization to kill them -- the game autosaves per turn and the editor
-    prompts on its own next launch."""
+    prompts on its own next launch.  Off Windows, aowepack_patch's: taskkill does not exist
+    there, and it knows the Ziggurat exe names and leaves other sessions' /tmp copies alone."""
+    if os.name != "nt":
+        import aowepack_patch
+        aowepack_patch.kill_aow()
+        return
     killed = [n for n in AOW_PROCS
               if subprocess.run(["taskkill", "/F", "/IM", n + ".exe"],
                                 capture_output=True, text=True).returncode == 0]
@@ -453,7 +462,7 @@ def build_reg_abil(va, name_va, zero_ecx=True):
 
 
 # -------------------------------------------------------------- cave_reg_spell
-def build_reg_spell(va, name_va):
+def build_reg_spell(va, name_va, power=None):
     """Re-issue the displaced RegisterSpell, then build + register Embrittlement (109).
 
     Same shape as cave_reg_abil. `xor ecx,ecx` before the constructor mirrors the vanilla
@@ -494,7 +503,8 @@ def build_reg_spell(va, name_va):
         call 0x%X
         ret
     """ % (REGISTER_SPELL, va, PH_SPNAME, PH_SPCLS, TSLOW_CREATE, LSTRASG,
-           SPELL_ID, MANA_COST, RESEARCH_COST, SPHERE, RESEARCH_TIER, SPELL_POWER,
+           SPELL_ID, MANA_COST, RESEARCH_COST, SPHERE, RESEARCH_TIER,
+           SPELL_POWER if power is None else power,
            REGISTER_SPELL)
     return fix_pic(asm(src, va), va, 0x59,
                    [(PH_SPNAME, name_va), (PH_SPCLS, TSLOW_CLSPTR)])
@@ -665,7 +675,7 @@ def build_dmg_x2(va):
 
 # ------------------------------------------------------------------ cave zone
 def build_zone(name_ptr_bias=8, spell_name=None, abil_name=None, abil_zero_ecx=True,
-               weak15=True):
+               weak15=True, power=None):
     """Lay every cave out back to back from CAVE, 16-byte aligned, and return
     (blob, [(label, va, code), ...]).
 
@@ -722,7 +732,7 @@ def build_zone(name_ptr_bias=8, spell_name=None, abil_name=None, abil_zero_ecx=T
     sp_name_va = place_data("spell name literal", literal(spell_name))
     place("cave_reg_abil", lambda va: build_reg_abil(va, ab_name_va + name_ptr_bias,
                                                      abil_zero_ecx))
-    place("cave_reg_spell", lambda va: build_reg_spell(va, sp_name_va + name_ptr_bias))
+    place("cave_reg_spell", lambda va: build_reg_spell(va, sp_name_va + name_ptr_bias, power))
     place("cave_createca", build_createca)
     place("cave_absel", build_absel)
     place("cave_dmg", build_dmg if weak15 else build_dmg_x2)
@@ -770,11 +780,15 @@ ZONE, PARTS = build_zone()
 #                          (a garbage owner); fits the same 16-byte slot, no cave moved.
 #   v4 (to 2026-10-27):    cave_dmg doubled physical damage; now x1.5 (owner), the last cave,
 #                          so nothing moved.
+#   v5 (to 2026-11-21):    power 9; now 15 (owner). An imm8 in cave_reg_spell, so nothing moved.
+P9 = 9                     # SPELL_POWER of v1-v5
 PRIOR_ZONES = [
-    build_zone(name_ptr_bias=0, spell_name=b"Embrittlement", abil_zero_ecx=False)[0],  # v1
-    build_zone(spell_name=b"Embrittlement", abil_zero_ecx=False)[0],                   # v2
-    build_zone(abil_zero_ecx=False)[0],                                                # v3
-    build_zone(weak15=False)[0],                                                       # v4
+    build_zone(name_ptr_bias=0, spell_name=b"Embrittlement", abil_zero_ecx=False,
+               power=P9)[0],                                                           # v1
+    build_zone(spell_name=b"Embrittlement", abil_zero_ecx=False, power=P9)[0],         # v2
+    build_zone(abil_zero_ecx=False, power=P9)[0],                                      # v3
+    build_zone(weak15=False, power=P9)[0],                                             # v4
+    build_zone(power=P9)[0],                                                           # v5
 ]
 assert all(l == "cave_reg_abil" or v == next(pv for pl, pv, _ in build_zone(abil_zero_ecx=False)[1]
                                              if pl == l)
@@ -1008,8 +1022,7 @@ def apply(undo=False):
             o = va2off(d, va, DLL_BASE)
             blob = orig if undo else new
             d[o:o + len(blob)] = blob
-        with open(DLL, "wb") as f:
-            f.write(d)
+        write_atomic(DLL, d)
         print("  AoWEPACK.dpl  %s  (%d sites + cave zone)"
               % ("REVERTED" if undo else "PATCHED", len(DLL_PATCHES) - 1))
 
@@ -1026,8 +1039,7 @@ def apply(undo=False):
             shutil.copy2(TCPCK, TCPCK_BACKUP)
             print("  backup -> %s" % os.path.basename(TCPCK_BACKUP))
         t[o + SPELL_ID] = tgt
-        with open(TCPCK, "wb") as f:
-            f.write(t)
+        write_atomic(TCPCK, t)
         print("  AoWTCPCK.dpl  SpellTypes[%d] 0x%02X -> 0x%02X" % (SPELL_ID, cur, tgt))
 
     print()

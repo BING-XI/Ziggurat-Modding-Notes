@@ -46,6 +46,9 @@ are inside this image, so the rebase delta still applies to them)
 Slot 0x558A0000-0x558A00FF, exclusive.  PIC: rel32 and register-relative only.  Surgical
 --undo.  Couplings: none.  Undoing build_medal_hpmv.py or build_item_hpmv.py leaves the wrappers
 calling the restored vanilla bodies, which are still GetMoves.
+Held from outside: build_heroicchoice.py holds the U cell (its cave_moves calls cave_umoves), and
+build_voidsickness.py (2026-11-02) the U, H and L cells (its wrappers call what they held), so this
+script's dry run reads them FOREIGN.  Undo those first, newest first.
 
 Texts: Spells.pfs record 25 and Ability.pfs record 162 (build_pfs_typos.py); manual
 NEWMECH_LETHARGY and LATEST (build_ziggurat_manual.py).

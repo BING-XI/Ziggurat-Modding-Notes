@@ -4,11 +4,22 @@ build_heroic_options.py -- heroic options for unit types whose option slots are 
 Ziggurat/Release/Unitres.pfs.  Owner's request 2026-10-21 ("fill out the empty level up choices
 for human units at the heroic level"); OPTIONS below is the design, one row per unit type.
 
-Applied race by race at the owner's word.  Humans (ids 1-10): applied 2026-10-30, then edited by
-the owner in the editor -- his data now, no rows here.  Azracs (ids 18-30, 274): redrafted to
-the standard and applied 2026-10-30 for him to edit.  Every other race: drafted 2026-10-22, NOT
-applied, and older than the standard in Zig notes/13-heroic-options-standard.md.  PENDING holds the
-rows waiting for a proposed ability; the dry run lists them.
+Humans (ids 1-10): applied 2026-10-30, then edited by the owner in the editor -- his data now, no
+rows here.  Azracs (ids 18-30, 274): redrafted to the standard and applied 2026-10-30 for him to
+edit.  The Valkyrie (132): applied 2026-11-02 at his word.  Lizardmen (ids 54-66) and Undead (ids
+198-206, 220, 248, 249): redrafted to the standard and applied 2026-12-10 at his word, race by race,
+with their gold-medal additions (build_gold_medals.py).  Every other race, the Independents, the
+war machines and the ships: redrafted to Zig notes/13-heroic-options-standard.md and applied
+2026-12-11, when the owner asked for every empty slot filled without per-race drafts.  A machine
+or ship without Strike has two options, as the Turtle Ram.  Ten types' scout option
+(Vision) belongs to build_vision_levels.py (2026-11-05); its slot carries a comment, not a row.
+
+A filled slot is never rewritten here.  On 2026-12-13 the owner approved new contents for filled
+options of the first two races of the review against Zig notes/14-ability-ratings.md -- the Goblins
+and the Undead -- and, for his rule that Skirmisher needs a ranged attack, one option of each of ten
+other types, and build_heroic_rebalance.py wrote them; the rows of those types below are that
+design, so this script reads those slots as its own.  A slot he edited himself in the editor is his
+data: where his content differs from the row, the slot is taken and is reported and skipped.
 
     python build_scripts/build_heroic_options.py              dry run (prints every option)
     python build_scripts/build_heroic_options.py --only 1-10  dry run, those record ids only
@@ -24,13 +35,19 @@ the families this table uses).  A delta is a one-byte tag 0x24 + 6*k + i, writte
 A slot is filled only when it is EMPTY -- owner absent or `00`, and none of its six deltas set -- so
 the owner's own options and build_heroic_spellcasting.py's Spell Casting option 1 stay as they are,
 and a row whose slot is already taken is reported and skipped.  A levelled ability must exceed the
-highest level the type reaches on its ranks and in its Always set, and a single-level one must not
-be held on those owners already: both are checked, so an option never grants nothing.
+highest level the type reaches on its ranks, and a single-level one must not be held there already:
+both are checked, so an option never grants nothing.
 
 The heroic tail of a changed record is written in the editor's order: 0x21, 0x22, 0x23, the non-zero
 delta tags ascending, 0x36.  --undo empties every slot that still equals this script's row and drops
-0x21..0x23 when no other heroic data remains (no deltas, no Always set), which restores the
+0x21..0x23 when no other heroic data remains (no deltas; 0x36 empty or absent), which restores the
 original bytes.  It cannot tell such a slot from an identical one authored in the editor.
+
+THE ALWAYS SET IS GONE (owner, 2026-12-15; build_heroic_always_off.py took the sets off Unitres.pfs).
+Until then this script counted a type's Always set as held, like the ranks, and 37 rows below were
+costed against it -- Marksmanship one level above the Always level, one above gold.  Those rows went
+down one level with the data (each still the same number of levels over gold), the five of them that
+build_heroic_rebalance.py rewrote together with that script's AFTER.  The rules read the ranks only.
 
 Shares build_heroic_spellcasting.py's whole-file rebuild (the editor rewrites Unitres.pfs whole on
 save): the index and every directory are re-derived each run, and the unmodified file must rebuild
@@ -55,586 +72,701 @@ STAT = {n: i for i, n in enumerate(G.STAT_FIELDS)}
 # (record id, name) -> [(option slot 1..3, [ability or (ability, level)], {stat: delta})]
 #
 # Design to Zig notes/13-heroic-options-standard.md (the owner's standard, from his Human edits of
-# 2026-10-30).  ⚠ The rows below for the other races were drafted on 2026-10-22, before it: they
-# still use Physical Protection as heavy armour and carry no stat seasoning; redraft before applying.
+# 2026-10-30).  Every row follows it; the drafts of 2026-10-22 were replaced on 2026-12-11.
 OPTIONS = {
     # ---- Humans: written 2026-10-30, then edited by the owner in the editor.  The data is his now,
     # so no rows here: --undo could otherwise empty a slot he kept unchanged.
 
-    # ---- Frostlings (drafted 2026-10-22) -------------------------------------------------------
+    # ---- Frostlings (redrafted 2026-12-11 to the standard; applied that day: the owner asked for
+    # every empty slot filled without per-race drafts).  Race theme: snow, cold and the north.
     (36, "Frostling Archer"): [
-        (1, ["Extra Shots"], {}),
+        (1, ["Extra Shots"], {"Defense": -1, "Moves": -2}),
         (2, ["Skirmisher"], {"Moves": 4}),
-        (3, [("Marksmanship", 6), "Night Vision"], {}),
+        (3, [("Marksmanship", 7)], {}),
     ],
     (45, "Frostling Frakkaman"): [
-        (1, ["Extra Shots"], {}),
+        (1, ["Extra Shots"], {"Defense": -1, "Moves": -2}),
         (2, ["Skirmisher"], {"Moves": 4}),
-        (3, ["Shield"], {"Defense": 2}),
+        (3, [("Marksmanship", 7)], {}),                       # owner 2026-12-10: no Shield, no Parry
     ],
     (39, "Frostling Swordsman"): [
-        (1, ["Physical Protection"], {"Moves": -4}),
-        (2, ["Extra Strike"], {"Attack": 2}),
-        (3, ["Mental Discipline"], {"Resistance": 4}),
+        (1, [], {"Defense": 2, "Moves": -4}),                # heavy armour, as the Man-at-Arms
+        (2, ["Rime Aura"], {"Attack": 1}),
+        (3, ["Rally", "Mental Discipline"], {"Resistance": 2}),
     ],
     (38, "Frostling Wolf Rider"): [
-        (1, ["Skirmisher"], {"Moves": 4}),
-        (2, ["Cause Fear"], {"Attack": 2}),
-        (3, [("Vision", 4), "True Seeing", "Night Vision"], {}),
+        (1, ["Extra Strike"], {"Damage": 1}),                # wolf and rider both strike
+        (2, ["Cause Fear"], {"Attack": 1, "Hits": 4}),       # the howling pack
+        # option 3: the scout option (Vision), build_vision_levels.py
     ],
     (47, "Frostling Sherpa"): [
-        (1, ["Forestry"], {"Moves": 6}),
-        (2, ["Charge"], {"Attack": 2}),
-        (3, ["Cold Immunity"], {"Hits": 6}),
+        (1, ["Forestry", ("Vision", 5)], {"Moves": 4}),      # rebalanced 2026-12-13: no Skirmisher (no ranged attack)
+        (2, ["Cold Immunity"], {"Hits": 4}),
+        (3, ["Assassin", "Night Vision"], {"Moves": 2}),     # the ambush in the snow
     ],
     (40, "Dire Penguin"): [
-        (1, ["Charge"], {"Moves": 4}),
+        (1, ["Charge"], {"Moves": 4}),                       # the belly slide
         (2, ["Round Attack"], {"Hits": 4}),
-        (3, ["Cold Immunity", "Regeneration"], {}),
+        (3, ["Cold Immunity", "Cold Strike"], {"Damage": 1}),
     ],
     (46, "Frostling Mammoth Rider"): [
-        (1, ["Physical Protection"], {"Moves": -6}),
-        (2, ["Charge", "Round Attack"], {}),
-        (3, ["Cause Fear"], {"Hits": 8}),
-    ],
-    (41, "Yeti"): [                                  # no ranged attack for a pure melee unit
-        (1, ["Cause Fear", "Round Attack"], {}),
-        (2, ["Physical Protection"], {"Moves": -6}),
-        (3, ["Rime Aura"], {}),
-    ],
-    (37, "Frostling Shaman"): [                      # option 1 = Spell Casting 2
-        (2, ["Rally"], {"Resistance": 2}),
-        (3, ["Dispel Magic", "Magic Protection"], {}),
-    ],
-    (44, "Frostling Nordic Glow"): [                 # option 1 = Spell Casting 2
-        (2, [("Mirror Image", 4)], {}),
-        (3, ["Healing", "Rally"], {}),
-    ],
-    (42, "Frost Queen"): [                           # option 1 = Spell Casting 5; 3 is PENDING
-        (2, [("Mirror Image", 6)], {}),
-    ],
-    (43, "Glacier Drake"): [                         # option 1 = Spell Casting 4
-        (2, ["Rime Aura"], {}),
-        (3, ["Magic Protection"], {"Hits": 8}),
-    ],
-    (252, "Frost Blower"): [                         # a shared war machine (ids 246-257)
-        (1, ["Physical Protection"], {"Moves": -4}),
-        (2, [], {"Hits": 8, "Defense": 2}),
-        (3, ["Rime Aura"], {}),
-    ],
-
-    # ---- Lizardmen (drafted 2026-10-22) --------------------------------------------------------
-    (54, "Lizardman Archer"): [
-        (1, ["Extra Shots"], {}),
-        (2, [("Marksmanship", 6), "Night Vision"], {}),   # stand-in until Venomous Missiles
-        (3, ["Skirmisher"], {"Moves": 4}),
-    ],
-    (66, "Lizardman Javelineer"): [
-        (1, ["Extra Shots"], {}),
-        (2, ["Skirmisher"], {"Moves": 4}),          # stand-in until Venomous Missiles
-        (3, ["Shield"], {"Defense": 2}),
-    ],
-    (57, "Lizardman Club-Sword"): [
-        (1, ["Physical Protection"], {"Moves": -4}),
-        (2, ["Round Attack"], {}),
-        (3, ["Lifestealing"], {"Attack": 2}),
-    ],
-    (56, "Lizardman Frog Rider"): [
-        (1, ["Skirmisher"], {"Moves": 4}),
-        (2, ["Entangle Strike"], {}),
-        (3, ["Regeneration"], {"Hits": 4}),
-    ],
-    (59, "Lurker"): [
-        (1, ["Assassin", "First Strike"], {}),
-        (2, ["Entangle Strike"], {"Hits": 4}),
-        (3, ["Invisibility"], {}),
-    ],
-    (60, "Giant Slug"): [
-        (1, ["Physical Protection"], {"Moves": -4}),
-        (2, ["Extra Shots"], {}),
-        (3, [], {"Hits": 10, "Defense": 2}),
-    ],
-    (61, "Swamp Wyvern"): [                          # no breath: a pure melee unit stays melee
-        (1, ["Round Attack"], {}),
-        (2, ["Lifestealing"], {"Hits": 6}),
-        (3, ["Magic Protection"], {"Attack": 2}),
-    ],
-    (65, "Basilisk"): [
-        (1, ["Physical Protection"], {"Moves": -6}),
-        (2, ["Mental Discipline", "Magic Protection"], {}),
-        (3, ["Regeneration"], {"Hits": 6}),
-    ],
-    (55, "Lizardman Shaman"): [                      # option 1 = Spell Casting 2
-        (2, ["Entangle"], {}),
-        (3, ["Rally", "Mental Discipline"], {}),
-    ],
-    (58, "Salamander"): [                            # option 1 = Spell Casting 3
-        (2, ["Searing Aura"], {}),
-        (3, ["Fire Breath"], {}),
-    ],
-    (62, "Turtle Catapult"): [
-        (1, ["Extra Shots"], {}),
-        (2, ["Physical Protection"], {"Moves": -4}),
-        (3, [], {"Hits": 8, "Defense": 2}),
-    ],
-    (63, "Turtle Ballista"): [
-        (1, ["Extra Shots"], {}),
-        (2, [("Marksmanship", 8)], {}),
-        (3, ["Physical Protection"], {"Moves": -4}),
-    ],
-    (64, "Turtle Ram"): [
-        (1, ["Physical Protection"], {"Moves": -4}),
-        (2, [], {"Hits": 8, "Defense": 2}),
-    ],
-
-    # ---- Elves (drafted 2026-10-22) ------------------------------------------------------------
-    (72, "Elf Longbowman"): [
-        (1, ["Extra Shots"], {}),
-        (2, [("Marksmanship", 7), "Night Vision"], {}),   # stand-in until Piercing Shots
-        (3, ["Skirmisher"], {"Moves": 4}),
-    ],
-    (74, "Elven Dragoon"): [
-        (1, ["Skirmisher"], {"Moves": 4}),
-        (2, ["Extra Shots"], {}),
-        (3, ["Physical Protection"], {"Moves": -6}),
-    ],
-    (75, "Elf Longswordsman"): [
-        (1, ["Physical Protection"], {"Moves": -4}),
-        (2, ["Extra Strike"], {"Attack": 2}),
-        (3, ["First Strike"], {"Defense": 2}),      # stand-in until Forest Cover
-    ],
-    (81, "Elf Sergeant"): [
-        (1, ["Drillmaster", "Rally"], {}),
-        (2, ["Round Attack"], {"Hits": 4}),
-        (3, ["Mental Discipline"], {"Resistance": 4}),
-    ],
-    (78, "Elf Ranger"): [
-        (1, ["Extra Shots"], {}),
-        (2, ["Night Vision", "True Seeing"], {}),   # stand-in until Forest Cover
-        (3, ["Assassin", "First Strike"], {}),
-    ],
-    (76, "Fairy"): [
-        (1, [("Mirror Image", 4)], {}),
-        (2, ["Healing", "Rally"], {}),
-        (3, ["Invisibility"], {}),
-    ],
-    (77, "Nymph"): [
-        (1, ["Charm"], {}),
-        (2, [("Mirror Image", 3)], {}),
-        (3, ["Regeneration"], {"Hits": 6}),
-    ],
-    (83, "Ent"): [
-        (1, ["Physical Protection"], {"Moves": -4}),
-        (2, ["Regeneration"], {"Hits": 8}),
-        (3, ["Extra Shots"], {}),
-    ],
-    (73, "Elf Cleric"): [                            # option 1 = Spell Casting 2
-        (2, ["Rally"], {"Resistance": 2}),           # stand-in until Hymn
-        (3, ["Mental Discipline", "Death Immunity"], {}),
-    ],
-    (79, "Unicorn"): [                               # option 1 = Spell Casting 2
-        (2, ["Holy Champion"], {"Attack": 2}),
-        (3, ["Regeneration"], {"Hits": 6}),
-    ],
-    (80, "Nature Elemental"): [                      # option 1 = Spell Casting 4
-        (2, ["Mental Discipline", "Magic Protection"], {}),
-        (3, ["Round Attack"], {"Hits": 8}),
-    ],
-    (82, "Elf Druidess"): [                          # option 1 = Spell Casting 3
-        (2, [("Mirror Image", 4)], {}),
-        (3, ["Healing", "Rally"], {}),
-    ],
-
-    # ---- Halflings (drafted 2026-10-22) --------------------------------------------------------
-    (90, "Halfling Slinger"): [
-        (1, ["Extra Shots"], {}),
-        (2, ["Skirmisher"], {"Moves": 4}),
-        (3, ["Lucky"], {}),
-    ],
-    (92, "Halfling Pony Rider"): [
-        (1, ["Skirmisher"], {"Moves": 4}),
-        (2, ["First Strike"], {"Attack": 2}),
-        (3, ["Forestry", "Mountaineering"], {"Moves": 4}),
-    ],
-    (93, "Halfling Swordsman"): [
-        (1, ["Physical Protection"], {"Moves": -4}),
-        (2, ["Lucky"], {}),
-        (3, ["Mental Discipline"], {"Resistance": 4}),
-    ],
-    (94, "Halfling Rogue"): [
-        (1, ["Invisibility"], {}),
-        (2, ["Extra Shots"], {}),
-        (3, ["Lucky"], {}),
-    ],
-    (95, "Halfling Eagle Rider"): [
-        (1, ["Skirmisher"], {"Moves": 4}),
-        (2, ["Round Attack"], {"Attack": 2}),
-        (3, ["Physical Protection"], {"Moves": -6}),
-    ],
-    (96, "Satyr"): [
-        (1, ["Cause Fear"], {"Attack": 2}),
-        (2, ["Seduce"], {}),
-        (3, ["Regeneration"], {"Hits": 4}),
-    ],
-    (98, "Centaur"): [
-        (1, ["Skirmisher"], {"Moves": 4}),
-        (2, ["Extra Shots"], {}),
-        (3, ["Charge"], {"Attack": 2}),             # stand-in until Forest Cover
-    ],
-    (99, "Halfling Cockatrice Hussar"): [
-        (1, ["Physical Protection"], {"Moves": -6}),
-        (2, ["Round Attack"], {}),
-        (3, ["Magic Protection"], {"Hits": 6}),
-    ],
-    (91, "Halfling Cleric"): [                       # option 1 = Spell Casting 2
-        (2, ["Rally"], {"Resistance": 2}),           # stand-in until Hymn
-        (3, ["Lucky"], {}),
-    ],
-    (97, "Leprechaun"): [                            # option 1 = Spell Casting 3
-        (2, ["Lucky"], {}),
-        (3, [("Mirror Image", 4)], {}),
-    ],
-    (101, "Leshy"): [                                # option 1 = Spell Casting 5; race unconfirmed
-        (2, ["Round Attack"], {"Hits": 8}),
-        (3, [("Mirror Image", 5)], {}),
-    ],
-
-    # ---- Dwarves (drafted 2026-10-22) ----------------------------------------------------------
-    (108, "Dwarf Archer"): [
-        (1, ["Extra Shots"], {}),
-        (2, [("Marksmanship", 6), "Night Vision"], {}),   # stand-in until Piercing Shots
-        (3, ["Magic Protection"], {"Resistance": 2}),     # stand-in until Spellward
-    ],
-    (117, "Dwarf Arbalest"): [
-        (1, ["Extra Shots"], {}),
-        (2, [("Marksmanship", 6), "Night Vision"], {}),   # stand-in until Piercing Shots
-        (3, ["Physical Protection"], {"Moves": -4}),
-    ],
-    (111, "Dwarf Axeman"): [
-        (1, ["Physical Protection"], {"Moves": -4}),
-        (2, ["Extra Strike"], {"Attack": 2}),
-        (3, ["Magic Protection"], {"Defense": 2}),  # stand-in until Spellward
-    ],
-    (112, "Dwarf Berserker"): [                      # no armour for a berserker
-        (1, ["Lifestealing"], {"Attack": 2}),
-        (2, ["Regeneration"], {"Hits": 6}),
-        (3, ["Extra Strike"], {"Damage": 2}),
-    ],
-    (110, "Dwarf Boar Rider"): [
-        (1, ["Physical Protection"], {"Moves": -6}),
-        (2, ["Round Attack"], {"Attack": 2}),
+        (1, ["Charge", "Round Attack"], {"Attack": 1}),      # the trampling tusks, as the Elephant
+        (2, ["Extra Shots"], {"Defense": -1, "Moves": -2}),  # more javelins from the howdah
         (3, ["Cause Fear"], {"Hits": 4}),
     ],
-    (116, "Dwarf Mole"): [
-        (1, ["Physical Protection"], {"Moves": -6}),
-        (2, ["Round Attack"], {"Hits": 4}),
-        (3, ["Assassin", "First Strike"], {}),
+    (41, "Yeti"): [
+        (1, ["Cause Fear", "Round Attack"], {"Attack": 1}),
+        (2, ["Rime Aura"], {"Hits": 4}),
+        (3, ["Hurl Boulder", ("Marksmanship", 4)], {"Attack": 1}),   # hurled ice blocks
     ],
-    (118, "Dwarf Miner"): [
-        (1, ["Physical Protection"], {"Moves": -4}),
-        (2, ["Extra Strike"], {"Attack": 2}),
-        (3, ["Round Attack"], {"Hits": 4}),
+    (37, "Frostling Shaman"): [                      # option 1 = Spell Casting 2
+        (2, ["Rime Aura", ("Thaumaturgy", 3)], {"Resistance": 1}),
+        (3, ["Extra Shots", ("Marksmanship", 3)], {"Defense": -1, "Moves": -2}),   # more Frost Bolts
     ],
-    (113, "Giant"): [
-        (1, ["Extra Shots"], {}),
-        (2, ["Physical Protection"], {"Moves": -6}),
-        (3, ["Round Attack"], {"Hits": 8}),
+    (44, "Frostling Nordic Glow"): [                 # option 1 = Spell Casting 2
+        (2, [("Mirror Image", 3)], {"Resistance": 1}),       # shimmering lights
+        (3, ["Healing", "Rally"], {"Resistance": 1}),
     ],
-    (114, "Dwarven Balloon"): [
-        (1, ["Physical Protection"], {"Moves": -6}),
-        (2, [], {"Hits": 10, "Defense": 2}),
+    (42, "Frost Queen"): [                           # option 1 = Spell Casting 5
+        (2, ["Rime Aura", ("Mirror Image", 3)], {}),         # ice mirrors
+        (3, ["Rally", "Drillmaster"], {"Resistance": 2}),    # the queen leads her people
     ],
-    (109, "Dwarf Cleric"): [                         # option 1 = Spell Casting 2
-        (2, ["Rally"], {"Resistance": 2}),           # stand-in until Hymn
-        (3, ["Mental Discipline", "Magic Protection"], {}),   # stand-in until Spellward
-    ],
-    (115, "Dwarf First Born"): [                     # option 1 = Spell Casting 4
-        (2, ["Magic Immunity"], {}),                # stand-in until Spellward
-        (3, ["Round Attack"], {"Hits": 8}),
+    (43, "Glacier Drake"): [                         # option 1 = Spell Casting 4
+        (2, ["Rime Aura"], {"Hits": 4}),
+        (3, ["Round Attack"], {"Attack": 1}),                # tail and claws
     ],
 
-    # ---- Highmen (drafted 2026-10-22) ----------------------------------------------------------
-    (126, "Highman Archer"): [
-        (1, ["Extra Shots"], {}),
+    # ---- Lizardmen (redrafted 2026-12-10 to the standard; applied that day at the owner's word) 
+    # Race theme: swamp, poison, monster hunters.  Gold adds (build_gold_medals.py): Archer and
+    # Javelineer Monster Slaying, Lurker First Strike, Slug Fearless, the turtles and the Basilisk
+    # Regeneration -- so no option below repeats them.
+    (54, "Lizardman Archer"): [
+        (1, ["Extra Shots"], {"Defense": -1, "Moves": -2}),
         (2, ["Skirmisher"], {"Moves": 4}),
-        (3, [("Marksmanship", 6), "Night Vision"], {}),
+        (3, [("Marksmanship", 7)], {}),
+    ],
+    (66, "Lizardman Javelineer"): [
+        (1, ["Extra Shots"], {"Defense": -1, "Moves": -2}),
+        (2, ["Skirmisher"], {"Moves": 4}),
+        (3, [("Marksmanship", 7)], {}),                       # owner 2026-12-10: a javelin does not parry
+    ],
+    (57, "Lizardman Club-Sword"): [
+        (1, [], {"Defense": 2, "Moves": -4}),                # heavy armour, as the Man-at-Arms
+        (2, ["Poison Strike", "Smoky Haze"], {}),            # swamp miasma
+        (3, ["Rally", "Fearless"], {"Resistance": 2}),       # the one who holds when others break
+    ],
+    (56, "Lizardman Frog Rider"): [
+        (1, ["Skirmisher", "Wall Climbing"], {"Moves": 2}),  # throw and hop away, over walls too
+        (2, ["Entangle Strike"], {"Attack": 1}),             # the tongue snares
+        (3, ["Fearless", "Monster Slaying"], {"Damage": 1, "Moves": 2}),
+    ],
+    (59, "Lurker"): [
+        (1, ["Invisibility"], {"Attack": 1}),
+        (2, ["Round Attack"], {"Hits": 4}),                  # thrashing coils
+        (3, ["Mantle of Gloom", "Smoky Haze"], {}),          # swamp fog and miasma
+    ],
+    (60, "Giant Slug"): [
+        (1, ["Extra Shots"], {"Defense": -1, "Moves": -2}),  # more spit
+        (2, ["Web"], {"Hits": 4}),                           # slime snares
+        (3, ["Reforming Flesh"], {}),
+    ],
+    (61, "Swamp Wyvern"): [
+        (1, ["Night Vision", "Concealment"], {"Moves": 4}),  # rebalanced 2026-12-13: no Skirmisher (no ranged attack)
+        (2, ["Charge"], {"Attack": 1}),                      # the dive
+        (3, ["Extra Strike"], {"Damage": 1}),                # more poisoned strikes
+    ],
+    (65, "Basilisk"): [
+        (1, [("Thaumaturgy", 3)], {"Resistance": 1}),        # gaze, venom and fear land more often
+        (2, ["Poison Breath", ("Marksmanship", 5)], {}),
+        (3, ["Mental Discipline", "Magic Protection"], {"Resistance": 2}),
+    ],
+    (55, "Lizardman Shaman"): [                      # option 1 = Spell Casting 2
+        (2, ["Smoky Haze", ("Thaumaturgy", 4)], {"Resistance": 1}),
+        (3, ["Rally", "Drillmaster"], {"Resistance": 1}),   # the tribal elder
+    ],
+    (58, "Salamander"): [                            # option 1 = Spell Casting 3
+        (2, ["Searing Aura"], {"Attack": 1}),
+        (3, ["Fire Breath", ("Marksmanship", 5)], {}),
+    ],
+    (62, "Turtle Catapult"): [
+        (1, ["Extra Shots"], {"Moves": -4}),
+        (2, [("Marksmanship", 7)], {}),
+        (3, ["Razor Plate"], {"Defense": 2, "Moves": -4}),  # spiked shell
+    ],
+    (63, "Turtle Ballista"): [
+        (1, ["Extra Shots"], {"Moves": -4}),
+        (2, [("Marksmanship", 7)], {}),
+        (3, ["Monster Slaying"], {"Damage": 1}),            # bolts for big game
+    ],
+    (64, "Turtle Ram"): [                            # no Strike, so no third direction
+        (1, ["Razor Plate"], {"Defense": 2, "Moves": -4}),
+        (2, ["Lucky"], {"Moves": 4}),
+    ],
+    # ---- Elves (redrafted 2026-12-11 to the standard; applied that day) -------------------------
+    # Race theme: forest, archery and magic.
+    (72, "Elf Longbowman"): [
+        (1, ["Extra Shots"], {"Defense": -1, "Moves": -2}),
+        (2, ["Skirmisher"], {"Moves": 4}),
+        (3, [("Marksmanship", 7)], {}),
+    ],
+    (74, "Elven Dragoon"): [
+        (1, ["Extra Shots"], {"Defense": -1, "Moves": -2}),
+        (2, ["Skirmisher"], {"Moves": 2}),                   # shoot and ride on
+        # option 3: the scout option (Vision), build_vision_levels.py
+    ],
+    (75, "Elf Longswordsman"): [
+        (1, [], {"Defense": 2, "Moves": -4}),
+        (2, ["Magic Strike"], {"Attack": 1}),                # an elven blade
+        (3, ["Rally", "Mental Discipline"], {"Resistance": 2}),
+    ],
+    (81, "Elf Sergeant"): [
+        (1, ["Drillmaster", "Rally"], {"Resistance": 1}),
+        (2, ["Monster Slaying"], {"Hits": 4}),               # spears against the big ones
+        (3, [], {"Defense": 2, "Moves": -4}),
+    ],
+    (78, "Elf Ranger"): [
+        (1, ["Skirmisher"], {"Moves": 2}),                   # with all its terrain abilities
+        (2, [("Marksmanship", 7)], {}),
+        # option 3: the scout option (Vision), build_vision_levels.py
+    ],
+    (76, "Fairy"): [
+        (1, ["Invisibility"], {"Moves": 4}),
+        (2, [("Mirror Image", 3)], {"Defense": 1}),          # glamour
+        (3, [("Spell Casting", 1), "Healing"], {"Resistance": 1}),
+    ],
+    (77, "Nymph"): [
+        (1, ["Invisibility"], {"Moves": 2}),
+        (2, ["Healing", "Rally"], {"Resistance": 1}),
+        (3, ["Entangle Strike"], {"Attack": 1}),             # vines and weeds
+    ],
+    (83, "Ent"): [
+        (1, ["Regeneration"], {"Hits": 4}),                  # wood regrows
+        (2, ["Wall Crushing", "Round Attack"], {"Damage": 1}),
+        (3, ["Extra Shots"], {"Defense": -1, "Moves": -2}),  # more boulders
+    ],
+    (73, "Elf Cleric"): [                            # option 1 = Spell Casting 2
+        (2, ["Bard's Skills", "Rally"], {"Resistance": 2}),  # the hymn
+        (3, [("Marksmanship", 5), "Skirmisher"], {"Moves": 2}),   # Magic Bolts on the move
+    ],
+    (79, "Unicorn"): [                               # option 1 = Spell Casting 2
+        (2, ["Holy Strike", ("Turn Undead", 2)], {"Attack": 1}),
+        (3, ["Invisibility"], {"Moves": 2}),                  # rebalanced 2026-12-13: no Skirmisher (no ranged attack)
+    ],
+    (80, "Nature Elemental"): [                      # option 1 = Spell Casting 4
+        (2, ["Entangle", "Round Attack"], {"Hits": 4}),
+        (3, ["Extra Strike"], {"Damage": 1}),                # more lashing vines
+    ],
+    (82, "Elf Druidess"): [                          # option 1 = Spell Casting 3
+        (2, ["Entangle", ("Thaumaturgy", 3)], {"Resistance": 1}),
+        (3, ["Healing", "Rally"], {"Resistance": 1}),
+    ],
+
+    # ---- Halflings (redrafted 2026-12-11 to the standard; applied that day) ---------------------
+    # Race theme: luck, grassland and nimble small folk; Lucky suits them best of all.
+    (90, "Halfling Slinger"): [
+        (1, ["Extra Shots"], {"Defense": -1, "Moves": -2}),
+        (2, ["Skirmisher"], {"Moves": 4}),
+        (3, ["Lucky", ("Marksmanship", 5)], {}),             # the lucky shot
+    ],
+    (92, "Halfling Pony Rider"): [
+        (1, ["Lucky"], {"Attack": 1}),
+        (2, ["Hurl Stones", ("Marksmanship", 4), "Skirmisher"], {"Defense": 1}),   # as the Lancer
+        # option 3: the scout option (Vision), build_vision_levels.py
+    ],
+    (93, "Halfling Swordsman"): [
+        (1, [], {"Defense": 2, "Moves": -4}),
+        (2, ["Lucky"], {"Attack": 1}),
+        (3, ["Rally", "Mental Discipline"], {"Resistance": 2}),
+    ],
+    (94, "Halfling Rogue"): [
+        (1, ["Skirmisher"], {"Moves": 4}),                   # with its Wall Climbing
+        (2, ["Invisibility"], {"Attack": 1}),
+        (3, ["Lucky", ("Marksmanship", 7)], {}),
+    ],
+    (95, "Halfling Eagle Rider"): [
+        (1, ["Hurl Stones", ("Marksmanship", 4), "Skirmisher"], {"Defense": 1}),   # stones from above
+        (2, ["Lucky"], {"Moves": 4}),
+        (3, ["Extra Strike"], {"Attack": 1}),                # the eagle's talons
+    ],
+    (96, "Satyr"): [
+        (1, ["Charge"], {"Attack": 1}),                      # horns
+        (2, ["Cause Fear", "Round Attack"], {}),             # panic
+        (3, ["Invisibility"], {"Moves": 2}),                 # gone into the woods
+    ],
+    (98, "Centaur"): [
+        (1, ["Extra Shots"], {"Defense": -1, "Moves": -2}),
+        # option 2: the scout option (Vision), build_vision_levels.py
+        (3, ["Charge", "Monster Slaying"], {"Damage": 1}),   # the hunter's charge
+    ],
+    (99, "Halfling Cockatrice Hussar"): [
+        (1, [("Vision", 5)], {"Attack": 1, "Moves": 4}),     # rebalanced 2026-12-13: no Skirmisher (no ranged attack)
+        (2, ["Lucky", "Extra Strike"], {}),                  # beak and lance
+        (3, [("Thaumaturgy", 3)], {"Resistance": 1}),        # gaze and venom land more often
+    ],
+    (91, "Halfling Cleric"): [                       # option 1 = Spell Casting 2
+        (2, ["Lucky", "Rally"], {"Resistance": 1}),          # a blessing of luck
+        (3, ["Bard's Skills", "Drillmaster"], {"Resistance": 1}),
+    ],
+    (97, "Leprechaun"): [                            # option 1 = Spell Casting 3
+        (2, ["Lucky", ("Mirror Image", 3)], {}),             # tricks
+        (3, ["Extra Shots", ("Marksmanship", 5)], {"Defense": -1, "Moves": -2}),   # more Flame Throwing
+    ],
+    (101, "Leshy"): [                                # option 1 = Spell Casting 5
+        (2, ["Entangle", "Entangle Strike"], {"Hits": 4}),   # the forest grips
+        (3, ["Round Attack", "Wall Crushing"], {"Damage": 1}),
+    ],
+
+    # ---- Dwarves (redrafted 2026-12-11 to the standard; applied that day) -----------------------
+    # Race theme: mountains, fire and stubbornness.  No armour for the Berserker.
+    (108, "Dwarf Archer"): [
+        (1, ["Extra Shots"], {"Defense": -1, "Moves": -2}),
+        (2, [("Marksmanship", 7)], {}),
+        (3, ["Mental Discipline", "Magic Protection"], {"Resistance": 2}),   # dwarven stubbornness
+    ],
+    (117, "Dwarf Arbalest"): [
+        (1, [("Marksmanship", 7)], {}),
+        (2, ["Monster Slaying", "Fearless"], {"Damage": 1}), # bolts for big game
+        (3, ["Mental Discipline", "Magic Protection"], {"Resistance": 2}),
+    ],
+    (111, "Dwarf Axeman"): [
+        (1, [], {"Defense": 2, "Moves": -4}),
+        (2, ["Round Attack"], {"Attack": 1}),                # the axe sweep
+        (3, ["Rally", "Mental Discipline"], {"Resistance": 2}),
+    ],
+    (112, "Dwarf Berserker"): [
+        (1, ["Extra Strike"], {"Attack": 1}),                # frenzy
+        (2, ["Charge"], {"Attack": 1, "Moves": 2}),
+        (3, ["Fire Immunity", "Mental Discipline"], {"Resistance": 1}),   # the trance
+    ],
+    (110, "Dwarf Boar Rider"): [
+        (1, ["Extra Strike"], {"Damage": 1}),                # boar and rider both strike
+        (2, [], {"Defense": 2, "Moves": -4}),
+        # option 3: the scout option (Vision), build_vision_levels.py
+    ],
+    (116, "Dwarf Mole"): [
+        (1, ["Round Attack"], {"Hits": 4}),                  # claws all round
+        (2, ["First Strike"], {"Attack": 1}),                # up from below
+        (3, [], {"Defense": 2, "Moves": -4}),
+    ],
+    (118, "Dwarf Miner"): [
+        (1, [], {"Defense": 2, "Moves": -4}),
+        (2, ["Extra Strike"], {"Attack": 1}),                # the pick
+        (3, ["Night Vision", "Lucky"], {"Moves": 2}),        # the lucky strike
+    ],
+    (113, "Giant"): [
+        (1, ["Extra Shots"], {"Defense": -1, "Moves": -2}),  # boulder after boulder
+        (2, ["Round Attack", "Wall Crushing"], {"Damage": 1}),
+        (3, ["Cause Fear"], {"Hits": 4}),
+    ],
+    (114, "Dwarven Balloon"): [                      # its gold Fire Musket is the gunner's weapon
+        (1, [("Marksmanship", 6)], {}),
+        (2, [], {"Defense": 2, "Moves": -4}),                # an armoured gondola
+        (3, ["Lucky"], {"Moves": 4}),
+    ],
+    (109, "Dwarf Cleric"): [                         # option 1 = Spell Casting 2
+        (2, ["Mental Discipline", "Magebane"], {"Resistance": 2}),
+        (3, ["Fire Strike", "Searing Aura"], {"Attack": 1}), # the forge priest
+    ],
+    (115, "Dwarf First Born"): [                     # option 1 = Spell Casting 4
+        (2, ["Rally", "Drillmaster"], {"Resistance": 2}),
+        (3, ["Searing Aura"], {"Attack": 1}),
+    ],
+
+    # ---- Highmen (redrafted 2026-12-11 to the standard; applied that day) -----------------------
+    # Race theme: holy light and discipline.
+    (126, "Highman Archer"): [
+        (1, ["Extra Shots"], {"Defense": -1, "Moves": -2}),
+        (2, ["Skirmisher"], {"Moves": 4}),
+        (3, ["Holy Bolts"], {"Attack": 1}),                  # a second ranged attack
     ],
     (136, "Highman Chariot"): [
-        (1, ["Extra Shots"], {}),
-        (2, ["Physical Protection"], {"Moves": -6}),
-        (3, [], {"Hits": 8, "Defense": 2}),
+        (1, ["Extra Shots"], {"Moves": -4}),                 # as the Azrac Chariot
+        (2, ["Skirmisher"], {"Moves": 4}),
+        (3, ["Razor Plate"], {"Defense": 2, "Moves": -4}),   # scythed wheels
     ],
     (128, "Highman Paladin"): [
-        (1, ["Physical Protection"], {"Moves": -6}),
-        (2, ["Holy Champion"], {"Attack": 2}),
-        (3, ["Mental Discipline"], {"Resistance": 4}),   # stand-in until Martyr
+        (1, ["Holy Strike", "Holy Champion"], {"Attack": 1}),
+        (2, ["Rally", "Mental Discipline"], {"Resistance": 2}),
+        (3, ["Monster Slaying"], {"Hits": 4}),               # as the Cavalier
     ],
     (129, "Highman Legionary"): [
-        (1, ["Physical Protection"], {"Moves": -4}),
-        (2, ["Round Attack"], {"Hits": 4}),         # stand-in until Martyr
-        (3, ["Mental Discipline"], {"Resistance": 4}),
+        (1, [], {"Defense": 2, "Moves": -4}),
+        (2, ["Rally", "Mental Discipline"], {"Resistance": 2}),
+        (3, ["Throw Javelin", ("Marksmanship", 4)], {"Attack": 1}),   # the pilum
     ],
     (135, "Highman Legionary"): [                    # a second record of the same name
-        (1, ["Physical Protection"], {"Moves": -4}),
-        (2, ["Round Attack"], {"Hits": 4}),         # stand-in until Martyr
-        (3, ["Mental Discipline"], {"Resistance": 4}),
+        (1, ["Drillmaster"], {"Defense": 1}),                # as the Pikeman
+        (2, ["Monster Slaying"], {"Hits": 4}),
+        (3, ["Rally", "Mental Discipline"], {"Resistance": 2}),
     ],
     (130, "Spirit Puppet"): [
-        (1, [("Mirror Image", 3)], {}),
-        (2, ["Extra Shots"], {}),
-        (3, [], {"Hits": 6, "Resistance": 4}),
+        (1, ["Extra Shots"], {"Defense": -1, "Moves": -2}),  # more Holy Bolts
+        (2, [("Mirror Image", 3)], {"Defense": 1}),
+        (3, ["Healing"], {"Resistance": 1}),
     ],
     (131, "Titan"): [
-        (1, ["Physical Protection"], {"Moves": -6}),
-        (2, ["Cause Fear"], {"Hits": 8}),
-        (3, ["Mental Discipline", "Magic Protection"], {}),
+        (1, ["Hurl Boulder", ("Marksmanship", 4)], {"Attack": 1}),
+        (2, ["Cause Fear"], {"Hits": 4}),
+        (3, ["Holy Strike", "Fearless"], {"Damage": 1}),     # heaven-born
     ],
-    (132, "Valkyrie"): [
-        (1, ["Healing", "Rally"], {}),              # stand-in until Martyr
-        (2, ["Skirmisher"], {"Moves": 4}),
+    (132, "Valkyrie"): [                             # applied 2026-11-02 at the owner's word
+        (1, ["Eldritch Strike"], {}),                # owner 2026-11-02 (was a stand-in for Martyr)
+        (2, ["Magic Protection", "Mental Discipline"], {}),   # rebalanced 2026-12-13: no Skirmisher (no ranged attack)
         (3, ["Holy Champion"], {"Attack": 2}),
     ],
     (127, "Highman Chanter"): [                      # option 1 = Spell Casting 2
-        (2, ["Rally"], {"Resistance": 2}),           # stand-in until Hymn
-        (3, ["Mental Discipline", "Magic Protection"], {}),
+        (2, ["Rally", "Mental Discipline"], {"Resistance": 2}),
+        (3, ["Holy Bolts", ("Marksmanship", 4)], {}),        # the chant that strikes
     ],
     (133, "Astra"): [                                # option 1 = Spell Casting 4
-        (2, ["Rally"], {"Resistance": 2}),           # stand-in until Hymn
-        (3, ["Round Attack"], {"Hits": 8}),
+        (2, ["Bard's Skills", "Rally"], {"Resistance": 2}),  # the hymn
+        (3, ["Holy Bolts", ("Marksmanship", 4)], {}),        # rays of light
     ],
     (134, "Highman Avenger"): [                      # option 1 = Spell Casting 3
-        (2, ["Assassin", "First Strike"], {}),
-        (3, ["Skirmisher"], {"Moves": 4}),
+        (2, ["Round Attack"], {"Attack": 1}),
+        (3, ["Magebane", "Mental Discipline"], {"Resistance": 2}),   # the witch hunter
     ],
 
-    # ---- Dark Elves (drafted 2026-10-22) -------------------------------------------------------
+    # ---- Dark Elves (redrafted 2026-12-11 to the standard; applied that day) --------------------
+    # Race theme: night, lightning and cruelty.
     (144, "Dark Elf Longbowman"): [
-        (1, ["Extra Shots"], {}),
-        (2, ["Skirmisher"], {"Moves": 4}),
-        (3, ["Assassin", ("Marksmanship", 7)], {}),
+        (1, ["Extra Shots"], {"Defense": -1, "Moves": -2}),
+        (2, ["Assassin", "Skirmisher"], {"Moves": 2}),       # with its Night Vision
+        (3, [("Marksmanship", 7)], {}),
     ],
     (146, "Dark Elf Mounted Sergeant"): [
-        (1, ["Skirmisher"], {"Moves": 4}),
-        (2, ["Physical Protection"], {"Moves": -6}),
-        (3, ["Round Attack"], {"Attack": 2}),
+        (1, ["Skirmisher"], {"Attack": 1}),                  # the night raid
+        (2, ["Cause Fear"], {"Hits": 4}),
+        # option 3: the scout option (Vision), build_vision_levels.py
     ],
     (147, "Dark Elf Longswordman"): [
-        (1, ["Physical Protection"], {"Moves": -4}),
-        (2, ["Extra Strike"], {"Attack": 2}),
-        (3, ["Mental Discipline"], {"Resistance": 4}),
+        (1, [], {"Defense": 2, "Moves": -4}),
+        (2, ["Lightning Strike"], {"Attack": 1}),            # storm-forged blades
+        (3, ["Rally", "Mental Discipline"], {"Resistance": 2}),
     ],
     (153, "Dark Elf Sergeant"): [
-        (1, ["Drillmaster", "Rally"], {}),          # stand-in until Demoralise
-        (2, ["Round Attack"], {"Hits": 4}),
-        (3, ["Physical Protection"], {"Moves": -4}),
+        (1, ["Cause Fear", "Drillmaster"], {"Attack": 1}),   # the harsh drill
+        (2, ["Monster Slaying"], {"Hits": 4}),
+        (3, [], {"Defense": 2, "Moves": -4}),
     ],
     (154, "Dark Elf Spider Thane"): [
-        (1, ["First Strike"], {"Attack": 2}),       # stand-in until Ambush
-        (2, ["Entangle Strike"], {}),
-        (3, ["Poison Strike"], {"Hits": 4}),
+        (1, ["Poison Strike"], {"Attack": 1}),               # the spider's fangs
+        (2, ["Skirmisher"], {"Moves": 2}),                   # with its Wall Climbing and Web
+        (3, ["Extra Strike"], {"Hits": 4}),                  # spider and rider both strike
     ],
     (148, "Lady of Pain"): [
-        (1, ["Charm"], {}),                          # stand-in until Demoralise
-        (2, ["Lifestealing"], {"Hits": 4}),
-        (3, [("Mirror Image", 3)], {}),
+        (1, ["Lifestealing"], {"Attack": 1}),
+        (2, ["Invisibility"], {"Moves": 2}),                 # with its Mantle of Gloom
+        (3, ["Death Strike"], {"Damage": 1}),                # the barbed whip
     ],
     (149, "Dark Elf Executioner"): [
-        (1, ["Round Attack"], {}),
-        (2, ["Physical Protection"], {"Moves": -6}),
-        (3, ["Assassin", "First Strike"], {}),
+        (1, ["Cause Fear", "Round Attack"], {"Attack": 1}),
+        (2, [], {"Defense": 2, "Moves": -4}),
+        (3, ["Assassin", "Monster Slaying"], {"Damage": 1}),
     ],
     (151, "Shadow"): [
-        (1, [("Mirror Image", 3)], {}),
-        (2, ["Round Attack"], {}),
-        (3, ["Lifestealing"], {"Attack": 2}),
+        (1, ["Death Strike"], {"Attack": 1}),
+        (2, ["Mantle of Gloom"], {"Moves": 4}),
+        (3, ["Lifestealing"], {"Hits": 4}),
     ],
     (145, "Dark Elf Storm Priest"): [                # option 1 = Spell Casting 2
-        (2, ["Mental Discipline", "Magic Protection"], {}),   # stand-in until Demoralise
-        (3, [("Mirror Image", 3)], {}),
+        (2, ["Extra Shots"], {"Defense": -1, "Moves": -2}),  # more Lightning Bolts
+        (3, ["Cause Fear", "Mantle of Gloom"], {"Resistance": 1}),
     ],
     (150, "Spider Queen"): [                         # option 1 = Spell Casting 3
-        (2, ["Entangle Strike"], {"Hits": 4}),
-        (3, ["Smoky Haze"], {}),
+        (2, [("Thaumaturgy", 4)], {"Resistance": 2}),        # webs and venom land more often
+        (3, ["Lifestealing", "Round Attack"], {}),           # eight legs
     ],
     (152, "Incarnate"): [                            # option 1 = Spell Casting 4
-        (2, [("Mirror Image", 6)], {}),
-        (3, ["Round Attack"], {"Hits": 8}),
+        (2, [("Mirror Image", 3)], {"Resistance": 1}),
+        (3, ["Cause Fear", "Lifestealing"], {"Attack": 1}),
     ],
 
-    # ---- Orcs (drafted 2026-10-22) -------------------------------------------------------------
+    # ---- Orcs (redrafted 2026-12-11 to the standard; applied that day) --------------------------
+    # Race theme: brutality and terror.  Their gold Razor Plate is in no option.
     (162, "Orc Archer"): [
-        (1, ["Extra Shots"], {}),
+        (1, ["Extra Shots"], {"Defense": -1, "Moves": -2}),
         (2, ["Skirmisher"], {"Moves": 4}),
-        (3, [("Marksmanship", 6), "Night Vision"], {}),
+        (3, ["Fearless", "Monster Slaying"], {"Damage": 1}), # as the Human Archer
     ],
     (172, "Orc Javelineer"): [
-        (1, ["Extra Shots"], {}),
+        (1, ["Extra Shots"], {"Defense": -1, "Moves": -2}),
         (2, ["Skirmisher"], {"Moves": 4}),
-        (3, ["Shield"], {"Defense": 2}),
+        (3, [("Marksmanship", 7)], {}),                       # owner 2026-12-10: no Shield, no Parry
     ],
     (165, "Orc Swordsman"): [
-        (1, ["Physical Protection"], {"Moves": -4}),
-        (2, ["Extra Strike"], {"Attack": 2}),       # stand-in until Bloodrage
-        (3, ["Mental Discipline"], {"Resistance": 4}),
+        (1, [], {"Defense": 2, "Moves": -4}),
+        (2, ["Extra Strike"], {"Attack": 1}),
+        (3, ["Cause Fear", "Fearless"], {"Resistance": 1}),
     ],
     (171, "Orc Axeman"): [
-        (1, ["Extra Strike"], {"Damage": 2}),
-        (2, ["Round Attack"], {"Hits": 4}),         # stand-in until Bloodrage
-        (3, ["Physical Protection"], {"Moves": -4}),
+        (1, [], {"Defense": 2, "Moves": -4}),
+        (2, ["Round Attack"], {"Attack": 1}),
+        (3, ["Rally", "Fearless"], {"Resistance": 2}),
     ],
     (164, "Orc Heavy Cavalry"): [
-        (1, ["Physical Protection"], {"Moves": -6}),
-        (2, ["Round Attack"], {"Attack": 2}),
-        (3, ["Cause Fear"], {"Hits": 6}),
+        (1, ["Cause Fear"], {"Attack": 1}),                  # the charge of the horde
+        (2, ["Monster Slaying"], {"Hits": 4}),
+        (3, ["Round Attack"], {"Damage": 1}),                # trampling
     ],
     (166, "Orc Warlord"): [
-        (1, ["Physical Protection"], {"Moves": -4}),
-        (2, ["Rally"], {"Attack": 2}),              # stand-in until Bloodrage
-        (3, ["Mental Discipline", "Magic Protection"], {}),
+        (1, ["Rally", "Mental Discipline"], {"Resistance": 2}),
+        (2, ["Extra Strike"], {"Attack": 1}),
+        (3, [], {"Defense": 2, "Moves": -4}),
     ],
     (167, "Kobold"): [
-        (1, ["First Strike"], {"Attack": 2}),       # stand-in until Ambush
-        (2, ["Lucky"], {}),
-        (3, ["Skirmisher"], {"Moves": 4}),
+        (1, ["Skirmisher", "Wall Climbing"], {"Moves": 2}),  # the ambush
+        (2, ["Hurl Stones", ("Marksmanship", 4)], {"Defense": 1}),
+        # option 3: the scout option (Vision), build_vision_levels.py
     ],
     (168, "Doom Bat"): [
-        (1, ["Skirmisher"], {"Moves": 4}),
-        (2, ["Smoky Haze"], {}),
-        (3, ["Magic Protection"], {"Hits": 4}),
+        (1, ["Extra Strike"], {"Attack": 1}),
+        (2, ["Mantle of Gloom"], {"Defense": 1}),
+        (3, ["Skirmisher"], {"Moves": 4}),                   # bite and fly off
     ],
     (169, "Orc Assassin"): [
-        (1, ["Invisibility"], {}),
-        (2, ["First Strike"], {"Attack": 2}),       # stand-in until Ambush
-        (3, ["Extra Shots"], {}),
+        (1, ["Invisibility"], {"Attack": 1}),
+        (2, ["Skirmisher"], {"Moves": 2}),                   # with its Wall Climbing
+        (3, ["Extra Shots"], {"Defense": -1, "Moves": -2}),  # more Poison Darts
     ],
     (173, "Minotaur"): [
-        (1, ["Charge"], {"Moves": 4}),
-        (2, ["Cause Fear"], {"Hits": 6}),           # stand-in until Bloodrage
-        (3, ["Physical Protection"], {"Moves": -6}),
+        (1, ["Cause Fear"], {"Attack": 1}),
+        (2, ["Extra Strike"], {"Hits": 4}),
+        (3, ["Wall Crushing", "Fearless"], {"Damage": 1}),   # the bull at the gate
     ],
     (163, "Orc Shaman"): [                           # option 1 = Spell Casting 2
-        (2, ["Rally"], {"Resistance": 2}),           # stand-in until Demoralise
-        (3, ["Regeneration"], {"Hits": 4}),         # stand-in until Bloodrage
+        (2, ["Rally", "Fearless"], {"Resistance": 2}),       # war drums
+        (3, [("Thaumaturgy", 4)], {"Resistance": 1}),
     ],
     (170, "Red Dragon"): [                           # option 1 = Spell Casting 4
-        (2, ["Searing Aura"], {}),
-        (3, ["Magic Protection"], {"Hits": 8}),
+        (2, ["Searing Aura"], {"Hits": 4}),
+        (3, ["Round Attack"], {"Attack": 1}),                # tail and claws
     ],
 
-    # ---- Goblins (drafted 2026-10-22) ----------------------------------------------------------
+    # ---- Goblins (redrafted 2026-12-11 to the standard; applied that day; 13 options rebalanced at
+    # the owner's word 2026-12-13 and written by build_heroic_rebalance.py -- these rows are that design)
+    # Race theme: caves, poison and cunning.
     (180, "Goblin Darter"): [
-        (1, ["Extra Shots"], {}),
-        (2, ["Skirmisher"], {"Moves": 4}),
-        (3, [("Marksmanship", 6), "Concealment"], {}),
+        (1, ["Extra Shots"], {"Defense": -1, "Moves": -2}),
+        (2, ["Skirmisher", "Wall Climbing"], {"Moves": 2}),
+        (3, ["Assassin", ("Marksmanship", 4)], {}),          # one level over gold (V over an Always IV until 2026-12-15)
     ],
     (182, "Goblin Wolf Rider"): [
-        (1, ["Skirmisher"], {"Moves": 4}),
-        (2, ["Cause Fear"], {"Attack": 2}),
-        (3, ["First Strike"], {"Attack": 2}),       # stand-in until Ambush
+        (1, ["Extra Strike"], {"Damage": 1}),                # wolf and rider both strike
+        # option 2: the scout option (Vision), build_vision_levels.py
+        (3, ["Poison Strike"], {"Attack": 1}),               # no Skirmisher: no ranged attack (owner 2026-12-13)
     ],
     (183, "Goblin Spearman"): [
-        (1, ["Physical Protection"], {"Moves": -4}),
-        (2, ["Lucky"], {}),
-        (3, ["Monster Slaying"], {"Hits": 4}),
+        (1, ["Monster Slaying"], {"Damage": 1}),             # HP +4 came off in the rebalance
+        (2, ["Parry"], {"Defense": 1}),                      # a spear parries; bare armour came off
+        (3, ["Assassin", "Fearless"], {}),                   # no Rally (owner 2026-12-12)
     ],
     (186, "Goblin Bomber"): [
-        (1, [], {"Hits": 4, "Moves": 6}),
-        (2, [("Mirror Image", 3)], {}),
-        (3, ["Concealment", "Forestry"], {}),
+        (1, ["Lucky"], {"Moves": 4}),                        # lives to reach the wall
+        (2, ["Smoky Haze"], {"Defense": 1}),
+        (3, ["Searing Aura"], {"Damage": 1}),                # the lit fuse
     ],
     (189, "Goblin Butcher"): [
-        (1, ["Regeneration"], {"Hits": 4}),         # stand-in until Devour
-        (2, ["Extra Strike"], {"Attack": 2}),
-        (3, ["Physical Protection"], {"Moves": -4}),
+        (1, ["Round Attack"], {"Attack": 1}),                # the cleaver
+        (2, ["Cause Fear"], {"Attack": 1}),                  # the horror
+        (3, ["Extra Strike"], {"Damage": 1}),
     ],
     (185, "Goblin Wyvern Rider"): [
-        (1, ["Skirmisher"], {"Moves": 4}),
-        (2, ["Smoky Haze"], {}),
-        (3, ["Magic Protection"], {"Hits": 6}),
+        (1, ["True Seeing", "Concealment"], {"Moves": 4}),    # Skirmisher came off: no ranged attack held
+        (2, ["Extra Strike"], {"Damage": 1}),                # wyvern and rider both strike
+        # its first ranged attack, with Skirmisher: the option that brings a ranged attack carries it
+        (3, ["Poison Darts", ("Marksmanship", 4), "Skirmisher"], {}),
     ],
     (188, "Goblin Big Beetle"): [
-        (1, ["Round Attack"], {"Attack": 2}),
-        (2, ["Magic Protection"], {"Hits": 6}),
-        (3, ["Charge"], {"Moves": 4}),
+        (1, ["Razor Plate"], {"Defense": 2, "Moves": -4}),  # a spiny shell
+        (2, ["Round Attack"], {"Attack": 1}),                # mandibles
+        (3, ["Poison Spit", ("Marksmanship", 4)], {}),
     ],
     (184, "Troll"): [
-        (1, ["Round Attack"], {"Hits": 6}),         # stand-in until Devour
-        (2, ["Extra Shots"], {}),
-        (3, ["Physical Protection"], {"Moves": -6}),
+        (1, ["Lifestealing"], {"Attack": 1}),                # it eats
+        (2, ["Round Attack"], {"Attack": 1}),
+        (3, [("Marksmanship", 5)], {}),                      # its aim: two levels over gold
     ],
     (187, "Karagh"): [
-        (1, ["Round Attack"], {}),                  # stand-in until Devour
-        (2, ["Physical Protection"], {"Moves": -6}),
-        (3, ["Regeneration"], {"Hits": 8}),
+        (1, ["Round Attack"], {"Attack": 1}),
+        (2, ["Lifestealing"], {}),                           # it devours
+        (3, ["Mental Discipline", "Magic Protection"], {"Defense": 1}),    # thick hide, dull mind
     ],
     (190, "Werewolf"): [
-        (1, ["Lifestealing"], {"Attack": 2}),       # stand-in until Devour
-        (2, ["Round Attack"], {"Hits": 4}),
-        (3, ["Charge"], {"Moves": 4}),              # stand-in until Ambush
+        (1, ["Lifestealing"], {"Attack": 1}),                # it devours
+        (2, ["Night Vision", "Assassin"], {"Moves": 2}),     # the ambush
+        (3, ["Charge"], {"Moves": 4}),                       # the pounce
     ],
     (181, "Goblin Shaman"): [                        # option 1 = Spell Casting 2
-        (2, ["Smoky Haze"], {}),
-        (3, ["Rally"], {"Resistance": 2}),
+        (2, ["Smoky Haze", ("Thaumaturgy", 3)], {"Defense": 1}),   # the poison miasma is the Shaman's own
+        (3, ["Rally", "Lucky"], {}),                        # Rally for the tribe's leader-figure
     ],
 
-    # ---- Undead (drafted 2026-10-22) -----------------------------------------------------------
+    # ---- Independents (drafted 2026-12-11 to the standard; applied that day) --------------------
+    # The Gold and Black Dragons' option 1 is Spell Casting 3 (build_heroic_spellcasting.py).
+    (216, "Gold Dragon"): [
+        (2, ["Round Attack"], {"Attack": 1}),
+        (3, [("Turn Undead", 3), "Healing"], {"Resistance": 1}),
+    ],
+    (217, "Black Dragon"): [
+        (2, ["Round Attack"], {"Attack": 1}),
+        (3, ["Mantle of Gloom", "Lifestealing"], {}),
+    ],
+    (230, "Mercury Dragon"): [
+        (1, ["Round Attack"], {"Attack": 1}),
+        (2, ["Extra Shots"], {"Defense": -1, "Moves": -2}),  # more Poison Breath
+        (3, ["Magebane"], {"Resistance": 2}),                # completes its Magic Immunity + Magic Strike
+    ],
+    (218, "Mermaid"): [
+        (1, ["Healing", "Rally"], {"Resistance": 1}),        # the sea song
+        (2, ["Entangle Strike"], {"Attack": 1}),             # dragged under
+        (3, [("Mirror Image", 3)], {"Defense": 1}),
+    ],
+    (219, "Sea Serpent"): [
+        (1, ["Round Attack"], {"Hits": 4}),                  # coils
+        (2, ["Cause Fear"], {"Attack": 1}),
+        (3, ["Entangle Strike"], {"Damage": 1}),             # constriction
+    ],
+    (221, "Syron"): [
+        (1, ["Extra Strike"], {"Attack": 1}),
+        (2, ["Rally", "Mental Discipline"], {"Resistance": 2}),
+        (3, ["Round Attack"], {"Damage": 1}),
+    ],
+    (222, "Black Spider"): [
+        (1, ["Assassin", "Concealment"], {"Moves": 2}),      # rebalanced 2026-12-13: no Skirmisher (no ranged attack)
+        (2, ["Extra Strike"], {"Attack": 1}),
+        (3, ["Lifestealing"], {"Hits": 4}),
+    ],
+    (224, "Air Elemental"): [
+        (1, ["Skirmisher"], {"Moves": 4}),
+        (2, ["Lightning Bolts", ("Marksmanship", 4)], {}),   # its first ranged attack
+        (3, ["Round Attack"], {"Attack": 1}),                # the whirlwind
+    ],
+    (225, "Earth Elemental"): [
+        (1, ["Physical Protection"], {"Hits": 4}),           # living stone (a supernatural creature)
+        (2, ["Round Attack"], {"Damage": 1}),
+        (3, ["Extra Shots"], {"Defense": -1, "Moves": -2}),  # more boulders (gold Hurl Boulder)
+    ],
+    (226, "Fire Elemental"): [
+        (1, ["Searing Aura"], {"Attack": 1}),
+        (2, [("Marksmanship", 5)], {"Damage": 1}),
+        (3, ["Round Attack"], {"Hits": 4}),
+    ],
+    (227, "Water Elemental"): [
+        (1, ["Cold Strike"], {"Attack": 1}),                 # icy water
+        (2, ["Entangle Strike"], {"Hits": 4}),               # the undertow
+        (3, ["Fearless", "Magic Protection"], {}),            # rebalanced 2026-12-13: no Skirmisher (no ranged attack)
+    ],
+    (228, "Fire Sprite"): [
+        (1, ["Searing Aura"], {"Attack": 1}),
+        (2, [("Mirror Image", 3)], {"Defense": 1}),          # flicker
+        (3, ["Flame Throwing", ("Marksmanship", 4)], {}),    # its first ranged attack
+    ],
+    (231, "Aether Barge"): [                         # Spell Casting 5 is the cap: all three free
+        (1, ["Extra Shots"], {"Moves": -4}),
+        (2, [("Marksmanship", 7)], {}),
+        (3, [("Mirror Image", 3)], {"Resistance": 1}),
+    ],
+    (234, "Great Eagle"): [
+        (1, ["Extra Strike"], {"Attack": 1}),                # talons
+        (2, ["Night Vision", ("Vision", 9)], {"Moves": 4}),  # rebalanced 2026-12-13: no Skirmisher (no ranged attack)
+        (3, ["Charge"], {"Damage": 1}),                      # the dive
+    ],
+    (236, "Giant Frog"): [
+        (1, ["Extra Shots"], {"Defense": -1, "Moves": -2}),  # more Poison Spit
+        (2, ["Entangle Strike"], {"Attack": 1}),             # the tongue
+        (3, ["Skirmisher"], {"Moves": 4}),                   # hop away
+    ],
+    (237, "Wolf"): [
+        (1, ["Charge"], {"Attack": 1}),                      # the pounce
+        (2, ["Cause Fear"], {"Hits": 4}),                    # the howl
+        # option 3: the scout option (Vision), build_vision_levels.py
+    ],
+    (240, "Hydra"): [
+        (1, ["Poison Breath", ("Marksmanship", 4)], {}),     # its first ranged attack
+        (2, ["Cause Fear"], {"Hits": 4}),
+        (3, ["Poison Strike"], {"Attack": 1}),
+    ],
+    (271, "Fairy Dragon"): [
+        (1, [("Mirror Image", 3)], {"Defense": 1}),
+        (2, [("Spell Casting", 1)], {"Resistance": 1}),      # the battle-mage option
+        (3, [("Thaumaturgy", 3)], {}),                       # rebalanced 2026-12-13; its Lucky is a base ability (build_base_abilities.py)
+    ],
+    (238, "Druid"): [                                # option 1 = Spell Casting 4
+        (2, [("Thaumaturgy", 3)], {"Resistance": 2}),        # Entangle and Thunderstrike land more often
+        (3, ["Extra Shots", ("Marksmanship", 4)], {"Defense": -1, "Moves": -2}),   # more Lightning Bolts
+    ],
+    (239, "Necromancer"): [                          # option 1 = Spell Casting 4
+        (2, [("Turn Undead", 2), "Mantle of Gloom"], {"Resistance": 1}),   # an evil unit's Turn Undead seizes
+        (3, ["Cause Fear", ("Thaumaturgy", 3)], {"Resistance": 1}),
+    ],
+
+    # ---- Undead (redrafted 2026-12-10 to the standard; applied that day at the owner's word; 17
+    # options rebalanced at his word 2026-12-13 and written by build_heroic_rebalance.py -- the rows
+    # of the eight rebalanced types are that design) ---
+    # Race theme: death, dread and bodies that will not stay down; no Lucky (owner 2026-12-10: too
+    # positive for the already dead).  Gold adds (build_gold_medals.py):
+    # Mental Discipline for the non-melee types (Archer, Doom Priest, Reaper, Skull Thrower, Bone
+    # Ram), Extra Strike for the Bone Horror, Cold Strike for the Wraith, Cause Fear for the Mummy --
+    # so no option below repeats them.  Where a type fits it, its three options are martial, rogue,
+    # magic (the owner, 2026-12-13); Skirmisher only where the type holds a ranged attack.
     (198, "Undead Archer"): [
-        (1, ["Extra Shots"], {}),
-        (2, ["Skirmisher"], {"Moves": 4}),
-        (3, ["Mental Discipline"], {"Resistance": 2}),
+        (1, [("Marksmanship", 5)], {}),                     # two levels over the gold III
+        (2, ["Wall Climbing", "Skirmisher"], {}),
+        (3, ["Reforming Flesh"], {}),                       # bones that pull back together
     ],
     (201, "Undead Swordsman"): [
-        (1, ["Physical Protection"], {"Moves": -4}),
-        (2, ["Extra Strike"], {"Attack": 2}),       # stand-in until Undying
-        (3, ["Mental Discipline"], {"Resistance": 4}),
+        (1, ["Death Strike"], {"Attack": 1}),
+        (2, ["Assassin", "Concealment"], {"Moves": 4}),      # no Skirmisher: it holds no ranged attack
+        (3, ["Mental Discipline"], {"Resistance": 2}),       # no Rally: it leads no one
     ],
     (200, "Undead Knight"): [
-        (1, ["Physical Protection"], {"Moves": -6}),
-        (2, ["Round Attack"], {"Attack": 2}),       # stand-in until Undying
-        (3, ["Mental Discipline"], {"Resistance": 4}),
+        (1, ["Unholy Champion"], {"Damage": 1}),
+        (2, ["Mantle of Gloom", "Concealment"], {"Moves": 4}),
+        (3, ["Dread Aura"], {}),
     ],
     (202, "Hell Hound"): [
-        (1, ["Searing Aura"], {}),
-        (2, ["Lifestealing"], {"Hits": 4}),         # stand-in until Devour
-        (3, ["Skirmisher"], {"Moves": 4}),
+        (1, ["Charge"], {"Attack": 1}),
+        (2, ["Skirmisher"], {"Moves": 4}),                  # it holds Call Flames on its gold medal
+        (3, ["Fire Breath", ("Marksmanship", 3)], {}),
     ],
     (204, "Undead Bone Horror"): [
-        (1, ["Round Attack"], {"Hits": 6}),         # stand-in until Devour
-        (2, ["Physical Protection"], {"Moves": -6}),
-        (3, ["Smoky Haze"], {}),
+        (1, ["Round Attack"], {"Attack": 1}),
+        (2, ["Skirmisher"], {"Moves": 4}),                  # it holds Black Breath
+        (3, ["Smoky Haze", ("Thaumaturgy", 2)], {}),
     ],
     (206, "Undead Wraith"): [
-        (1, [("Mirror Image", 3)], {}),
-        (2, ["Mental Discipline", "Magic Protection"], {}),
-        (3, ["Assassin", "First Strike"], {}),
+        (1, ["Invisibility"], {"Moves": 2}),
+        (2, ["Rime Aura"], {}),                             # the chill of the grave
+        (3, [("Thaumaturgy", 3)], {"Resistance": 1}),       # its many curses land more often
     ],
     (220, "Undead Mummy"): [
-        (1, ["Smoky Haze"], {}),
-        (2, ["Mental Discipline", "Magic Protection"], {}),
-        (3, ["Physical Protection"], {"Moves": -4}),
+        (1, ["Smoky Haze"], {"Defense": 1}),                # choking grave dust
+        (2, ["Lifestealing"], {}),
+        (3, ["Reforming Flesh"], {}),                       # the wrappings bind it whole again
     ],
     (203, "Undead Reaper"): [                        # Spell Casting 5 is the cap: all three free
-        (1, ["Mental Discipline", "Magic Protection"], {}),
-        (2, ["Smoky Haze"], {}),
-        (3, [], {"Hits": 10, "Defense": 2}),        # stand-in until Undying
+        (1, ["Death Strike"], {"Attack": 1}),
+        (2, ["Invisibility"], {"Moves": 2}),
+        (3, [("Thaumaturgy", 3)], {}),                      # Invoke Death lands more often
     ],
     (248, "Undead Skull Thrower"): [
-        (1, ["Extra Shots"], {}),
-        (2, [], {"Hits": 8, "Defense": 2}),
+        (1, ["Extra Shots"], {"Moves": -4}),
+        (2, [("Marksmanship", 5)], {}),                     # two levels over the gold III
+        (3, ["Razor Plate"], {"Defense": 2, "Moves": -4}),  # a frame of bone spikes
     ],
-    (249, "Undead Bone Ram"): [
-        (1, [], {"Hits": 8, "Defense": 2}),
-        (2, [], {"Moves": 6}),
+    (249, "Undead Bone Ram"): [                      # no Strike, so no third direction
+        (1, ["Razor Plate"], {"Defense": 2, "Moves": -4}),
+        (2, ["Reforming Flesh"], {"Moves": 2}),             # its bones pull back together as it closes
     ],
     (199, "Undead Doom Priest"): [                   # option 1 = Spell Casting 2
-        (2, [("Mirror Image", 3)], {}),              # stand-in until Demoralise
-        (3, ["Mental Discipline", "Magic Protection"], {}),
+        (2, [("Thaumaturgy", 3)], {"Resistance": 1}),       # its curses land more often
+        (3, [("Turn Undead", 2)], {"Resistance": 1}),       # an evil caster's Turn Undead seizes undead
     ],
     (205, "Demon"): [                                # option 1 = Spell Casting 3
-        (2, ["Searing Aura"], {}),
-        (3, ["Round Attack"], {"Hits": 8}),
+        (2, ["Searing Aura"], {"Attack": 1}),
+        (3, ["Possess"], {"Resistance": 1}),
     ],
-
 
     # ---- Azracs (redrafted 2026-10-30 to Zig notes/13-heroic-options-standard.md; APPLIED that day
     # for the owner to edit.  Yaka Avatar, Djinn and Scorpion are owner-authored.)
@@ -646,7 +778,8 @@ OPTIONS = {
     (28, "Azrac Javelineer"): [
         (1, ["Extra Shots"], {"Defense": -1, "Moves": -2}),
         (2, ["Skirmisher"], {"Moves": 4}),
-        (3, ["Shield", "Parry"], {}),
+        (3, ["Assassin", ("Marksmanship", 5)], {}),   # was Parry + Shield; owner 2026-12-10: a javelin
+                                                      # neither parries nor is a shield
     ],
     (21, "Azrac Swordsman"): [
         (1, [], {"Defense": 2, "Moves": -4}),
@@ -655,7 +788,7 @@ OPTIONS = {
     ],
     (274, "Azrac Scorpion Man"): [
         (1, ["Smoky Haze"], {"Resistance": 1}),
-        (2, ["Skirmisher"], {"Moves": 4}),
+        (2, ["Assassin", "Concealment"], {"Moves": 4}),      # rebalanced 2026-12-13: no Skirmisher (no ranged attack)
         (3, ["Death Strike"], {"Attack": 1}),
     ],
     (20, "Azrac Rider"): [
@@ -692,115 +825,100 @@ OPTIONS = {
         (3, ["Regeneration"], {"Hits": 4}),
     ],
 
-    # ---- Shared war machines (drafted 2026-10-22; Frost Blower 252 sits above) ----------------
+    # ---- Shared war machines (redrafted 2026-12-11 to the standard; applied that day) ----------
+    # As the Lizardman turtles: a shooter gets Extra Shots (MV -4), Marksmanship 8 and a third
+    # direction; a machine without Strike gets two options, armour and Lucky, as the Turtle Ram.
     (246, "Bombard"): [
-        (1, ["Extra Shots"], {}),
-        (2, ["Physical Protection"], {"Moves": -4}),
-        (3, [], {"Hits": 8, "Defense": 2}),
+        (1, ["Extra Shots"], {"Moves": -4}),
+        (2, [("Marksmanship", 7)], {}),
+        (3, ["Razor Plate"], {"Defense": 2, "Moves": -4}),
     ],
     (247, "Flame Thrower"): [
-        (1, ["Physical Protection"], {"Moves": -4}),
-        (2, [], {"Hits": 8, "Defense": 2}),
-        (3, ["Searing Aura"], {}),
+        (1, ["Extra Shots"], {"Moves": -4}),
+        (2, [("Marksmanship", 7)], {}),
+        (3, ["Searing Aura"], {"Hits": 4}),                  # the heat of the tanks
+    ],
+    (252, "Frost Blower"): [
+        (1, ["Extra Shots"], {"Moves": -4}),
+        (2, [("Marksmanship", 7)], {}),
+        (3, ["Rime Aura"], {"Hits": 4}),
     ],
     (257, "Filth Spreader"): [
-        (1, ["Physical Protection"], {"Moves": -4}),
-        (2, [], {"Hits": 8, "Defense": 2}),
-        (3, ["Smoky Haze"], {}),
+        (1, ["Extra Shots"], {"Moves": -4}),
+        (2, [("Marksmanship", 7)], {}),
+        (3, ["Smoky Haze"], {"Hits": 4}),                    # the fumes
     ],
     (251, "Catapult"): [
-        (1, ["Extra Shots"], {}),
-        (2, ["Physical Protection"], {"Moves": -4}),
-        (3, [], {"Hits": 8, "Defense": 2}),
+        (1, ["Extra Shots"], {"Moves": -4}),
+        (2, [("Marksmanship", 7)], {}),
+        (3, ["Razor Plate"], {"Defense": 2, "Moves": -4}),
     ],
     (254, "Ballista"): [
-        (1, ["Extra Shots"], {}),
-        (2, [("Marksmanship", 8)], {}),
-        (3, ["Physical Protection"], {"Moves": -4}),
+        (1, ["Extra Shots"], {"Moves": -4}),
+        (2, [("Marksmanship", 7)], {}),
+        (3, ["Monster Slaying"], {"Damage": 1}),             # bolts for big game
     ],
     (256, "Shredder Bolt"): [
-        (1, ["Extra Shots"], {}),
-        (2, [("Marksmanship", 8)], {}),
-        (3, ["Physical Protection"], {"Moves": -4}),
+        (1, ["Extra Shots"], {"Moves": -4}),
+        (2, [("Marksmanship", 7)], {}),
+        (3, ["Razor Plate"], {"Defense": 2, "Moves": -4}),
     ],
-    (250, "Battering Ram"): [
-        (1, ["Physical Protection"], {"Moves": -4}),
-        (2, [], {"Hits": 8, "Defense": 2}),
+    (250, "Battering Ram"): [                        # no Strike, so no third direction
+        (1, ["Razor Plate"], {"Defense": 2, "Moves": -4}),
+        (2, ["Lucky"], {"Moves": 4}),
     ],
-    (253, "Drill"): [
-        (1, ["Physical Protection"], {"Moves": -4}),
-        (2, [], {"Hits": 8, "Defense": 2}),
-        (3, [], {"Moves": 6}),
+    (270, "Plated Ram"): [                           # no Strike, so no third direction
+        (1, ["Razor Plate"], {"Defense": 2, "Moves": -4}),
+        (2, ["Lucky"], {"Moves": 4}),
     ],
-    (255, "Builder"): [
-        (1, [], {"Moves": 6}),
-        (2, [], {"Hits": 10, "Defense": 2}),
+    (253, "Drill"): [                                # no Strike, so no third direction
+        (1, ["Razor Plate"], {"Defense": 2, "Moves": -4}),
+        (2, ["Lucky"], {"Moves": 4}),
+    ],
+    (255, "Builder"): [                              # no Strike, so no third direction
+        (1, ["Razor Plate"], {"Defense": 2, "Moves": -4}),
+        (2, ["Lucky"], {"Moves": 4}),
+    ],
+    (285, "Supply Caravan"): [                       # no Strike, so no third direction
+        (1, ["Razor Plate"], {"Defense": 2, "Moves": -4}),
+        (2, ["Lucky"], {"Moves": 4}),
     ],
 
-    # ---- Ships (drafted 2026-10-22) ------------------------------------------------------------
+    # ---- Ships (redrafted 2026-12-11 to the standard; applied that day) -------------------------
+    # As the owner's Air Galley: Extra Shots MV -4, Marksmanship 8 with HP +4.
     (258, "Dragon Ship"): [
-        (1, ["Extra Shots"], {}),
-        (2, [], {"Hits": 10, "Defense": 2}),
+        (1, ["Extra Shots"], {"Moves": -4}),
+        (2, [("Marksmanship", 7)], {"Hits": 4}),
+        (3, ["Razor Plate"], {"Defense": 2, "Moves": -4}),   # the ram at the prow
     ],
-    (259, "Cog"): [
-        (1, [], {"Hits": 10, "Defense": 2}),
-        (2, [], {"Moves": 6}),
+    (261, "Carrack"): [
+        (1, ["Extra Shots"], {"Moves": -4}),
+        (2, [("Marksmanship", 7)], {"Hits": 4}),
+        (3, ["Razor Plate"], {"Defense": 2, "Moves": -4}),
+    ],
+    (263, "Guild Zeppelin"): [
+        (1, ["Extra Shots"], {"Moves": -4}),
+        (2, [("Marksmanship", 7)], {"Hits": 4}),
+        (3, [], {"Defense": 2, "Hits": 4, "Moves": -4}),     # an armoured hull, as the Azrac Chariot
     ],
     (260, "Galley"): [
-        (1, ["Round Attack"], {"Hits": 6}),
-        (2, [], {"Hits": 10, "Defense": 2}),
+        (1, ["Extra Strike"], {"Attack": 1}),                # the boarders
+        (2, ["Razor Plate"], {"Defense": 2, "Moves": -4}),   # the ram at the prow
+        (3, ["Archery", ("Marksmanship", 4)], {"Defense": 1}),   # archers aboard: its first ranged attack
+    ],
+    (259, "Cog"): [                                  # no Strike, so no third direction
+        (1, ["Razor Plate"], {"Defense": 2, "Moves": -4}),
+        (2, ["Lucky"], {"Moves": 4}),
     ],
 }
 
 # Rows the build does not write yet: an ability that is only proposed, or one this writer cannot
-# encode (Leadership has its own data class, TLeadershipAbilityData).  Same shape as OPTIONS; a
-# PENDING row replaces the OPTIONS row in its slot once its ability exists.  None of the proposed
-# abilities here is endorsed (owner, 2026-10-22: "not fully formed ideas"); the OPTIONS rows are
-# the drafts.
-PENDING = {
-    (42, "Frost Queen"): [(3, [("Leadership", 2), "Mental Discipline"], {})],
-    (54, "Lizardman Archer"): [(2, ["Venomous Missiles"], {})],
-    (66, "Lizardman Javelineer"): [(2, ["Venomous Missiles"], {})],
-    (72, "Elf Longbowman"): [(2, ["Piercing Shots"], {})],
-    (108, "Dwarf Archer"): [(2, ["Piercing Shots"], {}), (3, ["Spellward"], {})],
-    (117, "Dwarf Arbalest"): [(2, ["Piercing Shots"], {})],
-    (75, "Elf Longswordsman"): [(3, ["Forest Cover"], {})],
-    (78, "Elf Ranger"): [(2, ["Forest Cover"], {})],
-    (98, "Centaur"): [(3, ["Forest Cover"], {})],
-    (73, "Elf Cleric"): [(2, ["Hymn"], {})],
-    (91, "Halfling Cleric"): [(2, ["Hymn"], {})],
-    (109, "Dwarf Cleric"): [(2, ["Hymn"], {}), (3, ["Spellward"], {})],
-    (127, "Highman Chanter"): [(2, ["Hymn"], {})],
-    (133, "Astra"): [(2, ["Hymn"], {})],
-    (111, "Dwarf Axeman"): [(3, ["Spellward"], {})],
-    (115, "Dwarf First Born"): [(2, ["Spellward"], {})],
-    (128, "Highman Paladin"): [(3, ["Martyr"], {})],
-    (129, "Highman Legionary"): [(2, ["Martyr"], {})],
-    (135, "Highman Legionary"): [(2, ["Martyr"], {})],
-    (132, "Valkyrie"): [(1, ["Martyr"], {})],
-    (153, "Dark Elf Sergeant"): [(1, ["Demoralise"], {})],
-    (148, "Lady of Pain"): [(1, ["Demoralise"], {})],
-    (145, "Dark Elf Storm Priest"): [(2, ["Demoralise"], {})],
-    (163, "Orc Shaman"): [(2, ["Demoralise"], {}), (3, ["Bloodrage"], {})],
-    (199, "Undead Doom Priest"): [(2, ["Demoralise"], {})],
-    (154, "Dark Elf Spider Thane"): [(1, ["Ambush"], {})],
-    (167, "Kobold"): [(1, ["Ambush"], {})],
-    (169, "Orc Assassin"): [(2, ["Ambush"], {})],
-    (182, "Goblin Wolf Rider"): [(3, ["Ambush"], {})],
-    (190, "Werewolf"): [(1, ["Devour"], {}), (3, ["Ambush"], {})],
-    (204, "Undead Bone Horror"): [(1, ["Devour"], {})],
-    (203, "Undead Reaper"): [(3, ["Undying"], {})],
-    (165, "Orc Swordsman"): [(2, ["Bloodrage"], {})],
-    (171, "Orc Axeman"): [(2, ["Bloodrage"], {})],
-    (166, "Orc Warlord"): [(2, ["Bloodrage"], {})],
-    (173, "Minotaur"): [(2, ["Bloodrage"], {})],
-    (189, "Goblin Butcher"): [(1, ["Devour"], {})],
-    (184, "Troll"): [(1, ["Devour"], {})],
-    (187, "Karagh"): [(1, ["Devour"], {})],
-    (202, "Hell Hound"): [(2, ["Devour"], {})],
-    (201, "Undead Swordsman"): [(2, ["Undying"], {})],
-    (200, "Undead Knight"): [(2, ["Undying"], {})],
-}
+# encode (Leadership and Dispel Magic have their own data classes, 0x202CE and 0x202CD).  Same shape
+# as OPTIONS; the dry run lists them.  Empty since 2026-12-11, when every remaining slot was filled
+# from existing abilities at the owner's word.  The proposals it held, none endorsed (owner,
+# 2026-10-22: "not fully formed ideas"): Venomous Missiles, Piercing Shots, Forest Cover, Hymn,
+# Spellward, Martyr, Demoralise, Ambush, Devour, Undying, Bloodrage.
+PENDING = {}
 
 PREFER = {"Regeneration": 0x31}                 # 0x53 is the Regeneration spell's enchantment
 _BY_NAME = {}
@@ -840,9 +958,10 @@ def owner_bytes(abilities):
 
 
 def held(F):
-    """{ability id: highest level (0 for single-level)} over the ranks and the Always set."""
+    """{ability id: highest level (0 for single-level)} over the ranks.  (The Always set was
+    counted here until 2026-12-15, when build_heroic_always_off.py took the sets off.)"""
     out = {}
-    for tag in RANKS + (G.ALWAYS_TAG,):
+    for tag in RANKS:
         if F.get(tag) in (None, b"\0"):
             continue
         f = pfs.parse_dir(F[tag], top=False)
@@ -933,19 +1052,28 @@ def plan(rid, body, undo, caps, names):
             lines.append(("kept", f"option {slot} already authored, not touched"))
     if newF == F:
         return None, [(st, f"{rid:4d} {name:<20} {ln}") for st, ln in lines]
-    # rebuild the heroic tail in the editor's order
+    return heroic_record(prefix, fields, newF, rid), \
+        [(st, f"{rid:4d} {name:<20} {ln}") for st, ln in lines]
+
+
+def heroic_record(prefix, fields, newF, rid):
+    """The record with its heroic tags taken from newF, in the editor's order: 0x21, 0x22, 0x23, the
+    non-zero delta tags ascending, 0x36.  0x21..0x23 are dropped when no other heroic data remains.
+    Every other tag keeps its value from newF and its place from fields.  Also used by
+    build_vision_levels.py."""
+    newF = dict(newF)
     for t in G.OWNER_TAGS:
         newF.setdefault(t, b"\0")
     bare = (all(newF[t] == b"\0" for t in G.OWNER_TAGS) and G.ALWAYS_TAG not in newF
             and not any(G.stat_tag(k, i) in newF for k in range(3) for i in range(G.NSTATS)))
-    head = [(t, b) for t, b in fields if t not in HEROIC_TAGS]
+    head = [(t, newF[t]) for t, _b in fields if t not in HEROIC_TAGS]
     tail = [] if bare else [(t, newF[t]) for t in G.OWNER_TAGS]
     tail += sorted((t, b) for t, b in newF.items() if t in HEROIC_TAGS and t not in G.OWNER_TAGS
                    and t != G.ALWAYS_TAG)
     if G.ALWAYS_TAG in newF:
         tail.append((G.ALWAYS_TAG, newF[G.ALWAYS_TAG]))
     assert max(t for t, _ in head) < min(G.OWNER_TAGS), f"record {rid}: a tag sorts after 0x21"
-    return encode_dir(prefix, head + tail), [(st, f"{rid:4d} {name:<20} {ln}") for st, ln in lines]
+    return encode_dir(prefix, head + tail)
 
 
 def run(d, undo, caps, names, quiet=False):

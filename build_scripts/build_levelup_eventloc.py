@@ -147,6 +147,7 @@ import time
 sys.dont_write_bytecode = True          # a .pyc embeds the absolute source path -- never mint one
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import zigexe                           # noqa: E402  -- names of the processes that lock binaries
+from aowepack_patch import write_atomic  # noqa: E402
 
 # game dir = two levels up from this script (<game>/Ziggurat/Modding Resources/build_scripts/ ->
 # <game>/Ziggurat); override with AOW_GAME_DIR (leave it unset for the real install).
@@ -538,12 +539,12 @@ def write_runs(runs):
     """In-place r+b writes of exactly the bytes this script owns."""
     pe = PE(DLL)
     offs = [(pe.off(va), blob) for va, blob in runs]
+    buf = bytearray(pe.d)
+    for o, blob in offs:
+        buf[o:o + len(blob)] = blob
     for attempt in (1, 2):
         try:
-            with open(DLL, "r+b") as f:
-                for o, blob in offs:
-                    f.seek(o)
-                    f.write(blob)
+            write_atomic(DLL, buf, expect=pe.d)
             return
         except PermissionError:
             if attempt == 2:

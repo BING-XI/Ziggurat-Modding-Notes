@@ -24,7 +24,8 @@ success flag the stun (and, in build_turnundead_evilcommand.py, the seize) gates
 
 This script replaces the ATTACKER's term of roll 2 with
 
-        casterRES × (4 + level) / 5        (= ×1 / ×1.2 / ×1.4 / ×1.6 for Turn Undead I–IV)
+        casterRES × (3 + level) / 4        (= ×1 / ×1.25 / ×1.5 / ×1.75 for Turn Undead I–IV;
+                                            ×1 / ×1.2 / ×1.4 / ×1.6 until the owner's 2026-11-05 re-tune)
 
 so roll 2 becomes a true opposed `casterRES − targetRES` check, with NO new gate and NO new
 RNG draw. The level term is free: the level is already sitting in EDX at the call site.
@@ -38,8 +39,8 @@ same difference for its zero-threshold and for its ramp. That is a real balance 
 needs the user's feel check.
 
 ⚠ `GenerateEx` takes the attack argument as a **char** and sign-extends it, so a value above
-127 would read negative. Not reachable at current clamps (hero RES caps at 40 ⇒ max 40×8/5 =
-64) and vanilla `touchAttack` had the identical property. Deliberately NOT clamped, so that
+127 would read negative. Not reachable at current clamps (hero RES caps at 40 ⇒ max 40×7/4 =
+70) and vanilla `touchAttack` had the identical property. Deliberately NOT clamped, so that
 the display path below computes bit-for-bit the same number.
 
 ────────────────────────────────────────────────────────────────────────────────────────────
@@ -105,6 +106,7 @@ import shutil
 import struct
 import subprocess
 import sys
+from aowepack_patch import write_atomic
 
 # The Windows console defaults to cp1252 and cannot encode U+26A0. Without this the script
 # writes its bytes correctly and THEN dies with a UnicodeEncodeError while printing, which
@@ -132,9 +134,10 @@ DLL_BASE = 0x55700000
 
 # ================================================================== the knobs
 # attacker term of roll 2 = casterRES * MULT_NUM(level) / MULT_DEN, rounded to nearest.
-# MULT_NUM(level) = level + MULT_BIAS.  (bias 4, den 5)  =>  1 / 1.2 / 1.4 / 1.6 for I..IV.
-MULT_BIAS = 4
-MULT_DEN = 5
+# MULT_NUM(level) = level + MULT_BIAS.  (bias 3, den 4)  =>  1 / 1.25 / 1.5 / 1.75 for I..IV
+# (owner, 2026-11-05; (4, 5) = 1 / 1.2 / 1.4 / 1.6 before).
+MULT_BIAS = 3
+MULT_DEN = 4
 # ===========================================================================
 
 RES_COMBAT = 0x74       # combat-object VMT: TCombatUnit.GetResistance   (no args -> AL)
@@ -271,7 +274,7 @@ ZONE, PARTS = build_zone()
 # starting state, so a RE-TUNE of the multiplier is a rewrite IN PLACE and never a revert —
 # which this project does not have a backup stack for. APPEND here, never replace.
 PRIOR_ZONES = [build_zone(bias=b, den=d)[0]
-               for b, d in ((2, 2), (0, 1), (4, 4), (4, 2), (8, 10))
+               for b, d in ((2, 2), (0, 1), (4, 4), (4, 2), (8, 10), (4, 5))
                if (b, d) != (MULT_BIAS, MULT_DEN)]
 
 CAVE_ATK = next(v for l, v, _ in PARTS if l == "cave_atk")
@@ -488,8 +491,7 @@ def apply(undo=False):
         d[oo:oo + len(new)] = orig if undo else new
 
     try:
-        with open(DLL, "wb") as f:
-            f.write(d)
+        write_atomic(DLL, d)
     except PermissionError:
         sys.exit("  LOCKED — an AoW binary is still holding AoWEPACK.dpl. Re-run.")
     print("  AoWEPACK.dpl  %s  (2 call sites + cave zone)" % ("REVERTED" if undo else "PATCHED"))

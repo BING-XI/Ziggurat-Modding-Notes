@@ -69,6 +69,7 @@ Backups to <game>/backups/AoWEPACK.dpl.pre-effectrollgate. Dry-run by default; -
 verify-before-write. Close AoW.exe / AoWCompat.exe / AoWDevEd.exe first.
 """
 import os, sys, struct, shutil
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -175,7 +176,7 @@ def main():
             return
         data[ho:ho + 5] = HOOK_ORIG
         data[co:co + CAVE_LIMIT] = b"\x00" * CAVE_LIMIT
-        open(DLL, "wb").write(data)
+        write_atomic(DLL, data)
         print("[done] reverted")
         return
 
@@ -193,7 +194,7 @@ def main():
     data[co:co + len(cave)] = cave
     data[ho:ho + 5] = hook
     try:
-        open(DLL, "wb").write(data)
+        write_atomic(DLL, data)
     except PermissionError:
         sys.exit("[x] LOCKED -- close AoW.exe / AoWCompat.exe / AoWDevEd.exe first")
     print(f"[w ] cave @{CAVE_VA:08X}\n[w ] hook @{HOOK_VA:08X} {hook.hex(' ')}\n[done] applied")

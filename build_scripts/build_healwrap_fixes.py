@@ -54,6 +54,7 @@ import os, sys, struct, shutil, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from build_statdouble import kill_aow  # noqa: E402
+from aowepack_patch import write_atomic  # noqa: E402
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(os.path.join(HERE, "..", ".."))
 BACKUP_DIR = os.path.join(GAME, "backups")   # rule 2026-09-03: snapshots live here, never the game root
@@ -166,7 +167,7 @@ def main():
             d[co:co + len(cave)] = cave
             d[ho:ho + HOOK_LEN] = hook
     d[ro] = REMEDY_OLD if a.undo else REMEDY_NEW
-    open(TARGET, "wb").write(bytes(d))
+    write_atomic(TARGET, bytes(d))
     print("\n%s -- 3 heal sites %s, Remedy at %d." %
           ("UNDONE" if a.undo else "APPLIED",
            "restored" if a.undo else "now 32-bit + clamped", REMEDY_OLD if a.undo else REMEDY_NEW))

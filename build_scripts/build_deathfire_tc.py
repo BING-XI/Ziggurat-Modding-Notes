@@ -47,7 +47,8 @@ from piccave import pic
 TAINT, PILLAR = 80, 81
 MARKER = 0x454E4142                      # 'BANE'
 SLOT = (0x0043E800, 0x0043F000)
-SPELLTYPES = 0x004672F4
+import spelltypes                                  # noqa: E402
+SPELLTYPES = spelltypes.table_va()     # the live table (build_spelltypes_relocate.py)
 BURNING, LIVING_FLAME, LIVING_FLAME_ENCH = 0x7F, 0x52, 0xA3
 
 # AoWTCPCK thunks / data (preferred VAs; data reached PIC)

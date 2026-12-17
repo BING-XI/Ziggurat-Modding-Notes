@@ -208,6 +208,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dfm_edit                                        # noqa: E402
 import zigexe                                          # noqa: E402
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32       # noqa: E402
+from aowepack_patch import write_atomic
 
 EXES = list(zigexe.EXES)                               # AoWz.exe
 BACKUP_SUFFIX = ".pre-itembannerhpmv"
@@ -748,14 +749,12 @@ def kill_game():
 
 def save(exe):
     try:
-        f = open(exe.path, "wb")
+        write_atomic(exe.path, exe.d)
     except PermissionError:
         print("    locked -> killing AoW processes and retrying")
         kill_game()
         time.sleep(1.0)
-        f = open(exe.path, "wb")
-    with f:
-        f.write(exe.d)
+        write_atomic(exe.path, exe.d)
 
 
 def hook(exe, va, orig, blob):

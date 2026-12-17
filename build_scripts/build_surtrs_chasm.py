@@ -34,6 +34,9 @@ SITES (all call retargets but one)
         spell 85 is then never registered).
   Spells 93 and 94 (Imbue Altar, Imbue Spring; 2026-10-26) the same way to IMB_VT / IMB_EXEC
         (build_imbue.py's pinned entries), with the one-hex cursor.
+  Spell 138 (Essence Shift; 2026-11-21) the same way to ESS_VT / ESS_EXEC (build_essence_shift.py's
+        pinned entries), with the one-hex cursor.  ESS_VT answers ValidTargetMapF's /
+        ValidTargetSelectionMapF's caller itself (Level Terrain's tests would refuse every node).
   TLevelTerrainTE's VMT (0x5579D218): slot +0x4C, TSpellTE.Execute 0x55779948 -> cave_execute
         (.reloc kept: the new value is in the image), and the instance size 0x24 -> 0x40, which
         gives every Level Terrain event 0x1C bytes for the plan (TE_PHASE .. TE_LINE).
@@ -51,8 +54,8 @@ THE CHASM opens one hex every FRAMES map frames, 0.4 s at the game's 30 (owner 2
   the earlier hexes and every hex touching one, so no pick ever read a hex this cast had changed.
   Per hex: a road (overlay 4/5) is freed as Flood frees it (FindOwnedHS(TAbstractRoad) -> its
   destructor), THSMap.ClearTerrain frees every terrain object (thunk 0x557025DC), then the map's
-  ChangeTerrain (VMT +0xD0) writes Chasm 0x0B; on the level beneath (the flight chain, disabled
-  levels skipped) a Rock (8) hex becomes Earth (7) the same way.  Neighbours follow the engine's
+  ChangeTerrain (VMT +0xD0) writes Chasm 0x0B; on the level beneath (the flight chain, missing and disabled
+  slots skipped: c_next is a jmp to build_maplevel4.py v6's shared walk, twin_strict 0x55844100) a Rock (8) hex becomes Earth (7) the same way.  Neighbours follow the engine's
   odd-column layout (HXtoHP: odd columns sit half a hex lower).  A candidate's validity is
   TLevelTerrain.ValidTargetMapF itself, i.e. cave_vt plus Level Terrain's tests; both refuse
   Water by the field's terrain byte, so no chasm hex is ever placed on water.
@@ -87,6 +90,7 @@ from piccave import pic, ansistr
 SPELL_ID, SPELL_NAME = 83, "Surtr's Chasm"
 VOLC_ID, VOLC_VT, VOLC_EXEC = 85, 0x558BB000, 0x558BB005   # build_awaken_volcano.py's pinned entries
 IMB_IDS, IMB_VT, IMB_EXEC = (93, 94), 0x558C3000, 0x558C3005   # build_imbue.py's pinned entries
+ESS_ID, ESS_VT, ESS_EXEC = 138, 0x558A6000, 0x558A6005     # build_essence_shift.py's pinned entries
 MANA, RESEARCH, UPKEEP, SPHERE, TIER = 35, 160, 0, 7, 2
 SLOT = (0x558B9800, 0x558BA800)
 
@@ -115,9 +119,7 @@ TE_PHASE, TE_COUNT, TE_NEXT, TE_FRAME, TE_LINE = 0x24, 0x25, 0x26, 0x28, 0x2C   
 MAP_FRAME, FRAME_WRAP = 0x40, 0x100000           # THSMap.NewFrame's counter, which wraps past 0xFFFFF
 FRAMES = 12                                      # per hex: 0.4 s at the game's 30 frames a second
 LAND = (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 5) | (1 << 9) | (1 << 0xC)
-MASK_OFF, NO = 0x41C, 0xFF
-UP_T = bytes([3, 0, 1, NO, 2])
-DN_T = bytes([1, 2, 4, 0, NO])
+TWIN_STRICT = 0x55844100         # build_maplevel4.py v6: the shared level walk (EAX slot, DL down)
 # neighbour deltas, index parity*6 + dir: N, S, NW, SW, NE, SE (odd columns sit lower)
 NB_DX = bytes(b & 0xFF for b in [0, 0, -1, -1, 1, 1] * 2)
 NB_DY = bytes(b & 0xFF for b in [-1, 1, -1, 0, -1, 0] + [-1, 1, 0, 1, 0, 1])
@@ -167,6 +169,8 @@ def build_vt(va):
         je   {IMB_VT:#x}
         cmp  dword ptr [eax + 0x10], {IMB_IDS[1]}
         je   {IMB_VT:#x}
+        cmp  dword ptr [eax + 0x10], {ESS_ID}
+        je   {ESS_VT:#x}
         cmp  dword ptr [eax + 0x10], {SPELL_ID}
         je   v_ours
         mov  al, 1
@@ -206,6 +210,8 @@ def build_vts(va, vt):
         je   {IMB_VT:#x}
         cmp  dword ptr [ecx + 0x10], {IMB_IDS[1]}
         je   {IMB_VT:#x}
+        cmp  dword ptr [ecx + 0x10], {ESS_ID}
+        je   {ESS_VT:#x}
         cmp  dword ptr [ecx + 0x10], {SPELL_ID}
         je   {vt:#x}
         mov  al, 1
@@ -225,6 +231,8 @@ def build_rad(va):
         cmp  dword ptr [eax + 0x10], {IMB_IDS[0]}
         je   r_one
         cmp  dword ptr [eax + 0x10], {IMB_IDS[1]}
+        je   r_one
+        cmp  dword ptr [eax + 0x10], {ESS_ID}
         je   r_one
         mov  eax, 2
         ret
@@ -246,6 +254,8 @@ def build_exec(va):
         je   {IMB_EXEC:#x}
         cmp  dword ptr [eax + 0x10], {IMB_IDS[1]}
         je   {IMB_EXEC:#x}
+        cmp  dword ptr [eax + 0x10], {ESS_ID}
+        je   {ESS_EXEC:#x}
         cmp  dword ptr [eax + 0x10], {SPELL_ID}
         jne  {LT_WORKER:#x}
         push ebp
@@ -651,39 +661,12 @@ def build_execute(va):
         ret
 
     c_next:
-        push ecx
-        push esi
-        mov  ecx, dword ptr [ebx + {{MAP}}]
-    n_loop:
-        cmp  eax, 4
-        ja   n_no
-        test dl, dl
-        jne  n_dn
-        movzx eax, byte ptr [ebx + eax + {{UPT}}]
-        jmp  n_t
-    n_dn:
-        movzx eax, byte ptr [ebx + eax + {{DNT}}]
-    n_t:
-        cmp  eax, {NO:#x}
-        je   n_no
-        mov  esi, dword ptr [ecx + 0x10]
-        cmp  eax, dword ptr [esi + 0x14]
-        jge  n_no
-        movzx esi, byte ptr [ecx + {MASK_OFF:#x}]
-        bt   esi, eax
-        jb   n_loop
-        jmp  n_ret
-    n_no:
-        or   eax, -1
-    n_ret:
-        pop  esi
-        pop  ecx
-        ret
+        jmp  {TWIN_STRICT:#x}
     """
-    tail = UP_T + b"\0" * 3 + DN_T + b"\0" * 3 + NB_DX + NB_DY
+    assert len(NB_DX) == 12
+    tail = NB_DX + NB_DY
     return pic(src, va, "ebx", {"MAP": AOWHSMAP, "ROAD": ROAD_IAT, "STRUCT": STRUCT_CELL,
-                                "UPT": ("TAIL", 0), "DNT": ("TAIL", 8),
-                                "NBDX": ("TAIL", 16), "NBDY": ("TAIL", 28)}, tail)
+                                "NBDX": ("TAIL", 0), "NBDY": ("TAIL", 12)}, tail)
 
 
 def layout():
@@ -737,4 +720,6 @@ if __name__ == "__main__":
     print("  layout:", ", ".join("%s %08X" % (n, v) for n, v in AT.items()))
     print("  slot used: %d of %d B" % (max(va + len(b) for _n, va, b in CAVES) - SLOT[0], SLOT[1] - SLOT[0]))
     checks()
+    from aowepack_patch import require_shared_walk
+    require_shared_walk()
     run("build_surtrs_chasm", HOOKS, CAVES, SLOT, INTERIOR, reloc_ok=(TE_EXECUTE_SLOT,))

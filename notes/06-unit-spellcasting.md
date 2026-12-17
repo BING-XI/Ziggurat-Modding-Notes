@@ -40,6 +40,7 @@ reason the M2 tier gate had to become item-aware; it is cross-referenced, not do
 | M4 — hide Cosmos spells from *unit* books (heroes/leader keep them) | ✅ CONFIRMED WORKING (2026-07-06), unaffected by the 2026-09-03 reorder | `build_scroll_spellbook.py` (rewrote `build_spellcast_book_exe.py`'s cave in place) | AoWz.exe |
 | C2 — save/load persistence of casting state | ✅ CONFIRMED WORKING (2026-07-06) | `build_spellcast_persist.py` | AoWEPACK.dpl |
 | Hero mana generation = Resistance × Spellcasting level | ✅ CONFIRMED WORKING (2026-08-27) | `build_spellcast_manares.py` | AoWEPACK.dpl |
+| Casting points = level × 10, + 10 a Channeling level | applied 2026-12-13 | `build_spellcast_points.py` + `build_channeling.py` | AoWEPACK.dpl |
 | Mana generation *for unit casters* | SPECULATIVE — deliberately LOCKED, never to be built | *(cancelled Phase 3; every relevant script re-asserts the stub)* | AoWEPACK.dpl |
 | Scrolls — permanent per-hero spellbook grant *(adjacent feature — shares `cave_bookfilter` with M3/M4; not itself unit spellcasting)* | 🔨 APPLIED, UNTESTED (2026-09-03) | `build_scroll_spellbook.py` | AoWz.exe + AoWEPACK.dpl |
 | Fast-combat freeze hypothesis (unit casters vs. walled cities) | Investigated and **ruled out** — real cause found elsewhere | `build_fastcast_gate.py` (diagnostic toggle, kept) | AoWEPACK.dpl |
@@ -126,8 +127,10 @@ other (they already coexist inside `THero`).
 table. They are class-agnostic and install directly into `TUnit`'s VMT unmodified.
 
 Spellcasting = ability id **`0x34`**; singleton `TSpellCastingAbility` in the global ability control
-(`AoWHSSet+0x80`). **Level → points table (both level and casting-points tables): I=10, II=20,
-III=40, IV=60, V=90.** Ability level range is 1–5, confirmed by `TSpellCastingAbility.GetLevelName`
+(`AoWHSSet+0x80`). **Level → casting points: level × 10 (I=10 … V=50), vanilla's, since 2026-12-13
+(`build_spellcast_points.py`; 10/20/40/60/90 before), plus 10 a level of Channeling (`0xCE`,
+`build_channeling.py`), at most 127.** Mana income is Resistance × level (`build_spellcast_manares.py`).
+Ability level range is 1–5, confirmed by `TSpellCastingAbility.GetLevelName`
 @`0x5576DC74` (switch on cases 0–5, level 0 = ability absent).
 
 ### The five vanilla usage paths, and which gate unlocks each for units
@@ -714,6 +717,45 @@ this change, against a 10/20/40/60/90 code table). `build_ziggurat_manual.py` ga
 `MISC_OVERRIDES` rows for the same reason the workbook can't be edited directly (it's a frozen
 historical snapshot) — the workbook had split `level*5+5` across two separate rows, which is why its
 `5/10/15/20/25` had looked like a plausible vanilla value and was not.
+
+---
+
+## Independent heroes cast tier 1 (2026-11-21)
+
+`build_independent_herocast.py` (AoWEPACK, auto-combat) and `build_independent_herocast_tc.py`
+(AoWTCPCK, the battle AI). Addresses, caves and couplings are in their docstrings; the caves run under
+unicorn in `build_scripts/independent_herocast_emulate.py`.
+
+**Owner's design** (from AoWx 1.37.433's "independent heroes cast level 1 Cosmos spells", widened to
+"any tier1 spell"): battle only, manual and auto-combat; every spell with research tier
+`[spell+0x21]` = 1, the dual-sphere tier 1 spells included (38 today); mana as for any player, from
+the independents' pool; only heroes, with casting points from Spellcasting as before.
+
+**Why an independent hero cast nothing.** A hero casts from its owner's known-spell list
+(`TPlayerMagicControl[+0x30]`), and player 0 never gets one: `NewTurn`'s day-1 grant and
+`build_dual_sphere.py`'s grant both skip player index 0, and the independents research nothing.
+Auto-combat (`fcPrefetchCombatCommands`) offers only that list. The battle AI (`TCAI.EvalBattle`)
+asks `IndexOf` on it in four spell loops, and three of them first skip any caster whose owner byte
+`[unit+0x24]` is ≤ 0. The independents' mana pool is real: it fills every turn and nothing spends it
+(60 a turn on The First Conflict).
+
+**The change.** An owner-0 `THero` (IsClass, so a leader too) is treated as knowing every tier 1
+spell: in auto-combat `cave_fc` walks the whole registry in place of the empty list; in manual combat
+the three owner tests become `jl` and the four `IndexOf` calls answer "known" for a tier 1 spell.
+Everything after that is the engine's own path: `CanCastSpellInstantly` (casting points, then the
+independents' mana unless the spell is combat-only), the spell's value and range. Independent
+Spellcasting *units* still cast nothing, and the world map is untouched (`THero.ListSpells` and
+`TCastSpellAIPA` read the empty list).
+
+**Measured in a hidden copy, 2026-11-21.** Igor's Folly with "Leaders on map" off: the emerged hero
+Menfir (Spellcasting I, 10 casting points) stays independent once his offer is declined, and the
+Dwarves attack him from the same save. Auto-combat: the log shows "Menfir casts Death Ray" (round 1)
+and "Menfir casts Ice Shards" (round 2), 4 + 6 points. Manual combat with the Dwarves on Auto: his
+points went 10 → 6 → 0. Unpatched, the same save: he only melees and dies with 10 points.
+
+Unproven: how often the AI chooses a spell in other battles. `fcPrefetchCombatCommands` lets a side
+with twice the enemy's strength and morale 10 cast only through `CanCastBreachWallSpell`, which still
+reads the owner's list, so a strong independent army assaulting walls does not cast.
 
 ---
 

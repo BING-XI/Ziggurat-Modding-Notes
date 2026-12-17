@@ -79,7 +79,8 @@ from piccave import pic
 VAFUR, MARK, MAX_LEN, OUT_AGE, OUT_PCT = 97, 0x56, 6, 3, 25
 SEQ_SMALL = 23                               # +1 = FIRELG
 SLOT = (0x00449000, 0x0044B000)
-SPELLTYPES, CLASS_GEYSER, KIND_CAST = 0x004672F4, 0x1E, 0x34
+import spelltypes                                  # noqa: E402
+SPELLTYPES, CLASS_GEYSER, KIND_CAST = spelltypes.table_va(), 0x1E, 0x34     # the live table (build_spelltypes_relocate.py)
 # AoWTCPCK thunks and code (preferred VAs)
 GETMAPLEVEL, GETFIELD, GETSPELL, SFXPLAY, RANDOM = 0x00401E64, 0x00401E54, 0x004029B4, 0x004022F4, 0x0040298C
 EXEC_CA, DAMAGE_ICONS, SET_ACTION, HIT_BLOOD = 0x0040259C, 0x00407C30, 0x004236E0, 0x0040992C

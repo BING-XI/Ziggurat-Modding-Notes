@@ -34,7 +34,8 @@ difference is worth **5 percentage points, not 10**, and the accuracy pin sits a
 | `THero` ATK / DEF / RES / DAM ceiling | 10 / 10 / 10 / 10 | **40 / 40 / 40 / 40** |
 | `TUnit` / `THero` DAM ceiling | 10 / 10 | **60 / 40** |
 | hero HP ceiling (Set == Get) | 30 / 30 | **100 / 100** (was 120/120 until 2026-08-31) |
-| item / medal-rank / morale / Leadership bonuses | ×1 | **×1, deliberately NOT doubled** (D2) — half as influential now |
+| item / medal-rank / Leadership bonuses | ×1 | **×1, deliberately NOT doubled** (D2) — half as influential now |
+| morale bonuses | −2/−1/0/+1/+2 ATK, `[−2,−1,0,0,0]` RES | **−4/−2/0/+1/+2 on each** (re-scaled 2026-08-26, re-tuned 2026-12-13) |
 
 **Two RNGs, briefly** (full rule: `12-re-toolchain.md`). Everything in this file — `HitRole`,
 `ExecuteDamageRole`, the effect-roll family, Shield's auto-resolve draw — uses the **RAW** generator,
@@ -55,14 +56,18 @@ whole battle then runs deterministically off the raw stream. A synced draw *insi
 | — HP-120 defect (units w/ XP showed HP 120) | fixed 🔨 APPLIED, UNTESTED (2026-08-26) | `build_medal_hpmv.py` v3 | `AoWEPACK.dpl` |
 | — hero ATK Set/Get split (points silently wasted above 40) | fixed 🔨 APPLIED, UNTESTED (2026-08-26) — see caveat in §5 | `build_hero_clamps.py` + fivepct/damhp manifests | `AoWEPACK.dpl` |
 | — HP ceiling 120 → 100 (4 places) | 🔨 APPLIED, UNTESTED (2026-08-31) | `build_hero_clamps.py`, `build_medal_hpmv.py` v4, `build_editor_spinners.py` | `AoWEPACK.dpl`, both editor exes |
+| — direct HP/MV from XP: divisors tier + 2 and 2 × (tier + 2) | 🔨 APPLIED, UNTESTED (2026-12-17; launch test only) | `build_medal_hpmv.py` v5 | `AoWEPACK.dpl` |
 | — regen/heal 8-bit wrap fixes | 🔨 APPLIED, UNTESTED (2026-08-24/26) | `build_newturn_healcap.py`, `build_healwrap_fixes.py` | `AoWEPACK.dpl` |
 | — map-fire dead-code fix (was ~4× too weak) | 🔨 APPLIED, UNTESTED (2026-08-26) | `build_firefeed.py` (`MAPFIRE_ATK/DAM=12/6`) | `AoWEPACK.dpl` |
 | — Burning/Decay/Turn-Undead-AI damage gap-fix | 🔨 APPLIED, UNTESTED (2026-08-26) | `build_damhp_gapfix.py` | `AoWEPACK.dpl` |
-| — morale re-scale (ATK ±4, RES ±6) | 🔨 APPLIED, UNTESTED (2026-08-26) | `build_morale_scale.py` | `AoWEPACK.dpl` |
+| — morale ladders: ATK and RES both −4/−2/0/+1/+2, units and heroes (re-scaled 2026-08-26, hero Attack 2026-08-27, re-tuned 2026-12-13) | applied; never looked at in game beyond a launch | `build_morale_scale.py`, `build_morale_hero_atk.py` | `AoWEPACK.dpl` |
+| — text that quotes the morale figures: Cause Fear / Holy Fear / Panicked descriptions, unit-window Morale tooltip | applied 2026-12-13 | `build_pfs_typos.py`, `build_morale_tooltip.py` | `Ability.pfs`, `AoWz.exe` |
 | — tactical wall/structure HP unified 40 stone / 10 wood | 🔨 APPLIED, UNTESTED (2026-08-26) | `build_tcpck_damhp.py` | `AoWTCPCK.dpl` |
 | — wall DEF 0 in manual combat, as in auto-resolve (was −4) | applied 2026-10-18 | `build_walldef0.py` | `AoWTCPCK.dpl` |
 | Hero library skill points spent down (589 unspent → 3) | 🔨 APPLIED, UNTESTED (2026-09-08) | `build_heroskill_spend.py` | `User/Ziggurat Heroes.ahl`, `Ziggurat release/User/` — **no binary** |
 | A hero holding unspent skill points is offered them | 🔨 APPLIED, UNTESTED (2026-09-22, v2; v3 guard 2026-09-24) | `build_hero_turn1_upgrade.py` (`0x55786CB3`→nops, `0x55787FE7` call-retarget, cave `C_TURN1 0x5584B000`) | `AoWEPACK.dpl` |
+| Two pools: 10 skill points (abilities) and 10 attribute points (stats) a level | applied 2026-12-16 | `build_hero_attrpool.py`, `build_ai_levelup_split.py`, `build_attrpool_labels.py` (+ `build_hero_turn1_upgrade.py` v5, `build_heroskill_keep.py` re-tune) | `AoWEPACK.dpl`, `AoWz.exe`, `AoWDevEd.exe` → `AoWzEd.exe` |
+| Hero library re-spent under the two pools (904 skill + 1288 attribute → 0 + 16) | applied 2026-12-16 | `build_library_attrpool.py` | `User/Ziggurat Heroes.ahl`, `Ziggurat release/User/` — **no binary** |
 | Excess-ATK → minimum-damage bonus | vanilla mechanism, RE only, no patch | — | `AoWEPACK.dpl` |
 | Strategic map damage (storms/grounds/fire/vortex/quake/poison) | vanilla mechanism; ATK/DAM sides doubled by the two passes above | — | `AoWEPACK.dpl` |
 | Missile trajectory & interception (manual tactical) | vanilla mechanism, RE only, no patch | — | `AoWTCPCK.dpl` |
@@ -156,7 +161,7 @@ completely different slots on a completely different class. An offset means noth
 | build | `CalculateStrikes @0x55767B24` | `CalculateUnitStrikes @0x557677CC` |
 
 Strike counts: attacker `[self+0x28]` = 2 (**+1 for ExtraStrike `0x73`**), defender `[self+0x2C]` = 2
-(no ExtraStrike check — matches the card's "when on the offense"). One boolean decides strike order:
+(no ExtraStrike check — matches the card's "when on the offence"). One boolean decides strike order:
 
 ```
 flip = defender.HasAbility(0x74 FirstStrike)
@@ -167,8 +172,8 @@ flip = defender.HasAbility(0x74 FirstStrike)
 `CalculateStrikes(self, flip)` seeds `side = flip` and alternates; total strikes are unchanged — **a
 pure reordering, not an extra swing.** Inside, gated on `i == 0 || (i == 1 && side != flip)`:
 
-- **Charge `0x6F`** — vanilla `+2` damage, **live `+5`** (byte-checked 2026-08-27 at `0x55767BCA` and
-  `0x55767872`: `83 43 04 05` vs pristine `83 43 04 02`) — only on the round's opening strike, and only
+- **Charge `0x6F`** — vanilla `+2` damage, **live `+8`** (byte-checked 2026-11-05 at `0x55767BCA` and
+  `0x55767872`: `83 43 04 08` vs pristine `83 43 04 02`) — only on the round's opening strike, and only
   when that strike belongs to the attacker (`side==0 && i==0`).
 - **Parry `0x71`** — vanilla `−2` attack, **live `−8`**. **Correction: the immediate byte at
   `0x55767BE3` (instruction `sub dword [ebx],8` at `0x55767BE1`) is `08`, not `04`.** Twin site
@@ -363,8 +368,10 @@ bytes and the order is harmless — it stops being harmless the moment ATK is ra
 | Morale (pre-2026-08-26 rescale) | `MoraleResistanceModifier 0x558E83D8`, `MoraleDefenseModifier 0x558E83E0`, morale→ATK bands in cave `0x5580C0F7` | superseded — see §4's morale re-scale |
 | Leadership | vanilla exported tables are **dead** — `build_leadership4.py` repointed `GetAttack`/`GetDefense` to its own tables at `0x5580F0C0`/`0x5580F0C8`, ATK/DEF `1,2,3,4` each, re-tuned 2026-08-20 to a flat +5/+10/+15/+20 pp ramp | freely re-tunable data, `build_leadership4.py` |
 
-⚠ Rank tables and (pre-rescale) morale tables are owned by `build_copper_medal.py`'s `STAT_TABLES` —
-reversing D2 means doubling them there and appending to `PRIOR_TUNINGS`, or its verify refuses.
+⚠ The rank tables are owned by `build_copper_medal.py`'s `STAT_TABLES` — reversing D2 means doubling
+them there and appending to `PRIOR_TUNINGS`, or its verify refuses. The two morale tables are NOT in
+`STAT_TABLES` (it covers `0x558E83C4..0x558E83D4`; checked 2026-12-13): they belong to
+`build_morale_scale.py`.
 
 **`HEROES.PFS` (the 50 predefined-hero library) remains undecided and un-doubled** — tags `0x10`
 ATK/`0x11` DEF/`0x15` RES, 1..3, 39/37/32 bytes — **until 2026-08-24's H6 decision, which doubled it**
@@ -479,10 +486,10 @@ spinner sites, **cannot be re-applied or undone** until `EXES` names the editors
 `(level × casterRES + 1) >> 1` (vanilla) → 2026-08-20: re-rounded to `(level × RES + 2) >> 2`
 (`DMG_ROUND=2, DMG_SHIFT=2`, closing the RES-doubling identity) → 2026-08-24: an **exact ×2** appended
 (`add eax,eax` after the shift, `build_turnundead_res.py` `DMG_SCALE=2`) so there is no rounding
-drift → 2026-08-27: `build_turnundead_double.py` set the pair back to `+1 / >>1`. Current live
-formula (byte-read 2026-10-28): `2 × ((level × RES + 1) >> 1)` = level × RES rounded up to even,
-clamped to 127, caves `0x5580E2A0` (combat damage) / `0x5580E300` (info-card display) — both scaled
-together.
+drift → 2026-08-27: `build_turnundead_double.py` set the pair back to `+1 / >>1` (level × RES,
+rounded up to even) → 2026-11-05: `build_turnundead_resdiff.py`. Current live formula: **level ×
+max(casterRES − targetRES, 2)**, no rounding, clamped to 127 (cave `0x5580E2A0`); the info card
+(`0x5580E300`) shows level × max(casterRES, 2). Details: `02-abilities-modded.md` §A.
 
 ### Charge and Self-Destruct: re-proven complete by enumeration
 
@@ -498,7 +505,7 @@ ability (unlike Wall Crushing), so the 10-vs-8 immediate asymmetry is real, not 
 **Charge (`0x6F`)** has no class of its own — only `ChargeRStr` exists, a generic enhancement ability,
 so there is no per-class family to miss. Every encoding of the id swept across both DPLs (9
 candidates): the real thing is `0x5576785F` + `0x55767BB7` (`GetAbilityEnabled(0x6F) → add dword
-[ebx+4],6` in both melee strike tables, live-verified at 6, damage-only). Remaining candidates are
+[ebx+4],imm8` in both melee strike tables, live 8 since 2026-11-05, damage-only). Remaining candidates are
 unregister lists, a different namespace (spell id `0x6F`), text/string data, or a serialisation field
 tag — none is a real Charge site. `AoWTCPCK.dpl` has zero references (tactical executes engine-built
 strikes); no cave tests `0x6F`.
@@ -617,7 +624,54 @@ was the defect above, not a legitimate cap hit.
 ⚠ **Open congruence question, deliberately left unresolved.** Base HP doubled but the XP-to-HP term
 (`XP/(level+1)`) did **not** — a veteran now gains proportionally *less* HP from experience than
 before the conversion. Doubling that term too would push the worst case to ~206 and break the ≤127
-wall; a real design choice, not an oversight.
+wall; a real design choice, not an oversight. (On 2026-12-17 the owner moved the term a step
+further the same way: `XP/(level+2)`, the subsection below.)
+
+### Direct HP and Movement from XP — one more step down (`build_medal_hpmv.py` v5, 2026-12-17)
+
+Owner: "Change the direct from XP bonuses to: HP: + XP ÷ (tier + 2); MV: + XP ÷ 2*(tier + 2),
+whole numbers only." The cave pair at `0x5580BE00`–`0x5580BE73` (hooks `TUnit.GetHits` and the
+movement getter behind it) computes `base + rank × K + XP div divisor`, with K_HP 2 and K_MV 1 per
+medal. Only the two divisors of the XP term moved; the medal term, the cap cave and the `HPC2`
+gate are v4's.
+
+| | v0 to v4 | v5 | +1 per XP at unit level 1 / 2 / 3 / 4 |
+|---|---|---|---|
+| HP | tier + 1 | tier + 2 | 3 / 4 / 5 / 6 XP (was 2 / 3 / 4 / 5) |
+| MV | 2 × tier + 2 | 2 × (tier + 2) | 6 / 8 / 10 / 12 XP (was 4 / 6 / 8 / 10) |
+
+- **Bytes, four in all.** `0x5580BE33`: `89 C1 41` (`mov ecx,eax / inc ecx`) → `8D 48 02`
+  (`lea ecx,[eax+2]`), same length. `0x5580BE5B`: the immediate of `lea ecx,[eax+eax+2]` → `+4`.
+  `lea` reads the pointer-dirty EAX of `GetUnitLevel` whole, and only CL reaches `div cl`, exactly
+  as before. "Whole numbers only" is what the cave already did: `div cl` keeps the quotient.
+- **Ranges only shrink.** XP is capped at 200: the HP term is at most 66 at level 1 (was 100) and
+  the MV term at most 33 (was 50), so the cap at 100 binds less and the MV twin's uncapped 8-bit
+  path has more room.
+- **Neighbours.** `build_heroicchoice.py` and the Arena read only the two K bytes and the cap
+  compare; they, `build_damhpdouble.py`, `build_haste_moves.py`, `build_hero_clamps.py` and
+  `build_newturn_healcap.py` printed exactly the same before and after (three of them abort on
+  sites that belong to other features, and did so before this change).
+- **Checked.** `--emulate` (new): both getters under unicorn on the target bytes, levels 1–4 ×
+  XP 0–200 × base values up to the cap, 12,060 runs, every HP and MV equal to the formula, nothing
+  stubbed. `--dis` was listed in the script's header and never implemented; it exists now. Launch
+  test PASS (2026-12-17). Nothing seen in play.
+- **Traps met.** (1) A first draft wrote the old HP instruction as `8B C8 FF C1` from the mnemonic
+  listing; the live bytes are the shorter `89 C1 41`, and the script's own version check refused
+  the draft. Read encodings from the file. (2) `re_tools/dasm.py` joins its first argument to the
+  game folder: pass the bare module name (`AoWEPACK.dpl`). `../AoWEPACK.dpl` silently
+  disassembles the vanilla GOG copy. (3) The script minted its `.pre-medalhpmv2` backup on any
+  apply, a re-tune included, so the v4 → v5 run created that file holding v4 bytes under a name
+  that promises the pre-v2 state; it was removed, and the backup is now minted only from v0/v1.
+  Courtesy snapshot of the pre-v5 module: `backups/AoWEPACK.dpl.pre-medalxp5`. (4) The script file has
+  CRLF line endings; Python text-mode splices rewrote all of it as LF, so every line showed as
+  changed. Restored. Splice such files in binary mode and run `file` on them afterwards.
+- **The manual** states both rules on its Experience page: `manual_data.json` misc rows "HP bonus
+  from XP" and "MV bonus from XP", each compared at build time with the bytes at `0x5580BE33` and
+  `0x5580BE58` (`DRIFT_CHECKS` in `build_ziggurat_manual.py`; a mismatch prints `WARN: drift:`).
+  The manual is the only place the rule is written: a search of all 2,143 shipped files (518 MB)
+  for the old and the new digit strings finds nothing else.
+- **Unproven.** Nothing in play. The unit card and combat read these getters, so they follow; no
+  display shows the XP term on its own.
 
 ### Hero ATK Set/Get split — the trap that also produced the HP bug's cousin
 
@@ -710,24 +764,59 @@ value to 12, which is `build_terror_atk12.py`'s target and the number the live D
 **five** sites. A future audit that diffs live-vs-manifest will flag Terror as "un-converted": it is
 not, it is re-tuned. See `04-spells-modded.md`.
 
-### Morale re-scaled (`build_morale_scale.py`, reverses the D2 exception)
+### Morale: both ladders −4 / −2 / 0 / +1 / +2 (`build_morale_scale.py`, `build_morale_hero_atk.py`)
 
-The 5% conversion deliberately left morale unscaled ("becomes half as influential" — D2). On the
-doubled scale a morale swing bit half as hard while the Manual still printed the old numbers. Reversed
-by user ruling. **Ziggurat's arrangement is not vanilla's, and the difference decides what to edit:**
+Morale moves **Attack and Resistance and nothing else** — no Defence, no Damage. The owner's figures
+of 2026-12-13, by band from Terrible to High: **ATK `−4/−2/0/+1/+2` and RES `−4/−2/0/+1/+2`**, the
+same for units and heroes. History: the 5% conversion left morale unscaled (D2); 2026-08-26 doubled
+it (ATK `−4/−2/0/+2/+4`, RES `[−6,−4,−2,0,+2]`); 2026-08-27 gave heroes the Attack ladder;
+2026-12-13 re-tuned both ("resistance is also oddly scaled"), which made Okay morale neutral.
+
+| band (raw morale) | ATK unit | ATK hero | RES unit & hero |
+|---|---|---|---|
+| Terrible ≤ 20 | −4 | −4 | −4 |
+| Poor 21–40 | −2 | −2 | −2 |
+| OK 41–60 | 0 | 0 | 0 |
+| Good 61–80 | +1 | +1 | +1 |
+| High 81+ | +2 | +2 | +2 |
 
 - **ATTACK is a Ziggurat addition** — vanilla has no morale→ATK link. `TUnit.GetAttack` hooks a cave
-  at `0x5580C0FC` reading morale from `[ebx+0x26]`, five bands, clamped [0,40]. Ladder
-  `−2/−1/0/+1/+2` → **`−4/−2/0/+2/+4`**. ⚠ Has bonuses at high morale, not only penalties at low. Two
-  rungs had no immediate to double (`dec al`/`inc al`) and were re-encoded in place as
-  `sub al,2`/`add al,2` — same length, no jump displacements move.
-- **RESISTANCE** — `MoraleResistanceModifier 0x558E83D8`, vanilla `[−2,−1,0,0,0]`, pre-rescale
-  Ziggurat `[−3,−2,−1,0,+1]`, now **`[−6,−4,−2,0,+2]`**. Read by `TUnit.GetResistance @0x55782AF7` /
-  `THero.GetResistance @0x5578856D`.
-- **DEFENCE deliberately NOT changed.** `MoraleDefenseModifier 0x558E83E0` stays vanilla
-  `[−2,−1,0,0,0]` and is still live (readers: `TUnit.GetDefense @0x55782A6B`, `THero.GetDefense
-  @0x55788449`, cave `0x5580BFCE`). The ruling named Attack and Resistance only — morale's Defence
-  component remains half as influential. Trivial to add if that is ever unwanted.
+  at `0x5580C0F7` (its ladder starts at `0x5580C0FC`) that reads morale from `[ebx+0x26]`, then
+  clamps ATK to [0,40]. The four rungs are two-byte immediates owned by `build_morale_scale.py`:
+  `0x5580C114` `add al,2`, `0x5580C118` `sub al,4`, `0x5580C11C` `sub al,2`, `0x5580C120` `add al,1`.
+  ⚠ Bonuses at high morale, not only penalties at low. Heroes take a **second copy** of the ladder,
+  `build_morale_hero_atk.py`: hook `0x557883B1` in `THero.GetAttack`, cave `0x55818200`, applied
+  before the hero [0,40] clamp. **No script keeps the two in step — move both by hand.**
+- **RESISTANCE** — `MoraleResistanceModifier 0x558E83D8`: vanilla `[−2,−1,0,0,0]`, pre-rescale
+  Ziggurat `[−3,−2,−1,0,+1]`, `[−6,−4,−2,0,+2]` from 2026-08-26, now **`[−4,−2,0,+1,+2]`**
+  (`build_morale_scale.py`). One table serves `TUnit.GetResistance @0x55782AF7` and
+  `THero.GetResistance @0x5578856D`; the ceilings after it are 60 for units and 40 for heroes.
+- **DEFENCE: none.** `MoraleDefenseModifier 0x558E83E0` is `[0,0,0,0,0]` (owner, 2026-08-27: morale
+  is an Attack and Resistance mechanic), so the hero reader `THero.GetDefense @0x55788449` adds zero.
+  Units never reach the table: `TUnit.GetDefense` carries a pre-convention no-op, `inc eax; dec eax`
+  at `0x55782A70`, in place of vanilla's `add al,[edx]` (2026-01..03; `02-abilities-modded.md`,
+  "Unit morale→defence"). A third reader, a cave at `0x5580BFBF`, is **dead code** — no branch in
+  the DLL leads into it. A morale Defence term for units again therefore takes the table *and* that
+  no-op; heroes need only the table. Byte-read 2026-12-13.
+- **Ceilings come after the bonus:** a unit already at ATK 40 or RES 60 (a hero at 40 / 40) gains
+  nothing from Good or High morale.
+- Bands are vanilla and untouched (`MoraleValueToMorale @0x5575AD64`, `TMorale`): Terrible ≤ 20, Poor
+  21–40, OK 41–60, Good 61–80, High 81+, on the raw value at `+0x26` (`UpdateMoraleValue` clamps it
+  to [−25, +125]; 50 with no location). A Leader's value is always 90 (`TLeader.GetUnitMoraleValue`).
+  What moves the value only shifts a unit between bands: race–terrain ±10, race hatred in the stack
+  −10, Bard's Skills +30, Holy Fear −40, Panicked −80, Rallied +30 (`build_rally.py`), a player-wide
+  modifier, flyers underground (`build_cave_flyer_morale.py`).
+- **Text that quotes the figures** (moved with them, 2026-12-13): `build_pfs_typos.py` — the Cause
+  Fear, Holy Fear and Panicked descriptions in `Ability.pfs` read `(Atk-4 Res-4)`; and
+  `build_morale_tooltip.py` — the unit window's Morale label tooltip in `AoWz.exe` (RCDATA
+  `TUNITWINDOW`, `MoraleLbl`), vanilla's "Poor [Def-1/Res-1], Terrible [Def-2/Res-2]" until then,
+  rewritten in place at the same length as "Morale modifiers (Atk and Res): High [+2], Good [+1],
+  Okay [-], Poor [-2], Terrible [-4]". The Manual's Morale rows and its "five percent steps" note
+  say the same (`manual_data.json`, `build_ziggurat_manual.py`).
+- **Still vanilla and untouched:** desertion (`TArmy.UpdateDesertion`, byte-identical to vanilla) —
+  units at 40 or below can leave an army whose party status is unhappy.
+- Unproven: none of this has been looked at in game beyond a launch. Auto-resolve was not traced to
+  the getters; it runs through the same `TCombat.ExecuteCombatAction` as manual battle.
 
 ### Flyers lose morale underground (`build_cave_flyer_morale.py`, 2026-09-27)
 
@@ -996,8 +1085,8 @@ trip, skipped when `TSetupSettings[+0x20] != 0`, which `hPickMap` reads from the
 | HP | `+0x6D` | **2** | `0x55786CF5 6B C0 02` |
 | MOV | `+0x6E` | **3** | cave `0x5580C800`, called from `0x55786CFA` |
 
-⚠ The AI level-up chooser's five gates must equal these prices; `build_ai_levelup_gates.py` checks
-and re-syncs them, so re-run it after any re-price.
+⚠ `build_ai_levelup_split.py` bakes these prices and the caps into its cave (read from the setters,
+DRIFT-checked against this list): re-run its `--apply` after any re-price.
 
 Then, per ability id the hero has: `+ Ability.GetSkillPoints(hero)`, and if the **chassis** has it
 too, `- Ability.GetSkillPoints(chassisOwner)`. ⚠ The entry point is VMT **`+0x80` `GetSkillPoints`**,
@@ -1041,9 +1130,12 @@ claimed by no build script. The answer is 10 either way, from the cave.
 chassis ability and its level record onto the hero wherever the hero's level is lower — so the
 effective level is `max(hero, chassis)` and the chassis credit always cancels exactly.
 
-**Level ↔ XP.** `HeroExperienceTable @0x558E84B4`, stride 8. The **XP column is at `+4`**, i.e.
-`0x558E84B8`: live `20,30,40,50,60,70` against vanilla `15,15,20,20,25,25`. So levels 1–9 sit at XP
-**0, 20, 40, 60, 80, 110, 140, 170, 200** (re-derived from the live table 2026-09-22).
+**Level ↔ XP.** `HeroExperienceTable @0x558E84B4`, stride 8. The **first dword is the per-turn hero
+trickle** and the **XP column is at `+4`**, i.e. `0x558E84B8`. Live since 2026-12-16
+(`build_hero_levelup_pace.py`): trickle **1**, thresholds **20,25,30,40,50,60** (a first pass the
+same day used 15,20,25,30,35,40; before that: trickle 2, thresholds `20,30,40,50,60,70`; vanilla:
+trickle 1, thresholds `15,15,20,20,25,25`). So levels 1–9 sit at XP **0, 20, 40, 60, 80, 105, 130,
+155, 180**; level 30 at **1105** (the first pass was 810; vanilla 585).
 
 ```
 LevelToExperience(L) @0x557876A0 = sum over k=1..L-1 of table[k div 5], skipping (k div 5) > 5
@@ -1054,37 +1146,11 @@ are not inverses up there and must not share one implementation. ⭐ Below that 
 inverses, and the `jg` is strictly-greater, so `ExperienceToLevel(LevelToExperience(L)) == L` with no
 off-by-one — verified for L = 3, 5 and 8 against the live table.
 
-**The five `ExecuteUpgradeHeroAI` constants are skill-point gates, set equal to the prices** —
-`build_ai_levelup_gates.py`, 🔨 APPLIED, UNTESTED (2026-09-24).
-- **How the routine works:** `THero.ExecuteUpgradeHeroAI @0x55787A24` sets
-  `esi = GetSkillPoints` (`0x55787A49`). It offers a stat only when `cmp esi,N / jl` passes and
-  `bought + chassis` is under the cap (`cmp eax,M / jge`; live caps 20/20/20/20/60). So N means
-  "unspent points on hand", not a level.
-- **History:** vanilla's N values, 5/5/5/10/5, are exactly vanilla's prices. Ziggurat carried a
-  hand-edit 4/16/8/8/3, which a 2026-09-08 ruling read as target levels. Under it, DEF was offered
-  only while the AI held 16+ unspent points.
-- **Owner ruling 2026-09-24:** match the prices.
-
-| gate imm | field | stat | was | now = price |
-|---|---|---|---|---|
-| `0x55787A52` | `+0x6A` | ATK | 4 | 3 |
-| `0x55787A77` | `+0x6B` | DEF | 16 | 6 |
-| `0x55787A9F` | `+0x6F` | RES | 8 | 2 |
-| `0x55787AC7` | `+0x6C` | DAM | 8 | 4 |
-| `0x55787AEF` | `+0x6D` | HP | 3 | 2 |
-
-⚠ The gates must move with the prices. The script reads the prices from `UsedSkillPoints` rather
-than hard-coding them, so after any re-price its dry run says DRIFT and `--apply` re-syncs. Surgical
-`--undo` restores 4/16/8/8/3.
-
-In-game checklist:
-1. Follow an AI hero over several level-ups: DEF and RES now rise too, not only ATK and HP.
-2. AI heroes still stop at the caps (20; HP 60).
-3. No AI hero ends a level-up with negative unspent points.
-
-The same routine's three ability offers at `0x55787B72`, `0x55787B93` and `0x55787CE6` are **Frost
-Bolts `0x7A`** where vanilla offers **Archery `0x16`**. That is a deliberate owner hand-edit, confirmed
-2026-09-24, with no owning script.
+**Retired: the AI's stat gates.** `build_ai_levelup_gates.py` (2026-09-24) set the five stat
+gates of `THero.ExecuteUpgradeHeroAI @0x55787A24` equal to the prices. Since 2026-12-16
+`build_ai_levelup_split.py` retargets that routine's only call (see "Two pools" below), so the gates
+and the routine's three Frost Bolts `0x7A` offers (an owner hand-edit of vanilla's Archery) are dead
+code, left applied.
 
 **Caps** (`SetUnitAttack @0x557877BC`, `SetUnitHits @0x557878A0`): ATK `cmp edx,28h` at `0x557877D6`
 = **40**, HP `cmp edx,64h` at `0x557878BA` = **100**, both against `chassis + bought`.
@@ -1093,6 +1159,127 @@ Bolts `0x7A`** where vanilla offers **Archery `0x16`**. That is a deliberate own
 the cap clamp above it still fires, so an over-cap stat is **silently truncated** with no error.
 Assert the caps before writing; do not rely on the engine.
 
+
+### Two pools — skill points and attribute points (2026-12-16)
+
+Owner's design: a hero gains **10 skill points and 10 attribute points a level**. Attribute points
+buy only ATK/DEF/DAM/RES/HP/MV, skill points only abilities; the prices above are kept; both pools
+are `level*10 + 10`. Nothing new is stored, so saves, PBEM and `.ahl` files keep their format:
+
+```
+AbilityCost(hero) = UsedSkillPoints' ability loop 0x55786D02..75, copied (owned minus chassis)
+skill pool        = cache*10 + 10 - AbilityCost - [hero+0x50]     GetSkillPoints, retargeted
+attribute pool    = cache*10 + 10 - (UsedSkillPoints - AbilityCost)
+```
+
+The write-off `[hero+0x50]` stays on the skill pool. Assumed defaults, stated to the owner: both
+pools start at `+10` at level 1, and only an ability purchase discards a kept level-up offer.
+
+| script | what | where |
+|---|---|---|
+| `build_hero_attrpool.py` | the pools: entries `E_ABCOST 0x558AF000`, `E_ATTR +8`, `E_ATTRMAX +0x10`, `E_MIN +0x18`, `E_MAX +0x20`, `E_ANY +0x28` (jmp table, stride 8), routines from `0x558AF040` | `GetSkillPoints`' two `call UsedSkillPoints` (`0x557875DD`, `0x557875FA`) → `E_ABCOST`; the six setters' budget calls (`0x557877E6` ATK, `0x55787832` DEF, `0x5578787E` DAM, `0x557878CA` HP, `0x55787916` MV, `0x55787962` RES) → `E_ATTR`; `SetLevel` `0x55787785` → `E_MIN`; `TPlayer.Validate`'s warning `0x55751D55` → `E_ANY` |
+| `build_hero_turn1_upgrade.py` v5 | day-1 offer: guard 1 tests `E_MAX`, so either pool opens it | cave `0x5584B021` |
+| `build_heroskill_keep.py` (re-tuned) | a kept offer is discarded only when `AbilityCost` moves (`[hero+0x4E]` word holds it) | its `C_PRE`/`C_POST` |
+| `build_ai_levelup_split.py` | the AI: stats from the attribute pool (weights ATK 10, DEF 25, RES 10, DAM 10, HP 10, MV 5, up to the purchase caps), then abilities from the skill pool (`AI_WEIGHTS` from `14-ability-ratings.md` × race tier); Spell Casting keeps vanilla's 9999 / save rule; P1 synced draw per pick | `0x55787FBE` → `C_AI 0x558AF200` |
+| `build_attrpool_labels.py` | the readouts (`07-ui.md` §2.8d) | `C_RD 0x558AFE00` + exe stubs |
+| `build_library_attrpool.py` | the hero library re-spent ("Re-spent under the two pools", below) | `User/Ziggurat Heroes.ahl` |
+
+Who sees which pool: every ability check (level-up dialog, leader setup, editor) and the AI's
+ability phase see the skill pool; every stat purchase (dialog, `THeroUpgradeTE.Execute` on every
+peer, `TLeaderSetupWin`, the editor's spinners, the AI, `THero.Loaded`) sees the attribute pool.
+Undo order: library (its heroes would be over budget in one pool), labels, AI split, keep, turn-1,
+then attrpool (its `--undo` refuses while anything calls into its slot). Keep's and turn-1's
+`--undo` remove their whole feature; to keep them without the pools, re-tune them to call
+`UsedSkillPoints` / `GetSkillPoints` again first.
+
+Unproven: no hero has been levelled in game under the two pools; the AI phases and the readouts
+are static work.
+
+### Hero level-up pace — the table and the trickle (2026-12-16)
+
+Owner's tuning, after the unit Heroic ladder and the unit-only XP channels (Drillmaster, Mentor)
+left heroes behind: the hero XP thresholds go 20/30/40/50/60/70 → **20/25/30/40/50/60** (a first
+pass the same day, 15/20/25/30/35/40, was superseded; level 30 at 1105 XP, was 1330) and the table's
+per-turn trickle 2 → **1**. `build_hero_levelup_pace.py` owns both columns (the six 8-byte entries at
+`0x558E84B4`); its `--undo` returns (2,20)...(2,70). `THero.ValidateHeroUpgrade @0x55787D54` adds the
+first column at the start of the owner's turn, before the level-up test: player type 2 adds one more
+(2/turn), every other type gets 1/turn. The level-up test, the cache lag and the offer gate are
+unchanged.
+
+- `build_heroskill_spend.py`'s `EXPECTED_XP_TABLE` guard moves with the table.
+- **Existing saves and the library.** The table is below the pre table from level 6 up, so a saved
+  hero whose stored XP already passes a new threshold gets the ordinary `ValidateHeroUpgrade` cache
+  lag and the level-up dialog on its next owner turn. The 50 shipped library heroes were then
+  re-spent under the two pools the same day ("Re-spent under the two pools", below): 34 fell 1–2
+  levels (170 → 128 in total), every stored level still maps to its stored XP under this table, and
+  two (Norshin and Freya, levels 6–7) keep XP 110/140 where the current exact thresholds are
+  105/130.
+
+Launch test, 2026-12-16 (current table): a hidden copy reached the main menu (`Age of Wonders`,
+640×480) with the 20/25/30/40/50/60 table in its `AoWEPACK.dpl` and `ddraw.dll` not loaded at
+start-up.
+
+### Hero battle-XP share — `build_hero_battle_xp.py` (2026-12-16)
+
+Owner's design, retuned the same day: **each hero on a side that fought in the battle gains 25% of
+that side's gross battle XP per level of their own Leadership** — 0% at level 0, 25/50/75/100% at
+I/II/III/IV. The XP is not divided among heroes: every hero with Leadership earns their own share.
+The earlier 25%-pool/split version was a first pass and is superseded. The gross is all XP the
+side's units actually gained in the battle, both sides, win or lose; the source is the whole side
+(all allied units that fought, including the hero), and every hero on that side that is in the
+battle is a recipient. The ATK/DEF part of Leadership remains stack-only. The share is additional
+(the units keep their own XP; the fame calculation is untouched) and is paid **after the fame
+calculation**, directly into each hero's strategic XP; AI heroes are included. With gross `G` and
+own Leadership `L` (clamped 0..4), each hero gets
+
+    floor(G * L / 4)
+
+— one floor per hero. At L = IV that is 100% of the gross; at L = 0, nothing. Every hero on the side
+is scanned independently; no hero count enters the arithmetic. Sides come from
+`TCombatObject.GetSide`; every `THero`/`TLeader` in the battle's `TCombatData` counts, dead or
+alive, and allied players' units feed the same side's gross. There is no player-type filter.
+
+- `0x55725509` (the strategic SetExperience `call [ecx+0x160]` inside
+  `TCombatUnit.SetExperience 0x55725504`, the resume target of `build_fame.py`'s entry cave) →
+  `C_SETXP 0x558B0400` (237 B). It performs that call between two `GetExperience` (+0x15C) reads so
+  the gross is the actual post-clamp gain, and finds the side by matching the strategic unit in
+  the current map battle's `TCombatData` (`map[0x558FA040]+0x120 -> combat+0xC`), using
+  `GetCount`/`GetObjects` and `IsClass(TCombatUnit)`. The two side totals are BSS `0x558FA240`
+  (side 0) and `0x558FA244` (side 1), zeroed at the end of each Finalize. No new save fields.
+- `0x55727E87` (the two instructions after `build_fame.py`'s `TCombat.Finalize 0x55727E81` hook and
+  its cave's resume target) → `C_FINAL 0x558B0800` (322 B). It scans the same `TCombatData` once:
+  each `TCombatUnit` whose strategic unit is a `THero`/`TLeader` is paid its own share. It reads
+  the hero's own Leadership (`THero.GetInherentAbilityLevel`, VMT +0xBC, ability `0x2E`), clamps
+  0..4, skips 0, computes `floor(gross_side * L / 4)`, then **adds** that to the hero's current XP:
+  GetExperience (VMT +0x15C), plus the share, then SetExperience (VMT +0x160). It re-executes the
+  displaced `mov eax,[eax+0x2C]; mov ebx,[eax+8]` and resumes at `0x55727E8D`. The BSS is cleared
+  after both sides.
+- The hero's **own/inherent** Leadership is used, not the effective +0x144 that includes a borrowed
+  Leadership aura. `LEADERSHIP_SLOT` is one constant; changing it to `0x144` and re-applying makes
+  borrowed levels count.
+- No RNG. The hero SetExperience calls do not go through `TCombatUnit.SetExperience`, so the share
+  is not counted as gross and does not feed the fame balance. `build_fame.py`'s cave tails must
+  keep jumping to `0x55725509` and `0x55727E87`; that script's Battles paragraph records the
+  forward hazard.
+- Leadership card (`Ability.pfs` record 56, owned by `build_pfs_typos.py`): "Other units in the
+  stack gain +1 Attack and +1 Defense per level. The hero also gains 25% of their side's battle XP
+  per Leadership level." The card is a separate undo; the four hand-written manual passages were
+  not changed for the XP sentence.
+- Launch tests, 2026-12-16 (revised rule and card text) and 2026-12-17 (after the additive-XP fix):
+  hidden copies reached the main menu (`Age of Wonders`, 640×480, class `aowz.exe`) and stayed up
+  2 s with no error window. The hooks are battle-path only; no battle was played, so the add itself
+  is still untested in game (the owner found the overwrite on a real save).
+
+Unproven: a mid-battle save/reload does not carry the BSS gross; a non-map combat that reused a map
+strategic object would count; dead heroes are counted if the engine still has their combat unit in
+`TCombatData`; own/inherent Leadership is the assumption above.
+
+**Bug found in game, 2026-12-17 (Broken Bow turn 30).** `THero.SetExperience` is an absolute setter:
+`mov [hero+0x48], edx`, then a clamp. The first pass and the retuned rule passed it only the share,
+so every battle replaced a paid hero's raw XP with that battle's share; the reported leader showed
+**6 XP**. Fixed by reading GetExperience (+0x15C), adding the share, then SetExperience;
+`C_FINAL` is now 322 B. A save written by the broken build keeps the replaced value (the owner
+rules that affected PBEM turns are redownloaded, not repaired).
 
 ### Unspent skill points are offered — `build_hero_turn1_upgrade.py`
 
@@ -1145,7 +1332,7 @@ a permanent 10-point budget loss written into the save. Guard 1 makes the behavi
 Guard 3 floors the cache at 1, because this write bypasses `SetLevel`'s clamp.
 
 **Scope**: every hero on **day 1 only** (guard 0, v4 2026-10-04), on its owner's turn. AI-owned
-included; `ExecuteUpgradeHeroAI` spends for them. v2/v3 fired every turn while points were unspent,
+included; the AI routine spends for them (`build_ai_levelup_split.py`'s `C_AI` since 2026-12-16). v2/v3 fired every turn while points were unspent,
 so a declined prompt returned each turn; the owner ruled it turn-1 only. Guard 0 resolves the map
 PIC (held in ESI for guard 4) and skips the lag unless `[map+0x174] == 1` (`pbemday1.MAP_DAY`).
 Later level-ups reach `ValidateHeroUpgrade` through vanilla's own lag, unchanged.
@@ -1217,11 +1404,11 @@ Abilities come from `TAbilityOwner.ReadWrite @0x5574F318`: tag `0x02` bit count,
 (LSB-first, bit index **is** the ability id), `0x31` the `TIntegerList` of ids owning a data
 sub-record, and per-ability sub-records at `tag = id + 0x32` with the level at inner tag `0x0A`.
 
-The chassis is `HERORES.PFS` at the index in tag `0x08` — `THeroResourceList.GetHeroResource
-@0x5578A0FC` indexes the list by **position**, and HERORES ids are *not* contiguous (0..11, 18..29,
-36..47, 54, 55), so position ≠ id above 11. Every hero in this library uses 0..11, where they
-coincide. Six heroes carry no tag `0x08` at all; `THero.Create` leaves `[hero+0x44]` at 0, so their
-chassis is index 0, "Human".
+The chassis is the `HERORES.PFS` record whose **id** is tag `0x08` — `THeroResourceList.GetHeroResource
+@0x5578A0FC` indexes a sparse list keyed by record id, nil at the gaps (12–17, 30–35, 48–53).
+Measured live 2026-11-03: 83 entries for 65 records, entry 38 the Lizard leader. (Every record's
+grid slot, tag 3, equals its id, so the measurement cannot tell id from slot.) Six heroes carry no
+tag `0x08` at all; `THero.Create` leaves `[hero+0x44]` at 0, so their chassis is 0, "Human".
 
 ⚠ **Never re-derive a record directory — append only.** The engine's writer picks entry widths and
 order by nothing recoverable from the data (`build_item_hpmv_data.py` proved this on `Zig.ail`).
@@ -1270,6 +1457,26 @@ The floor of 1 is reached but never has to truncate — nothing would have gone 
 bytes. Worst case after the edit is ATK 10/40 and HP 29/100 — nowhere near a cap.
 `Ziggurat release/User/` got the same bytes; `User/Special Heroes.ahl`, `Release/HEROES.PFS` and
 `Ziggurat upload/` were deliberately not touched.
+
+#### Re-spent under the two pools — `build_library_attrpool.py` (2026-12-16)
+
+Owner's ruling: "Spend library heroes' points, including reducing their level to clear most of the
+new excess." Under the two pools the 50 heroes held **904 skill and 1288 attribute points** unspent
+(stat spending came back as skill points, ability spending as attribute points). Per hero, on top of
+the result above and Caspar's refund (`build_levelup_costs.py`):
+
+- level − `min(skill, attr) // 10`, floor 1, tags `0x16` and `0x18` (the new level's XP boundary):
+  26 heroes drop one level, 8 drop two, levels 170 → 128 in total;
+- the attribute rest in rounds of one point each, DEF, ATK, DAM, RES, HP, within the caps (no MV);
+- the skill rest on abilities in the AI's own order (`AI_WEIGHTS` × race tier), highest weight
+  first: 103 abilities and 14 levels of Leadership or Marksmanship the hero already held.
+
+Result **0 skill + 16 attribute** unspent (16 heroes keep 1 point; the cheapest stat costs 2).
+The file grows 8670 → 8960 bytes: appended stat tags, and bitsets grown where a bought id lay past
+the hero's ability count (tag `0x02`; `TCustomAbilityList.ReadWrite @0x5574E2BC` reads
+`(count+7)//8` bytes of tag `0x03`). `build_heroskill_spend.py` is superseded for this file. Undo
+the new script before it or before `build_levelup_costs.py`, which leaves the hero file alone while
+the new script is installed and now checks the skill pool only.
 
 ---
 
@@ -1450,25 +1657,24 @@ hooking here must preserve that.
 | Map fire | `TArmy.TriggerFireDamage @0x55790110` | **12** (fixed 2026-08-26, §4) | **6** | `dtFire` |
 | Vortex | `TVortexTE.Process @0x557A13CC` | 8 (pre-doubling; not independently re-verified post-doubling — see note below) | variable (EBX) | pushed |
 | Town quake | `TTownQuake.TriggerArmyDamage` | 7 (pre-doubling figure) | 5 (pre-doubling figure) | `dtPhysical` |
-| Poison plant | `TPoisonPlant.TriggerArmyDamage` | 6 (pre-doubling figure) | 2 (pre-doubling figure) | `dtPoison` |
-| Holy ground | `THolyGround.TriggerArmyDamage @0x557C7E18` | 6 (pre-doubling figure) | 4 (pre-doubling figure) | `dtHoly` |
-| Unholy ground | `TUnHolyGround.TriggerArmyDamage @0x557C8FA4` | 6 (pre-doubling figure) | 4 (pre-doubling figure) | `dtDeath` |
+| Poison plant | `TPoisonPlant.TriggerArmyDamage @0x557C4044` | **12** (`0x557C4171`; vanilla 4) | **4** (`0x557C416C`; vanilla 3) | `dtPoison` |
+| Holy ground | `THolyGround.TriggerArmyDamage @0x557C7E18` | **12** (`0x557C7F5A`; vanilla 3) | **8** (`0x557C7F55`; vanilla 4) | `dtHoly` |
+| Unholy ground | `TUnHolyGround.TriggerArmyDamage @0x557C8FA4` | **12** (`0x557C90C7`; vanilla 4) | **8** (`0x557C90C2`; vanilla 3) | `dtDeath` |
 | *(Ziggurat)* | fire-heals-fire cave | — | — | — |
 
-⚠ **Open item.** The ATK sides above (except map fire) are 5%-conversion stage-6 addresses and are
-confirmed doubled (Ice/Lightning/Death/Divine/Fire Storm and Pestilence, Map fire, Vortex, Town quake,
-Poison plant, Holy/Unholy ground — 12 sites, addresses in §3's stage-6 table). The DAM sides are
-covered by the DAM/HP pass's stage-3 count ("hazards ×7, storms ×6" among its 85 sites) but **no
-per-address table for the non-storm hazard DAM immediates exists in this corpus** — only Map Fire's
-was individually re-derived (via the dead-code defect investigation, §4). The values shown as
-"pre-doubling figure" above are this doc's 2026-08-18 measurement, doubled arithmetically for display
-but **not independently byte-verified post-doubling** the way Map Fire was. Byte-diff Town Quake,
-Poison Plant and the two Grounds' damage immediates before quoting them as fact.
+⚠ **Open item.** Poison Plant and the two grounds are byte-verified in the table above (the live
+immediate and its vanilla value). Vortex and Town quake are not: their ATK sides are 5%-conversion
+stage-6 addresses (§3's stage-6 table), and their DAM sides are covered only by the DAM/HP pass's
+stage-3 count ("hazards ×7" among its 85 sites). Byte-diff those two before quoting their damage as
+fact.
 
-**Only two sources also apply status effects** — callers of `TAbstractUnit.ExecuteDamageEffects
-@0x55781E28` are exactly `ExecuteStormDamage` and `TPoisonPlant.TriggerArmyDamage`. Grounds, map fire,
-vortex and quake deal typed damage only, no debuff (holy/unholy ground does not curse you, despite the
-tempting assumption). Every caller clamps to the target's remaining HP first.
+**Three sources also apply status effects** — `TAbstractUnit.ExecuteDamageEffects @0x55781E28` is
+called by `ExecuteStormDamage` (Pestilence, Death Storm, Divine Storm), `TPoisonPlant.TriggerArmyDamage`
+(`0x557C41D2`, poison) and `build_ground_debuffs.py`'s two caves (`0x5584D400`, `0x5584D440`: Holy
+Ground → Vertigo, Unholy Ground → Cursed), each to a unit still alive after the damage. Every status
+is a roll against Resistance (`build_stormeffectroll.py`: strength 10, +4 for the matching Protection,
+−4 for the matching Weakness). Map fire, vortex and quake deal typed damage only. Every caller clamps
+to the target's remaining HP first.
 
 ### `TDamageType` — the enum (RTTI-derived, authoritative for every 16-bit type mask in the engine)
 
@@ -1500,22 +1706,52 @@ enum ordinals (not a bitmask), `StormDamageType 0x558E8330`: live bytes `09 00 0
 | 4 | Ice Storm | 8 / 5 | `dtCold` |
 | 5 | Lightning Storm | 8 / 6 | `dtLightning` |
 | 6 | Pestilence | 7 / 1 | `dtPoison` |
+| 6 (map clouds) | Dust Storm, Snowstorm / Holy Cloud, Death Cloud (`build_map_clouds.py`, 2026-11-22; live values): type 6 with the cloud's kind in BSS `0x558FAC08`, case 6's cell and the damage-type and effect sites hooked | 12 / 2, 10 / 4 | `dtPhysical`, `dtCold` / `dtHoly`, `dtDeath` (`10-ai-and-structures.md` §23) |
+| 7 | Acid Storm (`build_acid_storm.py`, 2026-11-16; live values, not pre-doubling) | 16 / 10, 16 / 20 on war machines | `dtPhysical` |
 
 Attack sides confirmed doubled (stage 6, §3: Ice/Lightning/Death/Divine/Fire 8→16, Pestilence 7→14).
 Damage sides doubled per the DAM/HP pass's "storms ×6" count but not individually byte-re-verified
-here (same caveat as above). Two tests before the switch (`GetAbilityEnabled(0x17)`,
-`GetMoveTypes&2`) gate only the **terrain bonus** (×4 base-strength for standing on the storm's own
-terrain type, itself reduced from an earlier ×8 by a prior Ziggurat patch), not the damage itself —
-both paths still reach the switch.
+here (same caveat as above). Two tests before the switch (`GetAbilityEnabled(0x17)` = Sailing, and
+`GetMoveTypes&2` for a swimmer on a hex its other movement types cannot enter) gate only the **sea
+multiplier**: a unit at sea takes ×4 the storm's damage rating (`imul esi,esi,2` twice at
+`0x5578079A`; vanilla ×2), not the damage itself — both paths still reach the switch. Corrected
+2026-12-17 (this note called it a terrain bonus); bytes and the owner's open question on the value:
+`04-spells-modded.md`, "Storm & Poison Plant debuff protection".
 
-### The grounds — arrival hit AND per-turn tick are separate triggers
+### Poison Plants and the two grounds — arrival hit AND per-turn tick are separate triggers
 
-`THolyGround`/`TUnHolyGround` carry two independent entry points into the same `TriggerArmyDamage`:
-**`ArmyPlaced`** fires the instant an army is placed on the field (suppressed during load/map-edit via
-`[AoWHSMap+0x3C]&2`); **`NewTurn`** fires again every turn the army remains, and ticks the ground's
-duration. **Standing on holy ground costs you once on arrival and once per turn thereafter.**
-`CanDoDamage` walks the army roster and skips units immune to the type, or whose alignment is `alsPureGood`
-(holy ground does not burn good units; unholy is the mirror).
+`TPoisonPlant`, `THolyGround` and `TUnHolyGround` carry two independent entry points into the same
+`TriggerArmyDamage`: **`ArmyPlaced`** fires each time an army is moved onto the field (msg `0x1142`,
+which only `TArmyHS.MoveTo` sends; suppressed during load and map editing by `[AoWHSMap+0x3C]&2`),
+and **`NewTurn`** fires again at the start of each of the army owner's turns while the army remains;
+it also ticks the object's duration at the start of its caster's turn. The Poison Plant asks
+`PoisonPlantActive` first. **Standing on holy ground costs you once on arrival and once per turn
+thereafter.** No spell of the three can be cast on a field that holds an army or a structure (vanilla
+`ValidTargetMapF`), so a stack is never caught by the casting.
+
+Per unit, in `TriggerArmyDamage` and again in `CanDoDamage`, in this order:
+
+1. immune to the type (`GetImmunityTypes`, `vmt+0xEC`) → skipped;
+2. for the two grounds only: alignment `alNone` (`6`) → skipped, then an alignment in the ground's
+   own side → skipped. `alsPureGood` is the byte `$43` (Pure Good, Good, None) and `alsPureEvil`
+   `$70` (Evil, Pure Evil, None), so **Holy Ground burns every unit that is not Good or Pure Good,
+   Unholy Ground every unit that is not Evil or Pure Evil — neutrals on both.** Vanilla burned Evil
+   units on Holy Ground and Good units on Unholy Ground only. The Poison Plant has no alignment test;
+3. `GetAbilityEnabled(unit, 1)` — **Flying, Spectral Wings included — skipped.** No other map hazard
+   has a flier gate; among the map objects only the Poison Cloud's `CanDoDamage` shares this one.
+4. `ExecuteDamageRole`, attack 12 against Defence; clamped to the unit's HP.
+
+`CanDoDamage` is each object's `CanMoveOver` (the path finder's question, the AI's too) and its
+answer to msg `0x1120` (army placement: `TArmyHS.PlaceEx`, Warp Party, Tornado's warp location). The
+Poison Plant answers `0x1120` from the army's Poison Immunity instead.
+
+**A flying or floating carrier's whole stack passes step 3** (`build_transport_hazards.py`;
+`02-abilities-modded.md`, "Transport — a flying or floating carrier's passengers").
+
+**The cards say who suffers.** Holy Woods: "All non-good units … suffer holy damage and may be struck
+with Vertigo"; Evil Woods: "Non-evil units … suffer damage and may be Cursed" (`build_pfs_typos.py`,
+`Spells.pfs` records 23 and 24). The manual's spell table words it "also affects neutral-aligned". No
+card of the three names the fliers or the carried passengers who are spared.
 
 ### Bearing on the slope conversion
 
@@ -1588,7 +1824,7 @@ literally flies over the obstruction check, which is why Archery lobs and Doom G
 | high lob | 100 | 50 | Archery, Hurl Boulder, Hurl Stones; Hurl Flaming Skull through `build_flamingskull.py`'s cave on the ladder head `0x4271FD` |
 | low arc | 20 | 50 | Fire Cannon, Fire Musket, Shoot Bolt, Throw Javelin, Lightning Bolts; Shoot Bane Javelin through `build_banejavelin.py`'s cave on the default exit `0x42725C` |
 | default | 50 | 50 | every id the ladder does not name: Poison Darts, Poison Spit, the other four bolts |
-| no path at all | — | — | Flame Throwing, Call Flames, the five Breaths |
+| no path at all | — | — | Flame Throwing, Call Flames, the five Breaths; Thunderstrike through `build_thunderstrike_tc.py`'s cave on the low default exit `0x427235` |
 | per-spell | jump table | | Spell Casting (only ids 100/103/107/117/119 get a bespoke path) |
 
 "No path at all" emits one point at the shooter's own hex and clears the obstruction list. ⚠ That
@@ -1620,6 +1856,8 @@ the five Breaths `0x56`–`0x5A`) has its own `NextStrike` case, which builds ea
 - Surgical `--undo` restores both hooks.
 - Unproven: `[ca+0x24] = 0` is the "blocked" sentinel; a damaged hex in column 0 would also
   read as blocked and trim the drawn flame to the damage line's length.
+
+**Sand Storm** (`build_sand_storm_tc.py`, 2026-11-19) is the one modded lever on the path itself: while the storm blows, NextStrike's missile branch (`0x40ED51`, before `MakeAbilPath`) rewrites the TE's aimed hex `[TE+0x20]`/`[TE+0x22]` to a random valid neighbour on a synced roll under 40, for kinds 1-3 and five spells; the path, its interception and the target lookup then follow the new hex, and the aim is put back at the interception loop's entry (`0x40EE37`). Auto-resolve drops 40 % of missile shots instead.
 
 ### The obstruction scan
 
@@ -1865,6 +2103,9 @@ decorative from here on, since the data file wins on every load. Tag 9 initially
 (missing the `0x200` bit hero level-up needs alongside `0x100`) — `--apply` now writes `0x03FF` and
 repairs the CRC, a real functional fix, not bookkeeping. Tag 5 (the card text) belongs to
 `build_pfs_typos.py`, which appended "75% proc chance in auto combat." on 2026-10-14 (owner's wording).
+Since 2026-12-17 the card reads "Grants +5 Def against ranged attacks coming from the front or
+front-left. 75% chance per shot in auto-combat." (`build_card_texts_2026_12_17.py`;
+`04-spells-modded.md`, "Second pass").
 `AoWz.exe` each carry one byte (file offset `0x21DE40`) placing Shield in the **Melee**
 level-up column — chosen while Shield was still melee-capable, now arguably the wrong column
 ("Resistances" holds the 17 mitigation abilities); no `--undo`, fix is to edit `ABILITY_CATS` in
@@ -2143,15 +2384,87 @@ Fix: `TNewCombatTurnCA` grows `0x10 → 0x14`; the first `Execute` of each actio
 `+0x10` and sets `+0x0D` (the battle, where nothing changes); every later `Execute` of it (the
 window, a slider drag) writes that seed back first, so the window rolls what the battle rolled. The
 two fields are saved with the action (tags `0x15`/`0x16`), so a replay from Event History after a
-load matches too; a battle saved before this patch replays as before. Searing Aura, Rime Aura and
-Smoky Haze roll in the same pass and are covered by the same seed. Addresses, caves and what was
+load matches too; a battle saved before this patch replays as before. Searing Aura, Rime Aura,
+Smoky Haze and Panic's recovery check roll in the same pass and are covered by the same seed. Addresses, caves and what was
 ruled out (signed-byte HP wrap, Reforming Flesh, Living Flame, lifesteal, Lucky, the round cap,
 Poisoned, Decay): the script's docstring.
+
+**The turn-start anchor (2026-11-05).** Owner's report: "Invalid AoWHSMap.Random use" popped,
+1–5 times at a moment, in the replay of a manual battle. Panic's recovery check, the three auras and
+Stone Gaze each re-anchored `RandSeed` with `TAoWHSMap.Random(map, $FFFFFF)` before every roll in
+manual combat. The replay re-runs the turn-start pass outside a synchronised context, so every such
+roll popped the modal and reseeded from its 0; the battle's per-roll anchors could not be replayed
+either. Now `cave_exec` draws one anchor on the action's first `Execute` when the combat is not a
+`TFastCombat` and `GetSynchronised` holds, before it records the seed, and the five caves roll raw
+from it. Vanilla anchors each strike the same way (`TCMeleeMoveTE.ExecuteStrike`). Manual Burning
+ticks, unanchored in vanilla, now ride the same anchor. A battle recorded before the change replays
+those rolls from its unanchored seed.
 
 Not proven in game: the fix was checked by emulating both caves under unicorn, not by watching a
 replay. Any other roll made inside an action's `Execute` rather than its `Generate` would still be
 re-rolled by the window; none was found in vanilla, but a future cave on that path needs the same
-treatment.
+treatment, and must not draw `TAoWHSMap.Random` there.
+
+---
+
+## 15. Ranks in auto-combat — a front line engages enemy melee units and keeps them off the back rank
+
+`build_autocombat_ranks.py` and `build_autocombat_ranks_ai.py`, applied 2026-12-10. Owner's design and
+rulings the same day; the proposal they answered is `autocombat-ranks-proposal-2026-12-10.md` in the
+Misc Fixes notes folder. Manual combat is unchanged.
+
+**How auto-combat chooses a target (vanilla).** Each round, `TFastCombat.ExecuteCombatRound
+@0x5574482C` takes each party in turn and gives each of its units up to three phases
+(`TFastCombatUnit.fcExecute @0x55744268`, phase in EDX). A unit lists every command its abilities
+offer (`fcPrefetchCombatCommands`, VMT `+0xA0`): a strike at each enemy `CanExecuteMelee` allows
+(phase 2), a touch (phase 1 when the target cannot retaliate, else 2), a shot (phase 1), a spell. Each
+command is scored by `DVtoDEV @0x55725F10`: the target's `GetTargetPriority` (its threat) weighted by
+the share of its hit points the attack is expected to take, minus the same for the expected
+retaliation. `TFastCombatCommandList.Sort` puts the best first, and the unit acts once the phase
+reaches that command's. Nothing protected archers or priests: a weakly armoured shooter often scores
+best.
+
+**The vanilla wall rule.** `TStrikeAbility.CanExecuteMelee @0x55766AF8` and `TTouchAbility.CanTouch
+@0x557682AC`: a defender behind standing walls (`fcBehindWall`: side 1, `[unit+0x60]&1` clear, its party
+inside the walls, the wall not destroyed) cannot be struck or touched across them unless the attacker's
+`WallCombatFeatures & 2` (flying, wind walking, wall climbing, wall passage). A defender that strikes
+across the wall (`TStrikeAbility.fcExecuteCombatCommand`) or uses one of eight touch attacks across it
+(`TTouchAbility.fcValidateMoveOutsideWall @0x557683AC`) executes `TMoveWallCA` mode 0, which sets
+`[unit+0x60]&1` for the rest of the battle; retaliation does not. `GetWallInBetween @0x55744600`
+compares the two parties' inside-the-walls flags; it is not geometric.
+
+**The rule as built.**
+- *Back rank:* heroes and leaders (`THero`), and units with an enabled ranged attack
+  (`TRangedAttackAbility` but not `TBreathAbility`, so the breaths and Flame Throwing do not count) or
+  Spell Casting. Healing does not count. Everyone else starts in the front rank.
+- *Stepping forward:* a back-rank unit whose chosen command is a melee strike (`TStrikeAbility`) or a
+  touch (`TTouchAbility`) at an enemy unit executes `TMoveWallCA` mode 2 first and is in the front rank
+  for the rest of the battle. The action is in the battle's log, so the window and Event History
+  replays carry it; vanilla and older builds ignore mode 2.
+- *The front line:* at each round start, a side's blocking strength is the movement points
+  (`TCombatUnit.GetMoves`, with Haste and Lethargy) of its standing front-rank units that are neither
+  flying nor locked (asleep, stunned, webbed, entangled, frozen). The enemy's front-rank units that are
+  neither flying nor locked are taken in random order, and each whose movement points fit in the
+  strength left is engaged and uses up that much strength (owner 2026-12-10: "a 26 mp infantryman cannot
+  block a 36 MP cavalry, but two infantrymen can").
+- *Engaged units* (<git-name>'s term): their melee and touch commands at enemy back-rank units are removed, unless they have
+  none at an enemy front-rank unit (the front rank is out of their reach or immune to them).
+  Units that are not engaged, flyers, ranged attacks and spells are unaffected. The wall rule runs first.
+- *The AI's estimate* (`TCombatPredictor`, used for AI attack decisions, desertion, city unrest and the
+  raze check) applies the same strength rule each round in list order instead of at random, with no
+  stepping forward; an engaged unit skips back-rank targets while a front-rank target stands.
+- *The log* (the auto-combat window and Event History replays): "Archer steps forward to fight" when a
+  back-rank unit first melees or touches, and "The defenders' front line breaks, and their back rank is
+  exposed" (or attackers') at a round start where a side that had a front line has none left while a
+  back-rank unit of it still stands. Both are `TMoveWallCA` actions with modes vanilla ignores (2 step
+  forward, 3 front line broken), so they are saved with the battle; `TMoveWallCA.Play` prints them, and
+  a slider seek re-runs only `Execute`, so no line repeats.
+
+State, addresses, the randomness pattern (P2 COMBAT RAW, one draw per candidate per round) and the
+caves: the two scripts' docstrings.
+
+Unproven (launch-proved only): the engaged units' choices in a real battle, and the two log lines in a
+replay. A unit raised or summoned mid-round counts as front rank until the next round.
 
 ---
 

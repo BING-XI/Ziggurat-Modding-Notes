@@ -59,6 +59,7 @@ import sys
 
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32, x86
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -416,7 +417,7 @@ def main(argv):
         mod.write(H6_SITE, H6_ORIG)
         mod.write(OWN_CODE_LO, bytes(OWN_CODE_HI - OWN_CODE_LO))
         try:
-            open(VCL, "wb").write(bytes(mod.d))
+            write_atomic(VCL, bytes(mod.d))
         except PermissionError:
             sys.exit("ABORT: " + KILL_HINT)
         chk = Module(VCL, IMAGE_BASE)
@@ -466,7 +467,7 @@ def main(argv):
                 assert set(cur) <= {0}, "verify-before-write: zone at %08X changed" % va
         mod.write(va, new)
     try:
-        open(VCL, "wb").write(bytes(mod.d))
+        write_atomic(VCL, bytes(mod.d))
     except PermissionError:
         sys.exit("ABORT: " + KILL_HINT)
     chk = Module(VCL, IMAGE_BASE)

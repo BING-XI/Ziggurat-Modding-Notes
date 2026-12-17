@@ -7,8 +7,10 @@ stepwise progression as the user's Desiccate spell (repurposed Rejuvenate, cave 
     Grass(1)->Steppe(4);  Snow(3)->Grass(1);  Steppe(4)->Desert(2);  Wasteland(5)->Desert(2);  Dirt(C)->Steppe(4)
 (read-once, no cascade -> each proc dries a hex ONE stage; Desert(2) is terminal). Footprint matches
 the other three Paths after the outer-ring mod: radius 2, inner disk 100% + 25% proc on the outer ring.
-LEVELS (owner, 2026-10-22): nothing on the cave levels -- Caverns 1, Depths 2, the Abyss 4 (the level
-of the hex being left); the surface and the Firmament keep it.  Vanilla gates Life/Decay to the
+LEVELS (owner, 2026-10-22): nothing on the cave levels -- Caverns 1, Depths 2, the Abyss 4 and, since
+2026-11-01 (the shared numbering), Dungeon I..XXIV 6..29 (the level of the hex being left); the
+surface, the Firmament and the Faery 5 keep it.  The 2026-11-01 gate is a mask test of the same
+16 bytes, so no cave moved.  Vanilla gates Life/Decay to the
 surface only (0x55780421), but 0x557804B7 is reached past that gate, so cave_sanddispatch tests the
 level itself.  That grew it 16 bytes and moved cave_sandreg 0x5580E000 -> 0x5580E010; --apply
 recognises the earlier layout and rewrites the zone 0x5580DF00..0x5580E05F in place.  The owner
@@ -61,6 +63,7 @@ later hard-assign cave), the behavior above fires immediately.
 import shutil, sys, struct, os
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
@@ -208,7 +211,7 @@ proc_sand=make_proc(CAVE_PROC,CAVE_CB)
 # problem" (terrain dries for all units) vs "cave broken" (nothing changes). NOT for normal use.
 DIAG="--diag" in sys.argv
 ZONE=(0x5580DF00, 0x5580E060)        # this script's caves; build_path_transportgate.py starts at 0x5580E060
-LEVEL_GATE_SRC = """
+LEVEL_GATE_V1 = """
     mov eax, [ebp-4]
     mov al, byte ptr [eax+0x12]
     dec al
@@ -216,6 +219,16 @@ LEVEL_GATE_SRC = """
     jbe _skip
     cmp al, 3
     je _skip"""
+# v2 (2026-11-01, the shared numbering): the cave slots are 1, 2, 4 and Dungeon I..XXIV 6..29; the
+# Faery 5 keeps the ability.  Same 16 bytes as v1, so nothing after it moves.  `bt` with a register
+# index takes it mod 32: only AL counts, and 0xFF (bit 31, clear) keeps the ability as v1 did.
+CAVE_MASK = sum(1 << s for s in [1, 2, 4] + list(range(6, 30)))
+LEVEL_GATE_SRC = f"""
+    mov eax, [ebp-4]
+    mov al, byte ptr [eax+0x12]
+    mov edx, {CAVE_MASK:#x}
+    bt edx, eax
+    jc _skip"""
 _gate = "" if DIAG else f"""
     mov edx, {SAND_ID}
     mov eax, ebx
@@ -225,12 +238,12 @@ _gate = "" if DIAG else f"""
     jz _skip"""
 
 
-def layout(icon, level_gate=True):
+def layout(icon, level_gate=LEVEL_GATE_SRC):
     """-> {name: (va, bytes)} for cave_sanddispatch, cave_sandreg and the name literal, and the
-    Frost-registration hook bytes.  level_gate=False is the 2026-07..2026-10-21 layout, kept so a
-    re-tune recognises it and rewrites in place."""
+    Frost-registration hook bytes.  level_gate="" is the 2026-07..2026-10-21 layout and
+    LEVEL_GATE_V1 the 2026-10-22 one, kept so a re-tune recognises them and rewrites in place."""
     disp_va=(CAVE_PROC+len(proc_sand)+0xF)&~0xF
-    disp_src=(LEVEL_GATE_SRC if level_gate else "") + _gate + f"""
+    disp_src=level_gate + _gate + f"""
     call 0x{disp_va:X}
     pop edi
     mov eax, [ebp-4]
@@ -303,7 +316,8 @@ def process(path,base,suffix=".pre-pathsand"):
     if rd(0x5578041E,1)!=b"\xE9":
         print("[x] outer-ring patch (build_path_outerring.py) not applied -- apply it first (Sand reuses its centre-stash)."); return False
     icon=struct.unpack("<H",rd(ICON_VA,2))[0]
-    new=layout(icon, True); old=layout(icon, False)
+    new=layout(icon); old=layout(icon, ""); old1=layout(icon, LEVEL_GATE_V1)
+    assert old1["cave_sandreg"][0]==new["cave_sandreg"][0], "the v2 gate moved cave_sandreg"
     print(f"[i] icon word *({ICON_VA:08X}) = 0x{icon:04X}   SAND_ID = 0x{SAND_ID:02X}   name @ {new['name_va']:08X}")
     for nm,va,cave in [("cave_sand_cb",CAVE_CB,cave_cb),("proc_sand",CAVE_PROC,proc_sand)]+[
             (k,)+v for k,v in new.items() if isinstance(v,tuple) and not k.startswith("name")]:
@@ -313,8 +327,9 @@ def process(path,base,suffix=".pre-pathsand"):
     disp=rd(DISP_INJ,5); freg=rd(FROSTREG_INJ,5)
     if zone==want and disp==new["disp_hook"] and freg==new["frostreg_hook"]:
         print(f"[= ] {os.path.basename(path)}: already applied"); return True
-    zs = "zero" if not any(zone) else "previous layout (no level gate)" if zone==zone_image(old) else None
-    ok = zs is not None and disp in (DISP_ORIG,new["disp_hook"]) and freg in (FROSTREG_ORIG,old["frostreg_hook"],new["frostreg_hook"])
+    zs = ("zero" if not any(zone) else "previous layout (no level gate)" if zone==zone_image(old)
+          else "previous layout (level gate v1)" if zone==zone_image(old1) else None)
+    ok = zs is not None and disp in (DISP_ORIG,new["disp_hook"]) and freg in (FROSTREG_ORIG,old["frostreg_hook"],old1["frostreg_hook"],new["frostreg_hook"])
     print(f"[i] zone {ZONE[0]:08X}-{ZONE[1]:08X}: {zs or 'FOREIGN'};  MovedTo hook {disp.hex(' ')};  Frost reg hook {freg.hex(' ')}")
     if not ok: print("[x] mismatch -- not written"); return False
     if not APPLY: print("[dry] verified" + ("; --apply rewrites the zone in place" if zs!="zero" else "")); return True
@@ -325,7 +340,7 @@ def process(path,base,suffix=".pre-pathsand"):
     for va,blob,desc in ((ZONE[0],want,"the zone"),(DISP_INJ,new["disp_hook"],"MovedTo 0x557804b7 -> cave_sanddispatch"),
                          (FROSTREG_INJ,new["frostreg_hook"],"Frost RegisterAbility call -> cave_sandreg")):
         o=va2off(secs,va); data[o:o+len(blob)]=blob; print(f"[w ] {va:08X} {desc}")
-    try: open(path,"wb").write(data)
+    try: write_atomic(path, data)
     except PermissionError: print("[x] LOCKED -- close AoW binaries"); return False
     return True
 

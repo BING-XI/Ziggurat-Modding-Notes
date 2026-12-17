@@ -113,6 +113,7 @@ import sys
 sys.dont_write_bytecode = True
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -541,26 +542,25 @@ def main():
         return
 
     kill_aow()
-    with open(DLL, "r+b") as f:
-        f.seek(so)
-        f.write(b"\0" * (se - so))
-        if a.apply:
-            f.seek(so)
-            f.write(blob)
-        for _n, va, van, new in dll_hooks:
-            f.seek(va2off(dll, DLL_BASE, va))
-            f.write(new if a.apply else van)
-    with open(EXE, "r+b") as f:
-        f.seek(xo)
-        f.write(b"\0" * (STUB_END - STUB))
-        if a.apply:
-            f.seek(xo)
-            f.write(stub)
-        f.seek(code_hdr + 8)
-        f.write(struct.pack("<I", CODE_VSIZE_NEW if a.apply else CODE_VSIZE_OLD))
-        for _n, va, van, new in exe_hooks:
-            f.seek(va2off(exe, EXE_BASE, va))
-            f.write(new if a.apply else van)
+    dnew = bytearray(dll)
+    dnew[so:se] = b"\0" * (se - so)
+    if a.apply:
+        dnew[so:so + len(blob)] = blob
+    for _n, va, van, new in dll_hooks:
+        o = va2off(dll, DLL_BASE, va)
+        w = new if a.apply else van
+        dnew[o:o + len(w)] = w
+    write_atomic(DLL, dnew, expect=dll)
+    xnew = bytearray(exe)
+    xnew[xo:xo + (STUB_END - STUB)] = b"\0" * (STUB_END - STUB)
+    if a.apply:
+        xnew[xo:xo + len(stub)] = stub
+    xnew[code_hdr + 8:code_hdr + 12] = struct.pack("<I", CODE_VSIZE_NEW if a.apply else CODE_VSIZE_OLD)
+    for _n, va, van, new in exe_hooks:
+        o = va2off(exe, EXE_BASE, va)
+        w = new if a.apply else van
+        xnew[o:o + len(w)] = w
+    write_atomic(EXE, xnew, expect=exe)
 
     d2, x2 = open(DLL, "rb").read(), open(EXE, "rb").read()
     for _n, va, van, new in dll_hooks:

@@ -178,6 +178,7 @@ import os
 import struct
 import subprocess
 import sys
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -470,8 +471,7 @@ def do_apply(d, caves, hooks):
     for site, (_orig, patch) in hooks.items():
         d[off(site):off(site) + len(patch)] = patch
 
-    with open(DLL, "wb") as f:
-        f.write(d)
+    write_atomic(DLL, d)
     print("APPLIED: 1 cave, %d sites." % len(hooks))
 
 
@@ -494,8 +494,7 @@ def do_undo(d, caves, hooks):
         d[off(site):off(site) + len(orig)] = orig
     for va, blob in caves.items():
         d[off(va):off(va) + len(blob)] = bytes(len(blob))
-    with open(DLL, "wb") as f:
-        f.write(d)
+    write_atomic(DLL, d)
     print("UNDONE: %d sites restored, cave zeroed. No backup touched." % len(hooks))
 
 

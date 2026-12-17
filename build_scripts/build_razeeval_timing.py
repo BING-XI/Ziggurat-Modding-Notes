@@ -50,6 +50,7 @@ script has no --undo flag: back it out by hand, restoring the original bytes lis
 import os, shutil, struct, sys
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -129,7 +130,7 @@ if not os.path.exists(bak):
 for va,prior,new,desc in patches:
     o=va2off(secs,va); data[o:o+len(new)]=new; print(f"[w ] {va:08X} {desc}")
 try:
-    open(path,"wb").write(data)
+    write_atomic(path, data)
 except PermissionError:
     print("[x] AoWEPACK.dpl LOCKED -- close all AoW binaries and retry"); sys.exit(1)
 print("[done] Applied razetiming. Revert: undo surgically by hand -- a .pre-* restore is not a revert path.")

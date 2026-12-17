@@ -57,6 +57,7 @@ zero the cave at 0x5580DB40.
 import shutil, sys, struct, os
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -153,7 +154,7 @@ def process(path, base, patches, backup_suffix=".pre-raisemtn"):
     if not os.path.exists(bpath): shutil.copy2(path,bpath); print(f"[bak] {bpath}")
     for va,orig,new,desc in patches:
         o=va2off(secs,va); data[o:o+len(new)]=new; print(f"[w ] {va:08X} {desc}")
-    try: open(path,"wb").write(data)
+    try: write_atomic(path, data)
     except PermissionError:
         print(f"[x] {os.path.basename(path)} LOCKED -- close all AoW binaries and retry"); return False
     return True

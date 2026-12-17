@@ -25,6 +25,8 @@ ABILITY RECORD 89 (F, "Throw Explosive Flask") = Hurl Flaming Skull's record 201
   Combat.ILB 112, read as a cannonball).  The impact sound, the second sound entry, is
   SFX\ZATK\FLASKBURST.WAV (build_flask_sound.py: a shatter over a quieter explosion), a path as
   long as the A_PUNCH2.WAV it replaces.
+  Since 2026-12-15 the description says the flask goes "up to 4 hexes (12 if the thrower has Hurl
+  Boulder)" (build_flask_range.py); the spell and enchantment texts are unchanged.
 """
 import importlib.util, os, struct, sys
 
@@ -55,8 +57,10 @@ IMPACT_NEW = b"\x17SFX\\ZATK\\FLASKBURST.WAV"   # build_flask_sound.py
 SPELL_DESC = "Gives a unit one expendable alchemical flask which can be thrown in battle."
 ENCH_DESC = ("Carries one unwieldy alchemical flask (10/15 fire) to throw in battle. Throwing it uses "
              "the satchel up.")
-FLASK_DESC = ("Lobs an unwieldy alchemical flask (10/15 fire) up to 4 hexes. It bursts on every unit "
-              "within one hex of where it lands. One throw.")
+# 2026-11-21: no numbers -- the card's generated line shows them (build_abilcard_lines.py).
+# 2026-12-15: the thrower's Hurl Boulder gives the flask its range (build_flask_range.py).
+FLASK_DESC = ("Lobs an unwieldy alchemical flask up to 4 hexes (12 if the thrower has Hurl Boulder). "
+              "It bursts on every unit within one hex of where it lands. One throw.")
 
 
 def build_spell_body(donor):

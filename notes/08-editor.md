@@ -14,6 +14,7 @@ This file covers the **map editor**: its two executables (`AoWDevEd.exe`, the de
 | Menu options as toolbar rows + start maximized | 🔨 APPLIED, UNTESTED (automated-tested 2026-07-09) | `build_editor_toolbar.py` | `AoWDevEd.exe` |
 | Toolbar trimmed to ONE captioned row (File / Developer / Help), `MBRowB` deleted | 🔨 APPLIED, UNTESTED (2026-09-06) | `build_deved_toolbar_trim.py` | `AoWDevEd.exe` |
 | Terrain palette — Sky/Chasm brushes + cross-level | ✅ CONFIRMED WORKING (2026-07-24) | `build_deved_terrainpal.py` | `AoWDevEd.exe` |
+| Terrain palette — Clear Sky button (AoWx's) | applied 2026-11-19, driven in the hidden test copy | `build_deved_clearsky_btn.py` + `build_clear_sky_brush.py` | `AoWDevEd.exe`, `HSEPack.dpl`, `AoWEPACK.dpl` |
 | Map Validation dialog — clickable entries | ✅ CONFIRMED WORKING (2026-07-28) | `build_validation_goto.py` | `AoWDevEd.exe` |
 | Party placer → random army generator + config dialog | ✅ CONFIRMED WORKING (2026-07-28) | `build_party_random.py` + `party_dialog.py` | `AoWDevEd.exe` |
 | New map dialog → "New generated map" (Ziggurat Map Generator) | 🔨 APPLIED, UNTESTED (rebuilt 2026-09-06 for the twelfth dial, Hills) — the 2026-09-05 build's **automated click-through drove the whole chain to a loaded map**, §9.5 | `build_deved_newmapgen.py` | `AoWDevEd.exe` |
@@ -23,6 +24,10 @@ This file covers the **map editor**: its two executables (`AoWDevEd.exe`, the de
 | Settings > Abilities / Spells: **UP/DOWN arrows move the list selection** (the `Application.OnMessage` filter no longer confiscates them); `SpellListBoxClick`'s wrong-listbox guard fixed | 🔨 APPLIED, UNTESTED (2026-09-14), §13 | `build_deved_listarrows.py` | `AoWDevEd.exe` |
 | Hex-group selection (Shift+right-click, purple glow), shape-keeping area copy/paste, cursor-following paste ghost, wheel rotation | 🔨 APPLIED, UNTESTED (2026-09-26), §7 | `build_editor_hexgroup.py` | `HSEPack.dpl` + `Images\General.ilb` + `_General.ilb` |
 | Timer autosave — `<map folder>\Autosave\Autosave 1..3.hsm` (unsaved map: `Scenario\Autosave\`), oldest overwritten, every 5 min when edited, §8 | applied 2026-09-27; v3 folder 2026-10-03, verified live | `build_editor_autosave.py` | `HSEPack.dpl` |
+| Main window reworked: one-row toolbar, Unexplored toggle, 524-px sidebar with 6-column grids, 200-px Scanner at the top left with the tool buttons beside it, §21 | applied 2026-11-26, launched in the hidden copy and in the owner's editor | `build_deved_layout.py` | `AoWDevEd.exe` |
+| Move-on map events (Change Song, Show Message, Play Sample) placeable from the Objects tabs, vanilla cut content, §23 | applied 2026-11-29, launch-tested | `build_moveon_events_hss.py` | `Release/Release.hss` |
+| Tiles ▸ **AoWx** page (beside Surface and Underground): AoWx's 36 structures and 426 decoration copies under his guids, so every resource in AoWx's maps loads, §25 | applied 2026-12-06 to 2026-12-10, launch-tested | `build_aowx_decor_hss.py` + `build_aowx_structures_hss.py` + `build_aowx_structures_art.py` + `build_deved_aowx_tab.py` | `Release/Release.hss`, `Images/`, `AoWDevEd.exe` |
+| Unit Properties ▸ Rank Abilities ▸ Heroic 1–3: a **Powerlevel** label, the option's worth by `14-ability-ratings.md`, recomputed as the owner edits, §26 | applied 2026-12-13 at the owner's request; 2026-12-14 his "External exception C000001D" on opening a unit fixed (the first hook had taken the fill's tail) and the open path proved in a hidden copy on both builds; the readout seen working there the same day (§26); 2026-12-15 it counts the four rank owners only, the Always tab having left with the set (§26) | `build_deved_powerlevel.py` | `AoWDevEd.exe` |
 
 **The two editor binaries are separate compiles of the same source**, not a one-byte relationship like `AoWz.exe`: `AoWDevEd.exe` and `AoWEd.exe` share DFM layout and function shapes but every address shifts by a small, per-function constant (`TMainForm.HSMEditUpdateFrame` sits at `0x428D18` in one and `0x428CA0` in the other; `AoWDevEd.exe`'s `CODE` section is ~332 bytes larger). **Verify every address independently per exe** — never assume one function's delta carries to another. `HSEPack.dpl` (map data + the `THSMEdit`/`THSSEdit` map-view controls) rebases at runtime like every `.dpl`, and is loaded by **both** editors and by the game (`AoWz.exe`) — patches there are safe only because the touched entry points (`THSMEdit.Load/Save/SaveAs`, `THSMEdit.UpdateFrame`, `TArmyPlaceControl`) are editor-only call paths the game never reaches. **`AoWDevEd.exe` imports the AoWEPACK global `AoWE.AoWHSSet`, so it loads `AoWEPACK.dpl` and locks it too** — closing "the game" is not enough before patching that DLL; kill the editor as well (`_new/CLAUDE.md`'s standing kill-authorisation already covers `AoWDevEd`/`AoWEd` by name).
 
@@ -1943,6 +1948,9 @@ GroupBox3 "Settings" (L120 T176 W217 H185) was full: five rows on a 32 px pitch,
   after `.ctp` has been deleted. A rebuild reverts the four values and leaves the combo clipped at
   the bottom of a 185 px group. The dry run reports this and `--apply` repairs it.
 - `.mtb` now has no free file-backed slack (5 B at `0x0052D63B`).
+- `build_deved_spellgroups.py` (§22) reads `G_COMBO` (`0x004E0700`) and rewrites that combo's
+  OnChange (`+0x150`) at run time. A move of either breaks its regroup; its dry run compares both
+  with this script's constants.
 - The new combo can only be driven with the mouse. listarrows' `OnMessage` gate lets arrow keys
   through only to the two listboxes, and the vanilla Sphere combo behaves the same way.
 - `--undo` restores the operand and the four DFM values and zeroes the cave. The undo/re-apply
@@ -2171,6 +2179,361 @@ mask admits one (Item Properties for most slots, never units or heroes).
   into **"Error loading …Release.hss"** on every mapset open. Fixed the same day. `TCustomListBox.SetSorted` and `TControl.SetColor` are called through the VCL30
   rebase delta off the `GetItemIndex` import.
 - Unproven until driven in the editor: all three windows.
+
+**Re-baking the table (2026-11-20).** After an edit to `herodlg_cats.py` or EXTRA, the dry run reads
+`OLDER TABLE` and lists each id that moves; `--apply` rewrites the 256-byte table at `0x0050E400` in
+place (nothing else in the cave depends on it), then `build_zigeditor.py --apply`. The old advice,
+`--undo` then `--apply`, aborted on any table change (the cave read FOREIGN), so the editor kept the
+2026-10-20 table: Thunderstrike (`0x21`) sat under Magic until this re-bake moved it to Ranged, the
+only id that differed. On Linux the script also needed `aowsyms.get_symbols` to find `vcl30.dpl` for
+`VCL30.dpl` (case-insensitive fallback) and a process stop that is not `taskkill`
+(`aowepack_patch.kill_aow`). ⚠ `build_deved_medalfilter.py` and `build_deved_heroprune.py` still
+stop processes with `taskkill`: their `--apply` stops before writing on Linux. (`build_deved_
+heroicchoice.py` was one of them until 2026-12-15, when its `--apply` stopped that way in the middle
+of the Always removal and `AoWzEd.exe` was for a few minutes rebuilt without the Heroic tabs; it
+now closes by pid there, as the readout does.)
+
+## 20. Clear Sky button; the editor patch source restored (2026-11-19)
+
+`build_deved_clearsky_btn.py` adds `ClearSkyBtn` (Surface tab) and `uClearSkyBtn` (Underground tab) at
+column 4 / row 4, after Chasm and after Ice. The two DFM objects (glyph, hint, flat, group 1) are AoWx
+1.37.433's own, copied from `AoWDevX.exe`, whose palette descends from `build_deved_terrainpal.py`'s. The
+handler `ClearSkyBtnClick` is the terrainpal 43-byte stub with `dl = 0x8E`; `build_clear_sky_brush.py`
+(HSEPack) turns 0x8E into Sky 0x0E with its Clear Sky flag, and keeps the Sky brush from picking Clear
+Sky pictures (`09-terrain-movement.md`, Chasm & Sky §9). Driven in the test copy: the button selects,
+paints Clear Sky, and the Sky brush paints it back.
+
+Where it lives: no room for a 14th section header (`12-re-toolchain.md` §6.2 — the 13 headers end at file
+`0x400`; a header written past them broke CODE's first import thunks), so it grows `.nmg`, the last
+section, by one block that also holds a copy of TMainForm's method table and the TMAINFORM DFM. The
+block's header keeps what it replaced, so `--undo` is exact (round-tripped byte for byte).
+⚠ `build_deved_newmapgen.py --apply` truncates the file at `.nmg`: undo this first, re-apply after.
+⚠ A TMAINFORM edit made while it is installed lands in this copy and is lost by its `--undo`.
+
+`Ziggurat/AoWDevEd.exe` was missing on Linux (only `backups/AoWDevEd.exe.pre-*` existed), so no editor
+patch could run. Rebuilt from the live `AoWzEd.exe` with the bytes `build_zigeditor.py` recolours (4396 B
+of icons) taken from `backups/AoWDevEd.exe.pre-thaumaturgy`; `build_zigeditor.py`'s transform of the
+rebuild equals the live `AoWzEd.exe` byte for byte. `build_zigeditor.py` itself needed two changes to run
+on Linux and with this block: the package check compares names case-insensitively (on disk
+`Enginep.dpl`, `Vcladdon.dpl`), and it expects one more dragon icon for each `CSKY` or `AOWX` block present
+(each holds one more TMAINFORM copy; §25). Since 2026-12-06 it writes a new file and renames it over
+`AoWzEd.exe`, so an editor the owner has open keeps running on the file it started from.
+
+## 21. The main window reworked (`build_deved_layout.py`)
+
+Applied 2026-11-26 at the owner's request, in two steps the same day: first the Scanner docked
+("Its status as a separate window is very annoying. It's okay to make it static in top right"),
+then "The scanner is a little bit obtrusive ... The sidebar ... can be broader, like maybe 6
+columns instead of 4. The top bar can just put everything in one row ... a unexplored toggle,
+just like the fog of war toggle. And we don't need the file and developer and help underlined
+text there." The first step's script, `build_deved_scannerdock.py`, was undone and deleted.
+A third step that evening: "Move the scanner aligned left, try to put this stuff into the rows to
+its right" (the Tiles tab's tool buttons). The script's first version (Scanner at the right) was
+undone before the current one was applied.
+
+- **Top bar, one row.** `build_editor_toolbar.py`'s second row (`MBRowA`) is gone: New, Save As,
+  Open Mapset, Fog of War, the new Unexplored and About follow the icons in `Panel2`. The
+  File / Developer / Help labels and the Open and Save text buttons (the icons beside them do the
+  same) are hidden, not deleted.
+- **Unexplored** calls `TAbstractAoWHSMap.SetExplorationEnabled` (map VMT `+0x104`, flag
+  `[map+0xC9]`) as Fog of War calls `SetFogEnabled` (`+0x100`, `[map+0xC8]`). With it on, hexes the
+  seated player has not explored are black (11-engine-internals.md, "How the engine does it").
+  Both buttons stay pressed while on; each handler sets `Down` from the map's flag after the click.
+  The Developer > Fog of War menu item does not update the button.
+- **Sidebar** `MORPanel` 365 → 524 px. `TEResourceGrid` columns go 4 → 6 (76-px cells), 6 → 9
+  (49-px) and 5 → 7 (Faces); the Units tab's `UnitSelectionGrid` 6 → 9 (`ColCount` and
+  `MinColCount`). At 524 the 76-px grids fit 6 columns and a scroll bar exactly.
+- **Top row of the sidebar** (`MBRowA`, moved into `MORPanel`, alTop, Height 200): the Scanner,
+  200 × 200, alLeft, Width = that height; to its right the Tiles tab's 19 tool buttons (Party,
+  Item, Road, the terrains) in their own 5 × 4 order, re-laid at 63 × 49 on a 64 × 50 pitch.
+  The editor has two button panels with the same tools in different orders: `ToolbarPnl`
+  (surface and Firmament) and `Panel10` (underground). Both move into the row; a hook on the
+  `TPageControl.SetActivePage` thunk shows the one whose sheet `MORPageControl` has active. The
+  Places / Objects / ... tabs and the grids move up into the space the panels left. Options >
+  Scanner hides only the Scanner; the buttons then start at the row's left edge.
+- **How:** the DFM part is same-length value edits in the live TMAINFORM copy (41 of them). The
+  rest runs once at start-up: the `.dpr`'s `call TApplication.CreateForm` for the Scanner
+  (`0x0042EF23`) goes to `cave_dock`, which finds the `MBRowA` controls by name
+  (`TComponent.FindComponent`; they have no `TMainForm` fields), moves them, creates the
+  Unexplored `TSpeedButton`, moves the two button panels (each button's new place comes from
+  its DFM column `Left / 69` and row `Top / 38`) and docks the Scanner before any window exists.
+  Every `SetActivePage` call in the editor goes through the thunk at `0x004023F0`; the script
+  points the thunk's operand (`0x004023F2`, which keeps its own fixup) at a dword in its window
+  holding `cave_page`. Addresses, the `vcl_delta` routines and the caves are in the script's
+  docstring.
+- ⚠ **Couplings.** The DFM edits live in `build_deved_clearsky_btn.py`'s TMAINFORM copy: undo this
+  script before undoing that one. The start-up code relies on `build_editor_toolbar.py`'s control
+  names (`MBRowA`, `MBNew`, `MBFogOfWar` and the rest); a name that is missing is skipped, not an
+  error. The grids are told apart by `DefaultColWidth`, because 6 is both an old and a new
+  `ColCount`. The button re-layout assumes the DFM's 69 × 38 pitch and 19 buttons per panel; the
+  script checks both before writing, so a button added to either panel stops it.
+- First version squashed the minimap: the Scanner draws the whole map into whatever rectangle it
+  gets, so it needs a square.
+- Unproven until the owner uses them: the Unexplored and Fog of War buttons, clicks in the docked
+  minimap, the Unexplored view in the editor (which player counts as seated there), and the
+  button panel switching on a change to and from an underground level.
+
+## 22. Spell list under caster-family headings (`build_deved_spellgroups.py`)
+
+Applied 2026-11-28 at the owner's request: Settings > Spells is split the way §19 splits Settings >
+Abilities, into the four caster families of the casting-cost discount: "— Enchanter —",
+"— Ritualist —", "— Conjurer —", "— Evoker —", alphabetical within each. "— None —" appears only
+over a spell with no family (none on 2026-11-28: Enchanter 29, Ritualist 42, Conjurer 22, Evoker 47).
+
+- **The group is the spell's own family byte** `+0x23` (Spells.pfs tag `0x12`), the value §14's
+  "Caster:" combo edits, read at fill time. A family change rebuilds the list and reselects the
+  spell, so it moves to its new heading at once.
+- **How:** the same regroup-in-place as §19's Settings > Abilities (the real `SpellListBox`, so
+  `build_deved_listarrows.py`'s arrow keys still work). `THSSEdit.Activate`'s `call ListSpells`
+  (`0x0042A661`) goes to the fill; `SpellListBoxClick`'s entry (`0x0042BF60`) skips heading rows
+  (down, or up on Up arrow), calls the vanilla body, then swaps the caster combo's OnChange for one
+  that runs the old handler and refills. Code in the dead TMAINFORM master of `.mtb`
+  (`0x00510000..0x005107FF`), globals in `.tres` page slack (`0x00592F20..0x00592F27`).
+- ⚠ Heading rows carry object `0x7FFFFFFF` (never `-1`, §19); code walking `SpellListBox.Items` must
+  skip them.
+- Seen in a hidden editor copy before the apply: the grouped list on opening Release.hss, the first
+  spell selected under the first heading, no "Error loading" dialog. Launch-tested after the apply.
+  Unproven: the regroup after a Caster change has never run.
+
+## 23. Move-on map events in the palette (`build_moveon_events_hss.py`)
+
+Applied 2026-11-29 at the owner's pick from `Cut_Content.md` (find 1). Vanilla AoW1 ships
+three map triggers with complete code and editor dialogs but no `Release.hss` resource, so no palette
+could place them. The script adds the six records (data only, no binary change):
+
+| Palette slot (Objects tab, surface and underground) | Name | Resource class | Guids (surface / underground) |
+|---|---|---|---|
+| 13 | Change Song Event | `0x2054C` | `0x03F04012` / `0x040D6356` |
+| 14 | Show Message Event | `0x2054E` | `0x0BB8577D` / `0x0E89AE1D` |
+| 15 | Play Sample | `0x2055E` | `0x0223647F` / `0x04792436` |
+
+- **The records** are clones of the Message Event record (same 52-byte resource shape, layer `0x1B`),
+  with the class word, guid, edit id (20 surface, 22 underground), grid slot and name changed. The
+  marker is the Message Event's twinkle, so the four events look alike; the hint gives the name.
+- **The editor side was already there:** `AoWzEd.exe` registers `TChangeSongEditor` and the Show
+  Message and Play Sample editors at start-up (`TEObjectEditorList.RegisterClass` at `0x41E928`,
+  `0x41ED10`, `0x41F0E0`). Their dialogs set the song, message or sound, and the shared
+  `MoveOnEventForm` sets the radius and the trigger players.
+- **What the events do (vanilla `AoWEPACK.dpl`, unchanged).**
+  - The event registers on every hex within its radius.
+  - An army of a trigger player stepping onto one of those hexes fires it, through the same
+    `0x1102` field message that gold piles use for pickup.
+  - Change Song plays its song unless that song is already playing; Play Sample plays its sound;
+    Show Message shows its text as a message event. All three act only on the machine of the player
+    whose army moved, so multiplayer stays in step.
+  - Each player triggers an event once. When no trigger player is left, the event deletes itself.
+    It is drawn only in the editor.
+- **Couplings.** The records come after `build_map_clouds_hss.py`'s and `build_hss_addresource.py`'s,
+  so undo this script before either of those. Records added since (1611 children on 2026-12-13) block
+  this script's `--undo` too. That later save also re-rolled each event record's marker start frame;
+  the dry run accepts that byte (`SEQ_START`).
+- **Launch-tested** (editor and game). Unproven:
+  - placing, editing and triggering the events (the move-on code never ran in a shipped game);
+  - whether an army standing inside a radius when a map or save loads triggers it at once.
+
+## 24. Map Settings > Sphere picks takes 0 to 7 (`build_deved_spherepicks.py`)
+
+Applied 2026-12-03 at the owner's request: the map's "Sphere picks:" setting (how many spheres a
+leader may pick) offered 3, 5 or 7; it now steps through 0, 1, ... 7.
+
+- **The patch is two DFM bytes.** `TMAPSETTINGSDLG`'s `MaxSpherePicksEdit` (TSpin, field `+0x24C`)
+  goes from Increment 2 / MinValue 3 to Increment 1 / MinValue 0; MaxValue stays 7 and the box
+  still takes arrows only. TSpin adds Increment and clamps, nothing more, so no Vcladdon change
+  is needed (AoWx's version kept Increment 2 and needed a Vcladdon cave for 0 / 3 / 5 / 7).
+- **The value is stored verbatim** in the map dword `+0xEC` (tag `0x29`, default 5; Map Settings
+  loads it at `0x00422BA4` and stores it at `0x00422E2E`). The stream skips the default and
+  restores 5 when the tag is missing, so old maps keep 3, 5 or 7.
+- **How the engine applies it.** Map Settings OK broadcasts `0x20020005`; `TLeader.MsgProc` sets
+  each leader's own cap, byte `+0x9C` (tag `0x2D`, default 5), and deletes picks above it. In the
+  game that per-leader byte is the only cap: `TLeader.CanAddSphere` refuses at count >= cap, and the
+  leader window's sphere page lets Next finish only at count == cap. Nothing else sends
+  `0x20020005`, and nothing in `AoWz.exe` or `AoWEPACK.dpl` maps the value through a table or tests
+  for 3, 5 or 7, so neither module was patched.
+- **The game's setup screen has no sphere setting.** `TScenSetup` offers turn time, turns, play mode,
+  exploration, Customize Leaders, leaders on map, allied victory and tactical combat; Customize
+  Leaders follows each leader's stored cap, so it already takes 0 to 7.
+- **Zero spheres** is safe in Ziggurat's pick readers: `cave_day1` falls back to a Cosmos grant,
+  Essence Shift finds no node to gain, and Cosmos research is untouched (`GetSpherePicks(0)` is 4).
+- Launch-tested (editor and game). Unproven: a map saved with 0, 1, 2, 4 or 6 has not been played.
+  A leader added after the last Map Settings OK keeps `TLeader.Create`'s cap of 5 until Map
+  Settings is OK'd again, as in vanilla.
+
+## 25. The Tiles ▸ AoWx page: AoWx's structures and decoration copies (`build_aowx_decor_hss.py`, `build_aowx_structures_hss.py`, `build_aowx_structures_art.py`, `build_deved_aowx_tab.py`)
+
+Applied 2026-12-06 to 2026-12-10 (owner: keep Ziggurat's guids, put AoWx's records "in a new AoWx tab",
+"Move it up", "Yes, add them"). A map stores each object's resource guid, so an AoWx map that uses a
+guid Ziggurat lacks did not open here (`EMapObjectResourceMissing`, `Inioch/AoWx_Map_Compat.md` §1).
+Since these scripts, every guid in the 112 `Scenario/XMaps` maps and in AoWx 1.37.434's own 112 maps
+resolves, and since `build_aowx_unit_swap.py` (`11-engine-internals.md`, "AoWx unit ids") so does
+every unit. Ten maps still crash on AoWx's ability ids (the findings note
+`aowx-map-compat-findings-2026-12-05.md` in the Mod Updater session's notes folder, §4).
+
+- **Page** (`build_deved_aowx_tab.py`): `AoWxSheet` (caption "AoWx") with grid `uCitiesMOR`, DirtSheet
+  and StructuresMOR copied and renamed, appended to `MORPageControl`: Tiles ▸ Surface | Underground |
+  AoWx (the owner's 2026-11-01 ruling; 2026-12-06 it sat on the Underground palette, moved up
+  2026-12-07). `MORPageControl` has no `OnChange` handler; the level buttons still select Surface or
+  Underground. Resources are not tied to a level, so the page serves every level. A grid shows the
+  records whose edit id `TEResourceEditSettings.GetEditID` gives its component name from the grid-name
+  list stored in `Release.hss`; `uCitiesMOR` is on that list with id 8, which no grid or record used.
+  No code. The rebuilt TMAINFORM DFM sits in an `AOWX` block appended to `.nmg`, as `CSKY`'s did (§20).
+- **Structures** (`build_aowx_structures_hss.py`, slots 0–33): 27 AoWx records byte for byte apart
+  from edit id 8, slot and the unit ids in their guard lists (tags 18, 25, 28, 30). A guard list is
+  run-length: u32 −1 and its length in slots, then unit ids, with −1 and a count standing for that
+  many empty slots; `AoWE.TUnitIndexListCollection` reads it in rows of 8. AoWx units Ziggurat lacks or
+  numbers differently became the nearest Ziggurat unit (owner, 2026-12-10): Abomination → Bone Horror,
+  Succubus → Demon, Stormlord → Titan, Shadow / Ancient Feral / Elder / Silver Dragon → Black / Red /
+  Gold / Mercury Dragon, and by the same rule Ent, Dwarf Miner, Siege Elephant, Guild Drill, Frost
+  Blower Ram and Greatsword → Ent, Dwarf Miner, Elephant, Drill, Frost Blower, Zweihander (140 ids;
+  Greatsword went to Man-at-Arms until 2026-12-11).
+  Each structure behaves as its class (Pantheon a Spring of Life, Tower of the Rift a Dungeon, Wizard's
+  Tower a Ruin, Library a Wizard's Tower, Divine Gate a Teleporter: `AoWx_Map_Compat.md` §4). Then 7
+  clones of Ziggurat's own underground Ziggurat and altars under AoWx's guids for them.
+- **Decorations** (`build_aowx_decor_hss.py`, slots 36–736): 426 clones of Ziggurat's copies of the
+  surface decorations under AoWx's guids (his copies have guids of their own; Ziggurat's reuse the
+  original's, 434 guids appear twice). AoWx's layout is kept block by block: Grass, Steppe, Desert,
+  Snow, Wasteland (his underground terrain tabs), then his Surface Objects, Dirt and Underground
+  Objects copies. `build_aowx_structures_hss.py` adds his Forest and volcano copies (clones of ours)
+  at their cells in the Grass and Wasteland blocks. His `TRndHexagonResource` brush copies are left
+  out (no map holds a brush).
+- **Pictures** (`build_aowx_structures_art.py`): AoWx's 35 border strips appended to `BORDER.ILB`
+  (ids 175–198, 205–215), 12 sprites to `Str_bldg.ILB` (30–41), and his `Str_custom`, `Str_bldM2`,
+  `STR_FARM2` and `PRO_EAGL` libraries, with the half-size twins he left out (07-ui.md §7.1):
+  border strips by Lanczos, sprites by `re_tools/ilb_sprite16.halve`. That module reads and writes
+  RLESprite16 of any shape (several literal spans per row) and round-trips all 7152 type-17 images of
+  vanilla and AoWx byte for byte.
+- **Existing maps** load as before. `Engine.TEResourceList.FindResource` (EngineP `0x5551B0F0`) scans
+  the list from the start and returns the first record with the guid; the new guids were in no Ziggurat
+  record. A map saved with one of them does not open in an older Ziggurat release.
+  `Release.hss`: 2 803 515 → 3 840 809 bytes, 1149 → 1611 children.
+- ⚠ Couplings: `build_deved_aowx_tab.py` layers on `CSKY`'s DFM copy; `build_deved_clearsky_btn.py
+  --undo` and `build_deved_newmapgen.py --apply` truncate `.nmg` and drop this block, so undo this
+  first and re-apply after. The records come after `build_moveon_events_hss.py`'s: decorations, then
+  structures; each `--undo` works only while its records are the last children, so undo the structures
+  first. `build_aowx_structures_art.py`'s strips follow `build_bridge_construct_art.py`'s in
+  `BORDER.ILB`: undo the art first. An editor started before an apply holds the old resource list, and
+  a resource save from it would drop the records. Such a save also re-randomises animation phases and
+  drops a slot tag of 0, so the dry runs then report records that differ from their sources.
+- Launch-tested (editor and game, hidden copy); `re_tools/dfm_verify.py AoWzEd.exe TMainForm` walks the
+  DFM exactly (340 components, every field bound). Unproven: nothing has been placed from the page, and
+  no AoWx structure has been explored or fought over in Ziggurat.
+
+## 26. A "Powerlevel" readout on the Heroic tabs (`build_deved_powerlevel.py`)
+
+Applied 2026-12-13 at the owner's request ("these ratings for each hero option which you've cooked
+up, displayed on their tabs. Not an actual game mechanic at all, just a UI readout in the editor"):
+Unit Properties > Statistics > Rank Abilities, on each of Heroic 1/2/3, one label under the six stat
+spinners, "Powerlevel: 4.25". Nothing is saved with the unit.
+
+- **The number** is the option's worth by `14-ability-ratings.md`, in whole twenty-fourths of a
+  point: each ability at its rating, a levelled one for the levels it stands above what the type
+  reaches on None / Copper / Silver / Gold (and, until 2026-12-15, its Always set); the six deltas at ATK/DEF/DAM 1, RES 0.5,
+  HP/MV 0.125. The file's cases are carried: Marksmanship 2.5 a level on a weak attack, and nothing
+  for its levels in an option that brings the type's first ranged attack; Thaumaturgy 0.5 on a type
+  with a single other ability; Channeling only with Spell Casting held; Mental Discipline 4 on a
+  type whose name starts "Undead ". Every run reads the ratings file back and lists any ability the
+  script's table weighs differently, and `--apply` refuses while they differ, so the readout cannot
+  go stale unnoticed. (The first draft of the table had dropped Skirmisher and kept Rally at 1.5;
+  that check is what caught it.)
+- **How:** the tab fill's five-byte `call ListAbilities` (`0x00410F75`) and `AbilityBtnClick`'s
+  re-list on the Ability Editor's return (`0x00411035`) call `cave_power`, which also re-points the six spinners'
+  OnChange from `build_deved_heroicchoice.py`'s `cave_spin` to a wrapper at run time, so a spinner
+  change refreshes the figure and no byte of that cave is touched. The form's instance grows
+  `0x30C → 0x310` for the label (in the instance, §12.1's rule). Code in the dead TMAINFORM master
+  of `.mtb` (`0x00510800..0x005111FF`), no global. A level is read as `TAbilityOwner.GetAbLevel`
+  reads it (`TAbilityControl.GetAbility`, then the ability's virtual `+0x70`); the caption is built
+  with `IntToStr` (EAX = value, EDX = @result), `@LStrCat3`, `@LStrCat` and `@LStrClr`.
+- ⚠ Couplings: it grows the form at `build_deved_heroicchoice.py`'s H1 site, so with this installed
+  that script's dry run reads H1 as foreign and it refuses `--apply` and `--undo`. Undo this first
+  (then `build_zigeditor.py --apply`). Its own `--apply` requires heroicchoice's cave to be in the
+  file exactly as it builds, because the wrapper holds `cave_spin`'s address.
+- ⚠ Keystone leaves out a line it cannot assemble and says so only in its statement count. This
+  script's assembler checks that count and reads the bytes back with capstone; its first draft lost
+  a `mov edx` that way and nothing else would have shown it. `build_deved_heroicchoice.py`'s `asm`,
+  which the other editor scripts share, does not check.
+- Proved on scratch copies: apply, a second apply, undo back to a byte-identical file; no `.reloc`
+  entry, no interior jump, every address and branch target in the cave accounted for. Launch-tested
+  after the apply (hidden copy: the editor's windows up at 1.6 s, its main form on screen with no
+  dialog, the process alive 33 s later).
+- **The owner's report of 2026-12-14 and the fix.** "I am getting this nonfatal error message when
+  opening units": `AoWEd — External exception C000001D.` over the Unit Editor. The first build had
+  replaced the tab fill's last NINE bytes (`0x00410F75`: the call, three pops and the ret) with
+  `call cave_tail` and four nops, and the cave routine popped and returned. The call had left its
+  return address on the stack, so that `ret` took the saved EBX (the form object) for its address
+  and the CPU ran the form's bytes: an illegal instruction at a heap address. Opening a unit runs
+  the fill, so every unit raised it. Five bytes, nothing moved: the hook is now the `call` alone
+  (`P2`, vanilla `e88e0cffff`), the cave's `tail` is `call ListAbilities; mov eax, esi; call power;
+  ret`, and the fill keeps its own pops and ret. The faulty install was undone byte-exactly first
+  (md5 back to `acf6de5d…`, the file before the feature), then the corrected build applied and
+  `AoWzEd.exe` rebuilt (`AoWDevEd.exe` `fd016ce8…`, `AoWzEd.exe` `3cb1012d…`). The launch test stops
+  at the main form and the desk-check missed it, which is why it shipped; the stack discipline of a
+  hook that replaces a routine's tail is to be checked against what the `call` itself pushed.
+- Proved in a hidden copy on 2026-12-14, after the report, on the route below: the faulty build
+  raised `c000001d` at heap address `02AA430C` on the double-click that opens a unit, with the
+  owner's box; the corrected build opened the Unit Editor on the same steps with no exception
+  logged (only Wine's own start-up `6ba`). If Unit Properties fails on a Heroic tab, it is this:
+  `build_deved_powerlevel.py --undo`, then `build_zigeditor.py --apply`.
+- **The readout itself, later the same day** (hidden copy, corrected build; object and caption read
+  from memory, since this harness has no pixel capture). The label is made on the first Heroic tab,
+  is visible there and on the other two, hides on None (its visible byte turns 0) and comes back.
+  It stands at (192,110) in the tab strip, under the spinner block (its third row ends at 104) and
+  right of the list (which ends at 182), 13 high and auto-sized to its text (64 px for "Powerlevel:
+  7", 85 for "Powerlevel: 7.125"), clear of every windowed control, with the colour and font the
+  strip gives the six labels beside it. Its figure, each worked out by hand from the open unit's
+  deltas and held abilities with `14-ability-ratings.md`:
+  - Human Crossbowman 7 / 3.75 / 2.5 (Magic Immunity 4 + Magebane 1.5 + RES 3; Night Vision 1.5 +
+    Assassin 2 + MV 2; Fearless).
+  - Goblin Spearman 3.5 / 3.5 / 6.25, against its options as they now stand in the mod: the owner
+    edited all three himself (his word, 2026-12-15), so they are no longer those in
+    `build_heroic_rebalance.py`'s table (option 1: Monster Slaying, Defence +1; option 2: Parry,
+    Damage +1; option 3: Assassin, Fearless, Concealment, Moves +2, Resistance +2). That script's
+    guard reports such a slot as kept and leaves it alone (`--only 183`, dry run).
+  - Undead Archer 5 / 4 / 4 and Undead Swordsman 4 / 3 / 5, where the first two figures of each
+    are the totals recorded for the rebalance before this readout existed: so Marksmanship by the
+    level held (VI two levels over IV on an archer: 5) and Mental Discipline at 4 on an "Undead "
+    unit (with RES 2: 5) both hold.
+  - Refresh: a spinner click moves the figure by exactly the delta's worth (Moves +1: 7 → 7.125,
+    then −1: 6.875, the stored delta following); the Ability Editor's OK re-lists without fault
+    (same figure), and adding Bard's Skills (2) through it takes 6.875 → 8.875. Nothing was logged
+    in any of it. Not seen: the painted pixels.
+- **How a unit is opened in this editor** (for the next check; learned the long way). The resource
+  grids are not on a map's Units tab (that grid's double-click is the read-only Unit Info). They
+  are the MAPSET mode's Settings tab. With the posted-message driver of `12-re-toolchain.md`'s
+  recipes: a menu command is `WM_COMMAND` to the main form carrying the item's VCL command id
+  (`TMenuItem +0x34`; read from the copy's memory, the menu handle itself is not readable from
+  another process): **Open Mapset `0x35`** → the Open dialog (edit id 1152, button id 1) → the
+  copy's `Release\Release.hss` → the sidebar page control shows Tiles | Settings → Settings → its
+  page control's Units tab (index 3) → double-click `TEResourceGrid` (487x255) →
+  `TUnitResourceEditForm` 712x293, tabs General | Statistics | GFX, the Rank Abilities strip on
+  Statistics. Other ids measured: File New `0x2A` … Close `0x2E`, Exit `0x30`; Developer New
+  Combat Map `0x32` … Open Mapset `0x35`, Game Settings `0x37` (hidden); Options Map Settings
+  `0x4D`. The sidebar otherwise: no map, its page control is hidden (Tiles | Combat Tiles |
+  Settings behind it); a map, Tiles | Units | Heroes | Items | Leaders; a TC map, Combat Tiles
+  only. The Units grid lists the types in index order, nine to a row of 54-px cells, 286 of them;
+  its first visible row is the dword at `TEResourceGrid +0x168`, and `WM_VSCROLL` with
+  `SB_LINEDOWN` / `SB_LINEUP` moves it a row a message. Close a Unit Editor with `WM_CLOSE` (a
+  modal form takes it as Cancel) and count the open ones afterwards: `BM_CLICK` on Cancel fails
+  silently once two are stacked, and posted double-clicks keep opening more (42 piled up before it
+  was noticed). VCL30 `TControl`: Left +0x30, Top +0x34, Width +0x38, Height +0x3C, the visible
+  byte +0x44, the caption pointer +0x4C; a Delphi 3 string's length is the dword at −4; a unit's
+  name is its resource's +0x24 then +0x1C, its list index +0x18. On this machine the copy must be
+  remade after a reboot: the scratch under `/tmp` went with it, driver included. ⚠ The driver
+  takes handles as hex and message ids with `0x`: a rebuild that parsed handles as decimal sent
+  every message to a non-existent window, which looks exactly like an editor ignoring its input.
+- **2026-12-15: the Always tab is gone, and the readout counts four owners** (the owner ruled the
+  Always level-up out; `13-heroic-options-standard.md`). `build_deved_heroicchoice.py` adds three
+  captions, not four; no tab has index 7, and `r_owner` hands such an index to the vanilla read
+  (`+0x38 + 4*idx`) rather than to `+0x74`; `cave_modal`'s cap test is `tab − 4 < 3`. The layout
+  moved: the "Always" literal gone, every routine after it 16 bytes lower (`cave_spin`
+  `0x0050D350` → `0x0050D340`), so the readout had to be re-applied after it. Order: the readout's
+  old `--undo`, the tab script's old `--undo`, its `--apply`, the readout's `--apply`,
+  `build_zigeditor.py --apply` — rehearsed on a copy first. `AoWDevEd.exe` `fd016ce8…` →
+  `b11dee7c…` (2222 bytes in the tab script's window, 1228 in the readout's, and one displacement
+  byte at each of ten hook sites, nothing else); `AoWzEd.exe` `3cb1012d…` → `e6c74322…`. The
+  readout's figure did not move with the data: the 41 Marksmanship options that went down one level
+  stand as far above Gold as they stood above the Always level. ⚠ The old script copies needed the
+  two constants already trimmed from `heroicchoice.py` (`ALWAYS_TAB`, `STATE_ALWAYS`) and their own
+  `HERE`, so they ran from a scratch copy of that module beside them and with `AOW_GAME_DIR` naming
+  the live folder. Launch-tested only: `AoWzEd.exe` to the `AoWEd` window in a hidden copy.
 
 ## Open items
 

@@ -116,7 +116,7 @@ except Exception:                                                        # noqa:
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "re_tools"))
-from build_statdouble import kill_aow  # noqa: E402
+from aowepack_patch import kill_aow, write_atomic   # noqa: E402  (build_statdouble's is Windows-only)
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(os.path.join(HERE, "..", ".."))
 BACKUP_DIR = os.path.join(GAME, "backups")   # rule 2026-09-03: snapshots live here, never the game root
@@ -132,7 +132,7 @@ BOUND_PREFIX = bytes.fromhex("817df8")
 # accepts any of them as a starting state, which is what makes a bump an in-place rewrite rather
 # than the revert-and-re-apply this project does not have. APPEND, never replace -- and keep this
 # equal to build_abilityid_ceilings.py's LADDER.
-LADDER = (0xAA, 0xB1, 0xB2, 0xB3, 0xBA, 0xBB, 0xBD, 0xBE, 0xBF, 0xC0, 0xC1, 0xC2, 0xC4, 0xC6, 0xC7, 0xC8, 0xC9, 0xCA, 0xCB, 0xCD)     # vanilla .. target
+LADDER = (0xAA, 0xB1, 0xB2, 0xB3, 0xBA, 0xBB, 0xBD, 0xBE, 0xBF, 0xC0, 0xC1, 0xC2, 0xC4, 0xC6, 0xC7, 0xC8, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xD0, 0xD1, 0xD2)     # vanilla .. target
 
 # `mov dword [ebp-8], 1` -- asserted unchanged: this is what keeps Walking (id 0) hidden.
 INIT_VA = 0x00423489
@@ -243,7 +243,7 @@ def main():
             return
         kill_aow()
         struct.pack_into("<I", d, bo + 3, vanilla)
-        open(TARGET, "wb").write(bytes(d))
+        write_atomic(TARGET, bytes(d))
         print("  reverted: ceiling back to 0x%02X. No backup touched." % vanilla)
         return
 
@@ -271,7 +271,7 @@ def main():
             print("  no backup taken: the ceiling already reads 0x%02X, not vanilla 0x%02X "
                   "(a .pre-* full of patched bytes is worse than none)." % (cur, vanilla))
     struct.pack_into("<I", d, bo + 3, target)
-    open(TARGET, "wb").write(bytes(d))
+    write_atomic(TARGET, bytes(d))
     print("  applied: ceiling 0x%02X -> 0x%02X (ids 1..0x%02X now listed)."
           % (cur, target, target - 1))
     print("\n  NEEDS THE USER'S IN-GAME TEST -- nothing here is confirmed:")

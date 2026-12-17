@@ -9,8 +9,8 @@ the target, bit 0x40 on the centre, for the rest of the battle.
 HOOK  0x0041BFCA  TAoWCombatMap.DrawDynamicScene's `call HSEngine.THSMap.DrawDynamicScene` (thunk
   0x0040229C; 5 B, EAX = the combat map, EDX = the locked surface descriptor) -> call cave_anim: the
   lines, then the original call.  So they lie over the ground and under every dynamic object (units,
-  walls, trees, effects), and the fog pass that follows covers them where the ground is hidden.
-  build_tactical_los.py's drawfog hook (0x0041BFDF) is a later call in the same function.
+  walls, trees, effects), and the fog covers them where the ground is hidden: build_tactical_los.py's
+  ddhs draws it inside the original call's object pass (TAoWCombatMap VMT +0x9C).
 EACH FRAME  for every hex carrying bit 0x40 in the visible hex range ([map+0x94]/[map+0x98], size
   [map+0x9C]/[map+0xA0]) widened by 6, inside the level: four contours, each at life
   u = (t + phase + 30 k) mod 120, t = [map+0x40] (the map's frame counter: 30 a second), phase a

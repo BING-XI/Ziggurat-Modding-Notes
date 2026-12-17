@@ -72,10 +72,14 @@ IGNORE_DIRS = {
     ".claude",
     "Save",                # player saves
     "EmailIn", "EmailOut", # PBEM working dirs
+    "Logs",                # the game's diagnostic logs (build_diaglog.py), one set per machine
     "Microsoft.VC80.CRT",
     "__pycache__",
     "Scenario",            # player maps + map-generator output
     "Faces - Copy",        # working copy of Images/Faces
+    # The release signing key lives here, in Ziggurat/Ziggurat signing/ (the owner's choice,
+    # 2026-11-20; build_installer.py reads it from here). Without this entry --stage would ship it.
+    "Ziggurat signing",
 }
 
 # Directories shipped WHOLE, exempt from IGNORE_GLOBS. Needed because these hold
@@ -99,6 +103,22 @@ SHIP_ONLY = {
     "Zig Modding Tools": ("*.py", "*.bat"),
 }
 
+# Added files that ship although IGNORE_GLOBS would drop them, matched directly inside the named
+# folder only. Unlike ALWAYS_SHIP_DIRS this exempts nothing else in the folder.
+# TCMaps: build_razemaps_tc.py's raze battle maps (2026-11-04). The patched AoWTCPCK.dpl loads them
+# in every manual raze of a city or tower, so a release without them breaks that battle.
+# BrSk?000 / BrCh?000: build_skychasm_combat_art.py's bridge battlefields over Sky and Chasm
+# (2026-11-21). The patched AoWTCPCK.dpl loads them for every bridge battle over those terrains.
+SHIP_ALSO = {
+    "TCMaps": ("*r000.hsm", "TFortr00.hsm", "BrSk?000.hsm", "BrCh?000.hsm"),
+}
+
+# Files at the root of Ziggurat/ that ship although IGNORE_GLOBS would drop them.
+# ddraw.ini: cnc-ddraw's settings (owner ruling 2026-12-05, build_ddraw_preload.py, 07-ui.md §20).
+# Its [AoWz] section makes fullscreen a borderless window; ddraw.dll and "cnc-ddraw licence.txt"
+# ship as ordinary ADDED files.
+SHIP_ROOT = {"ddraw.ini"}
+
 # Files that are mod content but are deliberately NOT shipped. Applies to CHANGED
 # as well as ADDED -- IGNORE_GLOBS does not, so a patched file cannot be dropped
 # by accident here.
@@ -107,9 +127,6 @@ NEVER_SHIP = {
     # Replaced by AoWzSetup.exe (build_aowzsetup.py), owner ruling 2026-10-18. The installer's
     # [InstallDelete] removes the copy earlier releases installed.
     "AoWSetup.exe",
-    # cnc-ddraw test files parked in the dev tree (07-ui.md §20). Not shipped: no owner ruling to
-    # ship a third-party DLL; an active ddraw.dll would replace every player's renderer.
-    "ddraw.dll", "ddraw.dll.off", "ddraw.ini",
     # The editor scripts' patch source; build_zigeditor.py derives AoWzEd.exe from it (same
     # code, purple icons), and players run AoWzEd.exe. It shipped only because it was never
     # withheld, and it is the copy a player's Defender flagged (Bearfoos.B!ml) in the 10.10b
@@ -139,6 +156,10 @@ NEVER_SHIP = {
     # catch, and the updater would then compare GitHub against a stale number and either nag
     # forever or claim to be current when it is not.
     "version.txt",
+    # The Cinepak intro (build_intro_cinepak.py, 81 MB). The installer downloads it once from the
+    # intro-cinepak release on GitHub, pinned by SHA-256 (Ziggurat.iss), instead of every installer
+    # and update carrying it. Owner ruling 2026-12-02.
+    "Images/Scenes/Intro.avi",
 }
 
 # Files that are never mod content, wherever they sit.
@@ -159,6 +180,10 @@ IGNORE_GLOBS = [
     "regs.cmd", "QuickStart.pdf",
     # loose tools and archives that live in the game tree but are not game content
     "mld_conv.exe", "AoWxBard.exe", "*.zip", "*.7z", "*.exe.config",
+    "*.ispriv",            # a signing key, wherever it sits (see IGNORE_DIRS)
+    # AoW Net's setup program (another author's netplay build of Ziggurat, 20 MB). A copy sat in
+    # Ziggurat/ on 2026-11-30 and the dry run listed it as an added mod file.
+    "AoWNet*-Setup-*.exe",
 ]
 
 
@@ -189,6 +214,11 @@ def ignored(rel):
     if parts[0] in SHIP_ONLY:
         return len(parts) != 2 or not any(fnmatch.fnmatch(parts[1], g)
                                           for g in SHIP_ONLY[parts[0]])
+    if len(parts) == 1 and parts[0] in SHIP_ROOT:
+        return False
+    if len(parts) == 2 and parts[0] in SHIP_ALSO and any(fnmatch.fnmatch(parts[1], g)
+                                                         for g in SHIP_ALSO[parts[0]]):
+        return False
     if any(p in ALWAYS_SHIP_DIRS for p in parts[:-1]):
         return False
     if any(p in IGNORE_DIRS for p in parts[:-1]):

@@ -37,7 +37,10 @@ SITES
          ExecuteTE matches it against both offers on every peer.
 
 Slot 0x0062D400-0x0062D5FF (.hcol, RWX), exclusive.  Absolute addresses (the exe never rebases).
-Needs build_wizardtower_dual.py applied (the token's TE+0x24).
+Needs build_wizardtower_dual.py applied (the token's TE+0x24).  build_tower_reroll_exe.py rewrites
+this script's form again (RerollBtn, the button row) and takes it as its --undo source.  While it
+is installed this script counts that form as its own installed state, and its --undo refuses:
+undo build_tower_reroll_exe.py first.
 
     python build_scripts/build_wizardtower_dual_exe.py            dry run + state
     python build_scripts/build_wizardtower_dual_exe.py --apply
@@ -369,6 +372,20 @@ def main():
     van = vanilla_dfm()
     new, spare = build_dfm(van)
     print("  form: %d B, NextBtn %d B, %d B zero-padded" % (len(van), len(next_button()), spare))
+    import exe_patch, zigexe
+    exe = open(os.path.join(GAME, zigexe.GAME_EXE), "rb").read()
+    o = exe_patch.va2off(exe, 0x0044BB6C)
+    if exe[o:o + 5] != bytes.fromhex("b2018b435c"):
+        # build_tower_reroll_exe.py is installed: its form (RerollBtn) over this one counts as ours
+        if "--undo" in sys.argv[1:]:
+            sys.exit("ABORT: build_tower_reroll_exe.py is installed over this form; undo it first")
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "tower_reroll_exe", os.path.join(HERE, "build_tower_reroll_exe.py"))
+        trx = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(trx)
+        new = trx.build_dfm(new)[0]
+        print("  form: build_tower_reroll_exe.py's RerollBtn rewrite over this one (accepted)")
     hooks.append((DFM_VA, van, new))
     print("  layout:", ", ".join("%s %08X" % (n, v) for n, v in at.items()))
     run("build_wizardtower_dual_exe -- the two-offer tower dialog", hooks, caves, SLOT, sys.argv[1:])

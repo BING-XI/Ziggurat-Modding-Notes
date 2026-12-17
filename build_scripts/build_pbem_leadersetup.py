@@ -233,6 +233,7 @@ import zigexe                                               # noqa: E402
 import pbemday1                                             # noqa: E402  the shared predicate
 import build_heroskill_race as HSR                          # noqa: E402  offer table + hash shape
 import rngstd                                               # noqa: E402
+from aowepack_patch import write_atomic
 
 BACKUP_DIR = os.path.join(GAME, "backups")   # rule 2026-09-03: never the game root
 FEATURE = "pbemleader"
@@ -529,14 +530,12 @@ class PE:
 
     def save(self):
         try:
-            f = open(self.path, "wb")
+            write_atomic(self.path, self.d)
         except PermissionError:
             print("    %s locked -> killing AoW processes and retrying" % self.name)
             kill_game()
             time.sleep(1.0)
-            f = open(self.path, "wb")
-        with f:
-            f.write(self.d)
+            write_atomic(self.path, self.d)
 
 
 def kill_game():

@@ -96,6 +96,8 @@ separate decision.
 """
 import argparse, os, shutil, sys
 
+from aowepack_patch import write_atomic
+
 # game dir = two levels up from this script (<game>/Ziggurat/Modding Resources/build_scripts/);
 # override with the AOW_GAME_DIR environment variable.
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
@@ -191,7 +193,7 @@ def main():
         data[off + 3] = want
         print("  %#x (VA %08X): budget %d -> %d   [%s]" % (off, va, cur, want, label))
     try:
-        open(path, "wb").write(data)
+        write_atomic(path, data)
     except PermissionError:
         sys.exit("LOCKED -- close AoWz.exe / AoWzEd.exe and retry")
     print("written.  Re-run with no arguments to verify.")

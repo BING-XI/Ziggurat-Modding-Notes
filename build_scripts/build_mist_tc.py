@@ -51,7 +51,8 @@ TRUE_SEEING, CUT = 0x29, 3
 MARK = 0x4D                                 # [TTacticalCombat + 0x4D]
 SLOT = (0x0043CC40, 0x0043D000)
 ENTRY = SLOT[0]
-SPELLTYPES, CLASS_INSTANT = 0x004672F4, 0x25
+import spelltypes                                  # noqa: E402
+SPELLTYPES, CLASS_INSTANT = spelltypes.table_va(), 0x25     # the live table (build_spelltypes_relocate.py)
 GETSIDE, GETOBJECTS, SPELLCAST = 0x0040252C, 0x00402634, 0x004029AC
 SITES = {   # name: (va, vanilla call target)
     "cast": (0x0040B44D, SPELLCAST),

@@ -47,6 +47,8 @@ import os, sys, shutil, struct
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
+from aowepack_patch import write_atomic
+
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
@@ -642,7 +644,7 @@ def main():
     bak = os.path.join(BACKUP_DIR, os.path.basename(DLL) + ".pre-combatdiag")
     if not os.path.exists(bak):
         shutil.copy2(DLL, bak); print(f"[bak] {os.path.basename(bak)}")
-    open(DLL, "wb").write(bytes(data))
+    write_atomic(DLL, bytes(data))
     print("\n[done] Diagnostic active. Reproduce the freeze, then read razediag.log in the game folder.")
     print("       Remove it afterwards with --revert (it is a diagnostic, not a feature).")
     return 0

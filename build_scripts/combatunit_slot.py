@@ -16,12 +16,17 @@ subclass field can be overlapped (scanned 2026-10-21).
     byte 2  B_MIRROR_DRAW  the draw marks of build_mirrorimage.py's Show wrapper (manual combat):
                    bit 0 the images are being drawn, bit 1 the unit is a statue (Stone Gaze),
                    bit 2 build_unit_vfx.py's header is present (Invisibility / Mistform look)
+                   bit 3 RALLY_SPENT: build_rally.py, the unit has rallied this battle (both classes;
+                   set with `or`, read with `test`, cleared by nothing but the object's creation)
     byte 3  B_LUCKY     Lucky: 1 = its cheat-death is spent this battle
 
-All four bytes are taken: the next stateful feature must grow the dword (build_combatunit_slot.py).
+Bytes 0, 1 and 3 are taken whole.  In byte 2 every access is masked (`or` / `and` / `test`), so its
+bits 4-7 stay free, and in TFastCombatUnit bytes 1 and 2 have no user but RALLY_SPENT.  A feature
+that needs a whole byte, or a per-round byte, must grow the dword (build_combatunit_slot.py).
 """
 
 TAC_VMT, TAC_SIZE_OLD, TAC_SIZE = 0x00412B4C, 0x68, 0x6C
 FAST_VMT, FAST_SIZE_OLD, FAST_SIZE = 0x5571D4BC, 0x64, 0x68
 TAC_SLOT, FAST_SLOT = TAC_SIZE_OLD, FAST_SIZE_OLD
 B_MIRROR, B_SKIRMISH, B_MIRROR_DRAW, B_LUCKY = 0, 1, 2, 3
+RALLY_SPENT = 0x08                                   # bit 3 of byte 2, both classes (build_rally.py)

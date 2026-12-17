@@ -53,6 +53,7 @@ import argparse, os, shutil, struct, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import party_dialog as PD
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -547,7 +548,7 @@ def main():
     d[btn_off:btn_off + 5] = patched_btn
 
     try:
-        open(path, "wb").write(d)
+        write_atomic(path, d)
     except PermissionError:
         print(f"[{EXE}] LOCKED - close the editor and retry")
         return 1

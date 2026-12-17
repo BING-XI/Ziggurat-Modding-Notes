@@ -51,7 +51,7 @@ instead of guessing.
     engine copies.
   * Anything whose effect is not a stat delta (immunities, movement, extra strikes).
 """
-import os, re, struct, sys
+import hashlib, os, re, struct, sys
 from collections import OrderedDict
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
@@ -108,8 +108,15 @@ RUNTIME_STATUS_META = {
 EXTRA_STATUSES = [
     ("Blessing of Stygia", 0x51, 1, "TStunnedAbility", 0x558BD800),   # build_blessing_stygia.py
     ("Rallied", 0xC3, 3, None, 0x558B2400),                           # build_rally.py (Panicked's)
+    # added 2026-12-11 for the manual's Effects tab: both last the rest of the battle.
+    ("Embrittled", 0xB2, 3, None, 0x5582D000),                        # build_embrittle.py CAVE
+    ("Liberated", 0x6E, 3, None, 0x558A7400),                         # build_liberated.py SLOT
 ]
 VMT_TOTAL_DURATION = 0x110      # TDurationAbility.GetTotalDuration
+# Statuses whose counter drops at the start of each of the HOLDER's own turns and ends the
+# status at 0 (build_lethe.py repoints the tick player to the target's own player): a count of
+# N costs the holder N-1 turns of its own. lasts() prints that, not the raw counter.
+OWN_TURN_STATUSES = {0x50}      # Asleep
 MODE_NAMES = {1: "days", 2: "combat turns", 3: "battle"}
 
 
@@ -122,6 +129,10 @@ class Entry(object):
 
     def __repr__(self):
         return "<%s %s %s>" % (self.kind, self.display, self.mods)
+
+
+# _PE.all_vmts() results, keyed by a digest of the file's bytes. See the method.
+_VMTS = {}
 
 
 class _PE(object):
@@ -191,27 +202,77 @@ class _PE(object):
         return v if v and self.clsname(v) else None
 
     def all_vmts(self):
-        out = {}
+        """{class name: VMT VA} for every Delphi class in the image.
+
+        A class name is a ShortString that its VMT's vmtClassName field points at, so the VMT
+        base is a dword holding the name's address, plus 0x20. Two passes: the candidate names,
+        then one walk per top byte of their addresses over the bytes that could be it. ⚠ The
+        FIRST dword in file order is taken for each name, as the whole-file `bytes.find` per name
+        did before 2026-12-15 -- every address in the notes was read that way, and this answers
+        the same on all 64 modules of the game. That form took 2.16 s a scan; this one 0.03 s.
+
+        ⚠ Memoised on the file's CONTENT for the life of the process. The callers ask per class
+        (statuses() once, extract() once more, _ctor_fields() once per status): 32 scans a manual
+        build, 68 of the 72 s a rebuild cost on 2026-12-15. Each caller builds its own _PE, so the
+        memo is not on the object, and the key is a digest of the bytes rather than the path or
+        its mtime, so a file rewritten under a running script is scanned afresh. Every call
+        returns its own dict: no caller can edit the cached one.
+        """
+        key = hashlib.blake2b(self.d, digest_size=16).digest()
+        hit = _VMTS.get(key)
+        if hit is not None:
+            return dict(hit)
+        d = self.d
+        o2va, unpack_from = self.o2va, struct.unpack_from
         # Delphi ShortString: a length byte then the chars. Class names here are 3..60 long.
-        for m in re.finditer(rb"[\x03-\x3c]T[A-Za-z0-9_]{2,59}", self.d):
-            ln = self.d[m.start()]
-            nm = self.d[m.start() + 1:m.start() + 1 + ln]
+        cands = []
+        for m in re.finditer(rb"[\x03-\x3c]T[A-Za-z0-9_]{2,59}", d):
+            s = m.start()
+            ln = d[s]
+            nm = d[s + 1:s + 1 + ln]
             if len(nm) != ln or not all(0x20 <= c < 0x7F for c in nm):
                 continue
-            nva = self.o2va(m.start())
-            if nva is None:
+            nva = o2va(s)
+            if nva is not None:
+                cands.append((s, nva, nm))
+        # Most candidates are text that nothing points at, and a find per name scanned to the end
+        # of the file for each. Walk once per top byte of their addresses instead.
+        first = {}
+        want = {nva for _s, nva, _nm in cands}
+        rng = {}                      # top byte of an address -> (lowest, highest) byte under it
+        for v in want:
+            b = (v >> 16) & 0xFF
+            lo, hi = rng.get(v >> 24, (b, b))
+            rng[v >> 24] = min(lo, b), max(hi, b)
+        find = d.find
+        for top, (lo, hi) in rng.items():
+            topb, pos = bytes((top,)), 0
+            while True:
+                pos = find(topb, pos)
+                if pos < 0:
+                    break
+                if pos >= 3:
+                    b = d[pos - 1]
+                    if lo <= b <= hi:
+                        p = pos - 3
+                        v = unpack_from("<I", d, p)[0]
+                        if v in want and v not in first:
+                            first[v] = p
+                pos += 1
+        out = {}
+        for s, nva, nm in cands:
+            p = first.get(nva)
+            if p is None:
                 continue
-            p = self.d.find(struct.pack("<I", nva))
-            if p < 0:
-                continue
-            vmt = self.o2va(p)
+            vmt = o2va(p)
             if vmt is None:
                 continue
             vmt += VMT_CLASSNAME
             name = nm.decode("latin-1")
             if self.clsname(vmt) == name:
                 out[name] = vmt
-        return out
+        _VMTS[key] = out
+        return dict(out)
 
 
 def decode_getter(pe, va):
@@ -307,6 +368,9 @@ class Status(object):
         """'3 days' / '1 combat turn' / 'battle' -- the unit card's own units."""
         if self.mode == 3:
             return "battle"
+        if self.id in OWN_TURN_STATUSES and self.duration:
+            n = self.duration - 1
+            return "%d of its own turn%s" % (n, "" if n == 1 else "s")
         unit = MODE_NAMES.get(self.mode, "?")
         return "%d %s" % (self.duration, unit[:-1] if self.duration == 1 else unit)
 
@@ -399,7 +463,9 @@ def leadership_table(path=None):
         return OrderedDict([("ATK", list(atk[1:1 + cap])), ("DEF", list(dfn[1:1 + cap]))])
     va, vd = pe.read(0x558E83E8, 4), pe.read(0x558E83EC, 4)     # vanilla progression tables
     if va and vd and (any(va) or any(vd)):
-        return OrderedDict([("ATK", list(va[1:1 + cap])), ("DEF", list(vd[1:1 + cap]))])
+        # the vanilla getters read `[level + table - 1]` (disp32 0x558E83E7 / 0x558E83EB), so
+        # level 1 is entry 0 here, unlike the cave's index = level
+        return OrderedDict([("ATK", list(va[0:cap])), ("DEF", list(vd[0:cap]))])
     return None
 
 

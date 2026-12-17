@@ -129,6 +129,8 @@ import sys
 
 import capstone
 
+from aowepack_patch import write_atomic
+
 # game dir = two levels up from this script (<game>/Ziggurat/Modding Resources/build_scripts/),
 # which must land on <game>/Ziggurat -- NOT the vanilla game root.
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
@@ -230,8 +232,7 @@ class PEFile:
         self.data[o:o + len(b)] = b
 
     def save(self):
-        with open(self.path, "wb") as f:
-            f.write(self.data)
+        write_atomic(self.path, self.data)
 
     def rva_to_off(self, rva):
         for _, sva, vs, raw, rs in self.sections:

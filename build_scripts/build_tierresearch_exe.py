@@ -14,9 +14,12 @@ Adds a new `.tres` section (9th) @ VA 0x611000 with 6 caves + literals:
   cave_group  <- call-hook @0x42EFA8 (research branch's TSpellList.SortOnLevel):
       runs SortOnLevel, snapshots the (enabled) candidates to a BSS side buffer
       [0x45B330]/count [0x45B320], then compacts the visible list to the FIRST spell per
-      (sphere,tier), ordered sphere 0..6 then tier 1..4. Replicates the vanilla id>=100 filter
-      ([0x45EBEC] = import of AoWTC.SpellTypes, byte[0..130] tactical-class table; 0 = not a
-      castable spell) so such ids neither represent nor get listed.
+      (sphere,tier), ordered sphere 0..6 then tier 1..4.  The vanilla id>=100 SpellTypes filter it
+      used to replicate is gone (2026-11-03, owner): every spell is listed, so ids above 130 can be
+      world-map spells.  The `cmp id,100` before each filter now jumps unconditionally (jl -> jmp)
+      in cave_group, row_asm (cave_icon, cave_ricon) and cave_nilguard (the vanilla loop's Delete
+      never runs); build_spelltypes_relocate.py moved the table.  process() re-tunes exactly those
+      jump bytes in place over an installed section.
   cave_title  <- call-hook @0x42E926 (slot name SetGText): research mode -> "{SphereName} {I..IV}"
       (sphere RStr table [0x45E034] via TranslateRStr, Roman literal table in .tres).
   cave_class  <- jmp-hook @0x42E991 (13-byte marker block): research mode -> blank the class
@@ -217,7 +220,7 @@ Lp1:
     mov eax, [eax+ecx*4]
     mov edi, [eax+0x10]
     cmp edi, 100
-    jl Lkeep
+    jmp Lkeep
     mov ebp, [0x{CUSTOM_DISABLE:X}]
     cmp byte ptr [ebp+edi], 0
     je Lskip
@@ -509,7 +512,7 @@ Lrb:
     ja Lrbn
     mov edx, [eax+0x10]
     cmp edx, 100
-    jl Lrb1
+    jmp Lrb1
     push eax
     mov ecx, [0x{CUSTOM_DISABLE:X}]
     cmp byte ptr [ecx+edx], 0
@@ -926,7 +929,7 @@ CAVE_NILGUARD = add_cave("cave_nilguard", lambda va: f"""
     test eax, eax
     jz Lskip
     cmp dword ptr [eax+0x10], 0x64
-    jl Lskip
+    jmp Lskip
     ret
 Lskip:
     add esp, 4
@@ -1125,6 +1128,23 @@ def process(exe):
            all(bytes(d[va2off(s):va2off(s)+len(new)]) == new for s, _, new, _ in HOOKS) and \
            all(bytes(d[o:o+1]) == new for o, _, new, _ in dfmp):
             print(f"{exe}: already applied."); return True
+        # In-place re-tune (2026-11-03): over an installed section the only bytes this script
+        # rewrites are the book filter's jumps, jl (7C) <-> jmp (EB) -- nothing else may differ.
+        live = bytes(d[SEC_FOFF:SEC_FOFF+len(blob_bytes)])
+        diff = [i for i in range(len(live)) if live[i] != blob_bytes[i]]
+        if (len(live) == len(blob_bytes) and diff and
+                all({live[i], blob_bytes[i]} == {0x7C, 0xEB} for i in diff) and
+                all(bytes(d[va2off(s):va2off(s)+len(new)]) == new for s, _, new, _ in HOOKS) and
+                all(bytes(d[o:o+1]) == new for o, _, new, _ in dfmp)):
+            print(f"{exe}: re-tune -- book-filter jump(s) at "
+                  + ", ".join(f"{SEC_VA+i:08X} {live[i]:02X}->{blob_bytes[i]:02X}" for i in diff))
+            if '--apply' not in sys.argv: return True
+            with open(path, 'r+b') as fh:
+                for i in diff:
+                    fh.seek(SEC_FOFF + i); fh.write(blob_bytes[i:i+1])
+            back = open(path, 'rb').read()
+            assert back[SEC_FOFF:SEC_FOFF+len(blob_bytes)] == blob_bytes, "re-tune did not stick"
+            print(f"  {exe}: re-tuned in place ({len(diff)} byte(s))."); return True
         print(f"{exe}: ABORT -- file extends past {SEC_FOFF:#x} with DIFFERENT content. Do NOT "
               "restore .pre-tierresearch (layer 5/8, costs 3 features): remove the conflicting "
               "trailing section surgically instead."); return False

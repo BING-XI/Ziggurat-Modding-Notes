@@ -4,17 +4,21 @@ build_medal_hpmv.py — medals grant HP and Movement, slow MV-from-XP curve, and
 computed-HP total cap (v4: 100).
 
     python build_scripts/build_medal_hpmv.py            dry run + verify (default)
-    python build_scripts/build_medal_hpmv.py --apply     write the newest version (v3)
+    python build_scripts/build_medal_hpmv.py --apply     write the newest version (v5)
     python build_scripts/build_medal_hpmv.py --undo      restore the ORIGINAL (v0) bytes
     python build_scripts/build_medal_hpmv.py --dis       disassemble the patched region
+    python build_scripts/build_medal_hpmv.py --emulate   both getters under unicorn on the
+                                                        target bytes, against the formula
 
 The edits live inside a PRE-EXISTING cave pair at 0x5580BE00-0x5580BE73, which hooks
 `TUnit.GetHits` (vmt+0xD0) and the vmt+0xD4 movement getter. Shape:
 
     stat = base + rank*K + XP/divisor          rank = 1 copper / 2 silver / 3 gold
 
-  HP  : K at 0x5580BE27, divisor = level+1
-  MV  : K at 0x5580BE12, divisor = level*2 (v1 changed the curve, see below)
+  HP  : K at 0x5580BE27, divisor = level+2 (v5; level+1 from v0 to v4)
+  MV  : K at 0x5580BE12, divisor = level*2+4 (v5; level*2+2 from v1 to v4, level*2 at v0)
+
+`level` is TUnit.GetUnitLevel ([resource+0x2F], 1..4) -- the unit's tier.
 
 VERSIONS (each site records its bytes per version; any consistent version verifies)
   v0  the cave as found: K_HP=0, K_MV=0, MV divisor level*2, plain tail, no cap
@@ -65,13 +69,35 @@ VERSIONS (each site records its bytes per version; any consistent version verifi
       ⚠ The MV twin at 0x5580BE6D is STILL `mov ebx,eax` -- v4 does not touch MV, and movement
       has no cap cave at all. Anyone adding one must use `movzx ebx,al` from the outset.
 
+  v5  2026-12-17 (owner): the DIRECT BONUSES FROM XP slow down one more step. Only the two
+      divisors move; the medal term (rank * K), the cap and the gate marker are v4's.
+        HP: + XP div (tier + 2)          was tier + 1
+        MV: + XP div (2 * (tier + 2))    was 2 * tier + 2        whole numbers only
+      Owner's words: "Change the direct from XP bonuses to: HP: + XP ÷ (tier + 2); MV: + XP ÷
+      2*(tier + 2), whole numbers only". So +1 HP per 3/4/5/6 XP and +1 MV per 6/8/10/12 XP at
+      unit level 1/2/3/4 (was 2/3/4/5 and 4/6/8/10). "Tier" is GetUnitLevel as before.
+      "Whole numbers only" is what the cave already did: `div cl` keeps the quotient.
+        * HP, 0x5580BE33: `mov ecx,eax / inc ecx` (89 C1 41, three bytes) -> `lea ecx,[eax+2]`
+          (8D 48 02), same length. `lea` reads the whole pointer-dirty EAX of GetUnitLevel, and
+          only CL reaches `div cl`, exactly as `mov ecx,eax` did: AL is the clean level byte.
+          (The encodings above are read from the file. A first draft wrote `8B C8 FF C1` from
+          the mnemonic listing; the script's own version check refused it.)
+        * MV, 0x5580BE58: `lea ecx,[eax+eax+2]` -> `lea ecx,[eax+eax+4]`: one immediate.
+      The quotients only shrink (XP is capped at 200: the HP term is at most 66, was 100; the MV
+      term at most 33, was 50), so the cap at 100 binds less and the 8-bit paths have more room.
+      `--emulate` runs both getters over every level, XP and base value against the formula.
+      ⚠ COUPLED, not this script's to write: the manual's rule rows in manual_data.json ("HP
+      bonus from XP", "MV bonus from XP") state the v4 divisors.
+
 The cap cave (0x55818080, 18 B, zone byte-verified free) is position-independent: no memory
 operands at all, entered by rel32 jmp, leaves by ret.
 
 ⚠ The XP division is `div cl` (8-bit): its quotient must fit AL or the CPU raises #DE.
-Untouched here — the XP term is not doubled, so the quotient's range is unchanged.
+Untouched here — the XP term is not doubled, so the quotient's range is unchanged; v5 only
+narrows it.
 """
 import os, sys, struct, shutil
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -127,24 +153,166 @@ _rel = CAP_CAVE - (HP_TAIL + 5)
 TAIL_V2 = b"\xE9" + struct.pack("<i", _rel) + b"\x90\x90"
 TAIL_V01 = bytes.fromhex("89c35801d85bc3")
 
-_MVDIV_V0 = bytes([0x89, 0xC1, 0x6B, 0xC9, 0x02])
-_MVDIV_V1 = bytes([0x8D, 0x4C, 0x00, 0x02, 0x90])
+_MVDIV_V0 = bytes([0x89, 0xC1, 0x6B, 0xC9, 0x02])     # mov ecx,eax ; imul ecx,ecx,2   level*2
+_MVDIV_V1 = bytes([0x8D, 0x4C, 0x00, 0x02, 0x90])     # lea ecx,[eax+eax+2]            level*2 + 2
+_MVDIV_V5 = bytes([0x8D, 0x4C, 0x00, 0x04, 0x90])     # lea ecx,[eax+eax+4]            level*2 + 4
+_HPDIV_V01 = bytes.fromhex("89C141")                  # mov ecx,eax ; inc ecx          level + 1
+_HPDIV_V5 = bytes.fromhex("8D4802")                   # lea ecx,[eax+2]                level + 2
 
-#            VA          (v0, v1, v2, v3)                                 what
+# The rule as numbers (v5): what the cave computes, for --emulate and for the record.
+RANK_XP = (2, 6, 15)      # TUnit.GetRank 0x5578294C: a medal once XP >= level * each of these
+K_HP, K_MV = 2, 1         # per medal, the two imm8 at 0x5580BE27 and 0x5580BE12
+HP_DIV = lambda level: level + 2          # noqa: E731   HP: + XP div (tier + 2)
+MV_DIV = lambda level: level * 2 + 4      # noqa: E731   MV: + XP div (2 * (tier + 2))
+MV_ENTRY, HP_ENTRY = 0x5580BE00, 0x5580BE15   # called from TUnit.GetMovementPoints / GetHits
+
+#            VA          (v0, v1, v2, v3, v4, v5)                                 what
 SITES = [
-    (0x5580BE27, (b"\x00", b"\x01", b"\x02", b"\x02", b"\x02"), "HP: rank multiplier K"),
-    (0x5580BE12, (b"\x00", b"\x01", b"\x01", b"\x01", b"\x01"),
+    (0x5580BE27, (b"\x00", b"\x01", b"\x02", b"\x02", b"\x02", b"\x02"), "HP: rank multiplier K"),
+    (0x5580BE12, (b"\x00", b"\x01", b"\x01", b"\x01", b"\x01", b"\x01"),
      "MV: rank multiplier K (unchanged since v1)"),
-    (0x5580BE58, (_MVDIV_V0, _MVDIV_V1, _MVDIV_V1, _MVDIV_V1, _MVDIV_V1),
-     "MV: XP divisor level*2 -> level*2+2"),
-    (HP_TAIL, (TAIL_V01, TAIL_V01, TAIL_V2, TAIL_V2, TAIL_V2),
+    (0x5580BE58, (_MVDIV_V0, _MVDIV_V1, _MVDIV_V1, _MVDIV_V1, _MVDIV_V1, _MVDIV_V5),
+     "MV: XP divisor level*2 -> level*2+2 -> level*2+4"),
+    (HP_TAIL, (TAIL_V01, TAIL_V01, TAIL_V2, TAIL_V2, TAIL_V2, TAIL_V2),
      "HP: tail -> jmp cap cave (total cap %d)" % CAP),
-    (CAP_CAVE, (b"\x00" * CAVE_LEN, b"\x00" * CAVE_LEN, CAVE_V2, CAVE_V3, CAVE_V4),
+    (CAP_CAVE, (b"\x00" * CAVE_LEN, b"\x00" * CAVE_LEN, CAVE_V2, CAVE_V3, CAVE_V4, CAVE_V4),
      "cap cave (%d B, PIC; v3 zero-extends the quotient, v4 caps at %d)" % (CAVE_LEN, CAP)),
-    (0x55818010, (b"\x00" * 4, b"\x00" * 4, b"HPC2", b"HPC2", b"HPC2"),
+    (0x55818010, (b"\x00" * 4, b"\x00" * 4, b"HPC2", b"HPC2", b"HPC2", b"HPC2"),
      "gate marker for build_damhpdouble.py"),
+    (0x5580BE33, (_HPDIV_V01, _HPDIV_V01, _HPDIV_V01, _HPDIV_V01, _HPDIV_V01, _HPDIV_V5),
+     "HP: XP divisor level+1 -> level+2"),
 ]
-TARGET_V = 4
+TARGET_V = 5
+assert all(len(v) == TARGET_V + 1 for _va, v, _d in SITES), "every site needs a variant per version"
+assert bytes([K_HP]) in SITES[0][1][TARGET_V] and bytes([K_MV]) in SITES[1][1][TARGET_V], \
+    "K_HP / K_MV must be the bytes the target writes"
+
+
+def hp_from_xp(xp, level):
+    """The direct HP bonus from XP: XP div (tier + 2), whole numbers only."""
+    return xp // HP_DIV(level)
+
+
+def mv_from_xp(xp, level):
+    """The direct Movement bonus from XP: XP div (2 * (tier + 2)), whole numbers only."""
+    return xp // MV_DIV(level)
+
+
+def rank_of(xp, level):
+    """TUnit.GetRank: how many of 2 / 6 / 15 x level XP the unit has reached."""
+    return sum(1 for m in RANK_XP if xp >= level * m)
+
+
+def hp_total(base, xp, level):
+    """TUnit.GetHits on the target bytes: base + rank * K_HP + the XP term, capped."""
+    return min(base + rank_of(xp, level) * K_HP + hp_from_xp(xp, level), CAP)
+
+
+def mv_total(base, xp, level):
+    """The movement getter on the target bytes, as every consumer reads it (AL only)."""
+    return (base + rank_of(xp, level) * K_MV + mv_from_xp(xp, level)) & 0xFF
+
+
+def emulate(data):
+    """Both getters under unicorn, with the TARGET bytes laid over the module image, against the
+    formulas above: every unit level 1..4, XP 0..200 (SetExperience's cap), and a spread of base
+    HP and MV that reaches the cap. Nothing is stubbed -- GetRank, GetUnitLevel and
+    GetExperience are the module's own code, so GetUnitLevel's pointer-dirty EAX is real.
+    Returns a process exit code: 0 when every pair agrees."""
+    import struct
+    from unicorn import Uc, UC_ARCH_X86, UC_MODE_32
+    from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_ECX,
+                                   UC_X86_REG_EDX, UC_X86_REG_ESP)
+    img = bytearray(data)
+    for va, variants, _desc in SITES:                # what --apply will leave on disk
+        o = va_to_off(img, va)
+        img[o:o + len(variants[TARGET_V])] = variants[TARGET_V]
+    pe = struct.unpack_from("<I", img, 0x3C)[0]
+    nsec = struct.unpack_from("<H", img, pe + 6)[0]
+    optsz = struct.unpack_from("<H", img, pe + 20)[0]
+    base = struct.unpack_from("<I", img, pe + 0x34)[0]
+    mu = Uc(UC_ARCH_X86, UC_MODE_32)
+    IMG_END = 0x55900000
+    mu.mem_map(base, IMG_END - base)
+    for i in range(nsec):
+        o = pe + 24 + optsz + 40 * i
+        vsz, vaddr, rsz, raw = struct.unpack_from("<IIII", img, o + 8)
+        n = min(rsz, max(vsz, rsz), IMG_END - base - vaddr)
+        if n > 0:
+            mu.mem_write(base + vaddr, bytes(img[raw:raw + n]))
+    U, R, STK, MAGIC = 0x10000000, 0x10001000, 0x20000000, 0x30000000
+    for a, n in ((U, 0x4000), (STK, 0x10000), (MAGIC, 0x1000)):
+        mu.mem_map(a, n)
+    S_FIELD, S_XP = 0x40, 0x3C                     # TUnit: its resource, its XP
+    F_HP, F_MV, F_LVL = 0x2C, 0x2D, 0x2F           # resource: base HP, base MV, level
+    JUNK = 0x11111111
+
+    def run(entry, xp, level, hp, mv):
+        mu.mem_write(U + S_XP, bytes([xp]))
+        mu.mem_write(U + S_FIELD, struct.pack("<I", R))
+        mu.mem_write(R + F_HP, bytes([hp, mv, 0, level]))
+        sp = STK + 0x8000
+        mu.mem_write(sp, struct.pack("<I", MAGIC))
+        mu.reg_write(UC_X86_REG_EAX, U)
+        mu.reg_write(UC_X86_REG_EBX, JUNK)         # callee-saved: must come back
+        mu.reg_write(UC_X86_REG_ESP, sp)
+        mu.emu_start(entry, MAGIC, count=10000)
+        if mu.reg_read(UC_X86_REG_ESP) != sp + 4 or mu.reg_read(UC_X86_REG_EBX) != JUNK:
+            sys.exit("emulate: %08X (level %d, XP %d) left the stack or ebx unbalanced"
+                     % (entry, level, xp))
+        return mu.reg_read(UC_X86_REG_EAX)
+
+    print("--emulate: v%d bytes under unicorn vs the formula (HP: base + rank*%d + XP div "
+          "(level + 2), cap %d; MV: base + rank*%d + XP div (level*2 + 4), AL only)\n"
+          % (TARGET_V, K_HP, CAP, K_MV))
+    runs = 0
+    bad = []
+    for level in (1, 2, 3, 4):
+        for xp in range(0, 201):
+            for hp in (0, 6, 20, 40, 60, 100, 127):
+                runs += 1
+                got = run(HP_ENTRY, xp, level, hp, 0)
+                if got != hp_total(hp, xp, level):
+                    bad.append("HP level %d, XP %d, base %d: got %d, formula %d"
+                               % (level, xp, hp, got, hp_total(hp, xp, level)))
+            for mv in (0, 10, 24, 40, 60, 90, 120, 127):
+                runs += 1
+                got = run(MV_ENTRY, xp, level, 0, mv) & 0xFF
+                if got != mv_total(mv, xp, level):
+                    bad.append("MV level %d, XP %d, base %d: got %d, formula %d"
+                               % (level, xp, mv, got, mv_total(mv, xp, level)))
+    for line in bad[:6]:
+        print("   " + line)
+    print("   %d runs (levels 1..4 x XP 0..200 x base values), %s"
+          % (runs, "every HP and MV equals the formula -- OK" if not bad
+             else "%d MISMATCH(ES) -- FAIL" % len(bad)))
+    levels = (1, 2, 3, 4)
+    print("   by unit level: " + "   ".join("+1 HP per %d XP, +1 MV per %d XP" % (HP_DIV(l), MV_DIV(l))
+                                           for l in levels))
+    for xp in (6, 15, 30, 60, 200):
+        print("   XP %3d: HP +%s | MV +%s   (levels 1 / 2 / 3 / 4)"
+              % (xp, "/".join(str(hp_from_xp(xp, l)) for l in levels),
+                 "/".join(str(mv_from_xp(xp, l)) for l in levels)))
+    return 0 if not bad else 1
+
+
+def disassemble(data):
+    try:
+        from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+    except ImportError:
+        sys.exit("capstone is not installed -- cannot disassemble")
+    md = Cs(CS_ARCH_X86, CS_MODE_32)
+    for va, n, title in ((MV_ENTRY, 0x74, "the medal cave pair (movement getter at %08X, "
+                       "HP getter at %08X)" % (MV_ENTRY, HP_ENTRY)), (CAP_CAVE, CAVE_LEN, "the cap cave")):
+        o = va_to_off(data, va)
+        print("\n--- %s @%08X ---" % (title, va))
+        for ins in md.disasm(bytes(data[o:o + n]), va):
+            mark = ""                   # the site itself, or the instruction holding its imm8
+            for site, _variants, desc in SITES:
+                if ins.address <= site < ins.address + len(ins.bytes):
+                    mark = "   <- " + desc
+            print("   %08X  %-22s %s %s%s" % (ins.address, ins.bytes.hex(" ").upper(),
+                                               ins.mnemonic, ins.op_str, mark))
 
 
 def va_to_off(data, va):
@@ -173,9 +341,16 @@ def main():
     if not os.path.exists(DLL):
         sys.exit("not found: %s" % DLL)
     data = bytearray(open(DLL, "rb").read())
+    read_as = bytes(data)        # what this run read: the write is refused if the file moves meanwhile
 
-    print("build_medal_hpmv -- medal HP/MV + unit computed-HP cap %d (target v%d)\n"
-          % (CAP, TARGET_V))
+    if "--dis" in sys.argv:
+        disassemble(data)
+        return
+    if "--emulate" in sys.argv:
+        sys.exit(emulate(data))
+
+    print("build_medal_hpmv -- medal HP/MV (HP: + XP div (level + 2), MV: + XP div (level*2 + 4)) "
+          "+ unit computed-HP cap %d (target v%d)\n" % (CAP, TARGET_V))
     per_site, common = [], set(range(TARGET_V + 1))
     for va, variants, desc in SITES:
         vs, cur = site_versions(data, va, variants)
@@ -199,7 +374,9 @@ def main():
         print("nothing to do -- already v%d." % want)
         return
 
-    if not undo and not os.path.exists(BACKUP_V2):
+    # Only a file that is genuinely PRE-v2 is worth that name. A re-tune from v2 or later
+    # minted it too until 2026-12-17 (the v4 -> v5 run did, and the file was removed again).
+    if not undo and ver < 2 and not os.path.exists(BACKUP_V2):
         os.makedirs(BACKUP_DIR, exist_ok=True)
         shutil.copy2(DLL, BACKUP_V2)
         print("backup: %s" % os.path.basename(BACKUP_V2))
@@ -207,8 +384,7 @@ def main():
         o = va_to_off(data, va)
         assert bytes(data[o:o + len(variants[ver])]) == variants[ver], "verify failed at %08X" % va
         data[o:o + len(variants[want])] = variants[want]
-    with open(DLL, "wb") as f:
-        f.write(data)
+    write_atomic(DLL, data, expect=read_as)
     print("\n%s -- now v%d." % ("UNDONE" if undo else "APPLIED", want))
     if want == TARGET_V:
         print("The 'HPC2' gate is stamped: build_damhpdouble.py stage 4 is now unblocked.")

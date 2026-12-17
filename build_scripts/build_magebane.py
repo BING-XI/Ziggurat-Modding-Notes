@@ -125,6 +125,7 @@ import struct
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import combatunitguard as cug
 import argparse
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -587,7 +588,7 @@ def main():
         data[off(CAVE_VA):off(CAVE_VA) + CAVE_LIMIT] = b"\x00" * CAVE_LIMIT
         # ⚠ SHARED: build_assassin.py calls the same guard. Only drop it when nothing else does.
         cug.undo_if_unused(g_rd, g_wr, exclude=OURS)
-        open(DLL, "wb").write(data)
+        write_atomic(DLL, data)
         print("UNDO: restored %d hook(s), zeroed the cave. No backup touched." % n)
         return
 
@@ -642,7 +643,7 @@ def main():
     for va, o_b, n_b, lbl in edits:
         data[off(va):off(va) + 5] = n_b
     try:
-        open(DLL, "wb").write(data)
+        write_atomic(DLL, data)
     except PermissionError:
         sys.exit("ERROR: %s is locked. Close the AoW binaries and retry." % os.path.basename(DLL))
 

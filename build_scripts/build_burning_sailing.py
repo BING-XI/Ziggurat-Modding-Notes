@@ -161,6 +161,7 @@ import struct
 import shutil
 import argparse
 import subprocess
+from aowepack_patch import write_atomic
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
@@ -669,8 +670,7 @@ def write_target(d):
     kill_aow()
     for attempt in range(3):
         try:
-            with open(TARGET, "r+b") as f:
-                f.write(bytes(d))
+            write_atomic(TARGET, bytes(d))
             return
         except PermissionError:
             if attempt == 2:

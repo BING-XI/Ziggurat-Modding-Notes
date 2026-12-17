@@ -62,6 +62,7 @@ import sys
 
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32, x86
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -393,11 +394,11 @@ def state(d):
 
 
 def write_runs(runs):
-    hdr = open(TARGET, "rb").read(0x1000)
-    with open(TARGET, "r+b") as f:
-        for va, blob in runs:
-            f.seek(va2off(hdr, va))
-            f.write(blob)
+    d = bytearray(open(TARGET, "rb").read())
+    for va, blob in runs:
+        o = va2off(d, va)
+        d[o:o + len(blob)] = blob
+    write_atomic(TARGET, d)
 
 
 def main():

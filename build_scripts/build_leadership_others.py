@@ -163,6 +163,7 @@ Idempotent, verify-before-write, free-space asserted, dry-run by default / --app
 import os, shutil, struct, sys
 from keystone import Ks, KS_ARCH_X86, KS_MODE_32
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Ziggurat/Modding Resources/build_scripts/)
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
@@ -543,7 +544,7 @@ def main():
             o = va2off(secs, va); data[o:o + len(body)] = b"\x00" * len(body)
             print(f"[u ] zero {va:08X} {desc}")
         try:
-            open(TARGET, "wb").write(data)
+            write_atomic(TARGET, data)
         except PermissionError:
             print("[x] LOCKED -- close every AoW binary"); return 1
         print("[done] undone (surgical; no backup touched)"); return 0
@@ -573,7 +574,7 @@ def main():
     for va, old, new, desc in PATCHES:
         o = va2off(secs, va); data[o:o + len(new)] = new; print(f"[w ] {desc}")
     try:
-        open(TARGET, "wb").write(data)
+        write_atomic(TARGET, data)
     except PermissionError:
         print("[x] LOCKED -- close every AoW binary (AoWz.exe/AoWzEd.exe)"); return 1
     print("[done] applied, UNTESTED -- run the in-game checklist in this docstring.")

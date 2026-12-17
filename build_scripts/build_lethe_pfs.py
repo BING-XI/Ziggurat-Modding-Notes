@@ -42,8 +42,11 @@ MANA, UPKEEP, RESEARCH, SPHERE, TIER, FAMILY = 12, 0, 80, 7, 1, 1
 WATER = 6
 TAG_UPKEEP = 0x0E
 SPELL_DESC = "Puts units to sleep in an area. Damage will wake them."
-ASLEEP_DESC = ("Asleep: the unit cannot act or retaliate and its Defense is 4 lower. It wakes after "
-               "four of its own turns, or as soon as it takes damage.")
+# 2026-11-21: no numbers -- the card's generated line shows them (build_abilcard_lines.py).
+# 2026-12-17: no "Asleep: " at the start -- the card's header prints the name
+# (build_card_texts_2026_12_17.py wrote the live text; this constant carries the same).
+ASLEEP_DESC = ("The unit cannot act or retaliate and its Defense is lower. It wakes after four of "
+               "its own turns, or as soon as it takes damage.")
 
 
 def build_spell_body(donor):

@@ -85,6 +85,7 @@ sys.dont_write_bytecode = True
 import capstone      # noqa: E402
 import keystone      # noqa: E402
 import zigexe        # noqa: E402
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -638,20 +639,17 @@ def main():
             print("  nothing to undo")
             return
         kill_game()
-        with open(path, "r+b") as fh:            # re-verify under the write handle
-            fh.seek(pe.off(HOOK))
-            if fh.read(5) != hook_bytes():
-                raise SystemExit("ABORT: hook A changed since the read")
-            fh.seek(pe.off(HOOK_B))
-            nb = fh.read(8)
-            if nb != VANILLA_HOOK_B and not ours_b(nb):
-                raise SystemExit("ABORT: hook B changed since the read")
-            fh.seek(pe.off(HOOK))
-            fh.write(VANILLA_HOOK)
-            fh.seek(pe.off(HOOK_B))
-            fh.write(VANILLA_HOOK_B)
-            fh.seek(pe.off(CAVE))
-            fh.write(b"\0" * ZONE)
+        fresh = open(path, "rb").read()          # re-verify from a fresh read
+        if fresh[pe.off(HOOK):pe.off(HOOK) + 5] != hook_bytes():
+            raise SystemExit("ABORT: hook A changed since the read")
+        nb = fresh[pe.off(HOOK_B):pe.off(HOOK_B) + 8]
+        if nb != VANILLA_HOOK_B and not ours_b(nb):
+            raise SystemExit("ABORT: hook B changed since the read")
+        buf = bytearray(fresh)
+        buf[pe.off(HOOK):pe.off(HOOK) + len(VANILLA_HOOK)] = VANILLA_HOOK
+        buf[pe.off(HOOK_B):pe.off(HOOK_B) + len(VANILLA_HOOK_B)] = VANILLA_HOOK_B
+        buf[pe.off(CAVE):pe.off(CAVE) + ZONE] = b"\0" * ZONE
+        write_atomic(path, buf, expect=fresh)
         print("  UNDONE (both hooks restored, reservation zeroed, no backup touched)")
         return
 
@@ -679,21 +677,19 @@ def main():
                 print(f"  backup -> backups\\{os.path.basename(bak)}")
     else:
         print("  re-tune: rewriting the cave in place, no backup")
-    with open(path, "r+b") as fh:                # re-verify under the write handle
-        fh.seek(pe.off(HOOK))
-        now_hook = fh.read(5)
-        fh.seek(pe.off(HOOK_B))
-        now_b = fh.read(8)
-        fh.seek(pe.off(CAVE))
-        now_zone = fh.read(ZONE)
-        if state_of(now_hook, now_b, now_zone, zone, b_va) != st:
-            raise SystemExit("ABORT: file changed since the read")
-        fh.seek(pe.off(CAVE))
-        fh.write(zone)
-        fh.seek(pe.off(HOOK))
-        fh.write(hook_bytes())
-        fh.seek(pe.off(HOOK_B))
-        fh.write(hook_b_bytes(b_va))
+    fresh = open(path, "rb").read()              # re-verify from a fresh read
+    now_hook = fresh[pe.off(HOOK):pe.off(HOOK) + 5]
+    now_b = fresh[pe.off(HOOK_B):pe.off(HOOK_B) + 8]
+    now_zone = fresh[pe.off(CAVE):pe.off(CAVE) + ZONE]
+    if state_of(now_hook, now_b, now_zone, zone, b_va) != st:
+        raise SystemExit("ABORT: file changed since the read")
+    hb = hook_bytes()
+    bb = hook_b_bytes(b_va)
+    buf = bytearray(fresh)
+    buf[pe.off(CAVE):pe.off(CAVE) + len(zone)] = zone
+    buf[pe.off(HOOK):pe.off(HOOK) + len(hb)] = hb
+    buf[pe.off(HOOK_B):pe.off(HOOK_B) + len(bb)] = bb
+    write_atomic(path, buf, expect=fresh)
     print("  APPLIED")
 
 

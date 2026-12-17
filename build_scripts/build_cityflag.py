@@ -97,6 +97,8 @@ import shutil
 import struct
 import argparse
 
+from aowepack_patch import write_atomic
+
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 BACKUP_DIR = os.path.join(GAME, "backups")   # rule 2026-09-03: snapshots live here, never the game root
@@ -194,7 +196,7 @@ def main():
                 print("  restored 0x%08X -> %s   (%s)" % (site_va, orig.hex(), label))
         data[off(CAVE_VA):off(CAVE_VA) + CAVE_LIMIT] = b"\x00" * CAVE_LIMIT
         try:
-            open(DLL, "wb").write(data)
+            write_atomic(DLL, data)
         except PermissionError:
             sys.exit("ERROR: %s is locked. Close the AoW binaries and retry."
                      % os.path.basename(DLL))
@@ -254,7 +256,7 @@ def main():
         data[off(site_va):off(site_va) + 5] = want[site_va]
     data[off(CAVE_VA):off(CAVE_VA) + CAVE_LIMIT] = payload
     try:
-        open(DLL, "wb").write(data)
+        write_atomic(DLL, data)
     except PermissionError:
         sys.exit("ERROR: %s is locked. Close the AoW binaries and retry." % os.path.basename(DLL))
 

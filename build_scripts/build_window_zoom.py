@@ -68,7 +68,7 @@ USAGE  python build_window_zoom.py [--dis] | --apply | --undo   (surgical; kills
 import os, sys, struct
 sys.dont_write_bytecode = True
 import aowepack_patch as P
-from aowepack_patch import asm, kill_aow, show, jmp_to
+from aowepack_patch import asm, kill_aow, show, jmp_to, write_atomic
 import exe_patch as X
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -504,23 +504,25 @@ def main():
         return
     kill_aow()
     if apply_ and st == "VANILLA":
-        with open(DLL, "r+b") as f:
-            f.seek(code_hdr(dd) + 8)
-            f.write(struct.pack("<I", VSIZE_NEW))
-            f.seek(P.va2off(dd, ZONE[0]))
-            f.write(img)
-            for va, _van, new in dhooks:
-                f.seek(P.va2off(dd, va))
-                f.write(new)
+        nd = bytearray(dd)
+        o = code_hdr(dd) + 8
+        nd[o:o + 4] = struct.pack("<I", VSIZE_NEW)
+        o = P.va2off(dd, ZONE[0])
+        nd[o:o + len(img)] = img
+        for va, _van, new in dhooks:
+            o = P.va2off(dd, va)
+            nd[o:o + len(new)] = new
+        write_atomic(DLL, nd, expect=dd)
     elif undo and st == "INSTALLED":
-        with open(DLL, "r+b") as f:
-            for va, van, _new in dhooks:
-                f.seek(P.va2off(dd, va))
-                f.write(van)
-            f.seek(P.va2off(dd, ZONE[0]))
-            f.write(bytes(ZONE[1] - ZONE[0]))
-            f.seek(code_hdr(dd) + 8)
-            f.write(struct.pack("<I", VSIZE_VAN))
+        nd = bytearray(dd)
+        for va, van, _new in dhooks:
+            o = P.va2off(dd, va)
+            nd[o:o + len(van)] = van
+        o = P.va2off(dd, ZONE[0])
+        nd[o:o + (ZONE[1] - ZONE[0])] = bytes(ZONE[1] - ZONE[0])
+        o = code_hdr(dd) + 8
+        nd[o:o + 4] = struct.pack("<I", VSIZE_VAN)
+        write_atomic(DLL, nd, expect=dd)
     X.run("build_window_zoom (AoWz.exe half)", ehooks, ecaves, EXE_SLOT, argv=argv)
     back = bytearray(open(DLL, "rb").read())
     want = "INSTALLED" if apply_ else "VANILLA"

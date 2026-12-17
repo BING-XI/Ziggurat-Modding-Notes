@@ -17,7 +17,11 @@ Usage:
     python ghidra_annots.py --apply         # write the comments into Ghidra
     python ghidra_annots.py --undo          # remove only the comments this script wrote
 
-Requires the Ghidra MCP plugin serving on 127.0.0.1:8089 with the vanilla program open.
+Requires the GhidraMCP API on 127.0.0.1:8089 with the vanilla program open: on Linux,
+`ghidra_shim.py` (12-re-toolchain.md §1a).  --apply and --undo also clear marker comments at
+addresses that are no longer a site (needs the shim's `list_comments`): a site's start moves
+when nearby patches merge or a script is undone, and the old comment would go on quoting bytes
+the DLL no longer has.
 """
 import os
 import sys
@@ -27,6 +31,7 @@ import struct
 import argparse
 import urllib.request
 import urllib.error
+import urllib.parse
 
 try:
     from capstone import Cs, CS_ARCH_X86, CS_MODE_32
@@ -326,6 +331,24 @@ def push(sites, clear=False):
     return done
 
 
+def sweep_stale(sites, clear_all=False):
+    """Clear marker comments not at a current site (all of them with clear_all)."""
+    url = f"{SERVER}/list_comments?contains={urllib.parse.quote(MARKER)}"
+    try:
+        with urllib.request.urlopen(url, timeout=120) as r:
+            rows = json.loads(r.read().decode("utf8"))
+    except urllib.error.HTTPError:
+        print("  server has no list_comments (not ghidra_shim.py) -- stale comments NOT swept")
+        return 0
+    keep = set() if clear_all else {s["va"] for s in sites}
+    stale = sorted({int(row["address"], 16) for row in rows} - keep)
+    for i in range(0, len(stale), 50):
+        blank = [{"address": f"{va:08X}", "comment": ""} for va in stale[i:i + 50]]
+        request("batch_set_comments", {"decompiler_comments": blank,
+                                       "disassembly_comments": blank})
+    return len(stale)
+
+
 # ---------------------------------------------------------------- main
 
 def main():
@@ -375,10 +398,12 @@ def main():
     if args.undo:
         print(f"clearing {len(sites)} comments...")
         print(f"cleared {push(sites, clear=True)}")
+        print(f"cleared {sweep_stale(sites, clear_all=True)} more not at a current site")
     else:
         print(f"writing {len(sites)} comments...")
         print(f"wrote {push(sites)}")
-        print("Remember to save the program in Ghidra (File > Save).")
+        print(f"cleared {sweep_stale(sites)} stale comments not at a current site")
+        print("In the Ghidra GUI, save the program (File > Save); ghidra_shim.py saves by itself.")
 
 
 if __name__ == "__main__":

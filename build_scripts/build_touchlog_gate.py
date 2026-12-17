@@ -41,6 +41,8 @@ from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
 import zigexe
 
+from aowepack_patch import write_atomic
+
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
@@ -150,7 +152,7 @@ def main():
         assert bytes(data[o:o + len(stock)]) == cur, "verify-before-write failed at %#x" % va
         data[o:o + len(stock)] = stock
         print("  [w ] %08X %s" % (va, desc))
-    open(DLL, "wb").write(bytes(data))
+    write_atomic(DLL, bytes(data))
     chk = open(DLL, "rb").read()
     for va, o, cur, stock, desc in plan:
         assert chk[o:o + len(stock)] == stock, "readback mismatch at %#x" % va

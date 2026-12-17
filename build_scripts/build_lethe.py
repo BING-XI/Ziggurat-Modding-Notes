@@ -35,7 +35,7 @@ ASLEEP (0x50)  a TStunnedAbility instance (as Petrified is) registered at 0x557B
   W   0x55726CB3  TCombatObject.ExecuteDamage after the HP are set (6 B: `test ebp,ebp / je / mov
       eax,esi`, EBP = the damage dealt) -> cave_wake: damage above 0 removes Asleep (owner +0xB8 ->
       +0x4C self-only test -> +0x98 RemoveAbility), then the displaced bytes.  One body serves both
-      combat systems.  build_panic_cleardamage.py hooks the same function's entry; independent.
+      combat systems.
   R   0x557E740F  TRemedy.ExecuteSpell's removal of Stunned (`call [ecx+0x98]`, 6 B; EBX = the unit)
       -> call cave_remedy + nop: Stunned, then Asleep.  build_stonegaze.py's Petrified hook is the
       last removal (0x557E741E); independent.
@@ -60,6 +60,7 @@ sys.dont_write_bytecode = True
 import aowepack_patch as P
 from aowepack_patch import asm, run
 from piccave import pic, ansistr
+import thaum_chain as TC          # build_thaumaturgy.py calls in from cave_ca
 
 SPELL_ID, SPELL_NAME = 86, "Curse of Lethe"
 ASLEEP, ASLEEP_NAME = 0x50, "Asleep"
@@ -664,7 +665,8 @@ def main():
         sys.exit("ABORT: jumps into a hook's interior: " + ", ".join("%08X->%08X" % x for x in bad))
     print("  interior sweep: no branch lands inside a displaced range")
     print("  layout: " + ", ".join("%s %08X" % (n, v) for n, v in A.items()))
-    run("build_lethe -- Curse of Lethe + Asleep (AoWEPACK)", hooks, blobs, SLOT, [])
+    run("build_lethe -- Curse of Lethe + Asleep (AoWEPACK)", hooks,
+        TC.accept(blobs, "build_lethe.py"), SLOT, [])
 
 
 if __name__ == "__main__":

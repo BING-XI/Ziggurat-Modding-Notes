@@ -62,6 +62,7 @@ Usage:
   python build_editor_toolbar.py --no-maximize  # skip WindowState change
 """
 import argparse, os, shutil, struct, sys
+from aowepack_patch import write_atomic
 
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
@@ -426,7 +427,7 @@ def main():
     struct.pack_into("<II", d, entry_off, newva, len(out))
 
     try:
-        open(path, "wb").write(d)
+        write_atomic(path, d)
     except PermissionError:
         print(f"[{EXE}] LOCKED - close the editor and retry")
         sys.exit(1)

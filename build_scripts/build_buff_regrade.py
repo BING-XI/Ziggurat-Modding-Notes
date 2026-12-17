@@ -24,6 +24,10 @@ DEF/RES and High Prayer's DEF are thereby EXEMPT from the re-grade -- they sit b
 doubled value, so `live == new` for those rows and `--undo` is a no-op there. High Prayer RES alone
 ends one above its doubling (vanilla +1, doubled +2, now +4). Nature's Blessing was left at +1/+3:
 it has a distinct display name, so nothing forces it to track the pair.
+
+RE-TUNE 2026-11-05 (user): Charge DAM +5 -> +8, both strike tables. Its card text (`Ability.pfs`
+record 121 tag 5) is `build_pfs_typos.py`'s; its hero level-up price (record 121 tag 6, 4 -> 6) is
+`build_levelup_costs.py`'s.
 ⚠ The card text is a separate owner: `build_pfs_typos.py`, `Ability.pfs` records 168 (Blessed) and
 110 (High Prayer). Move both or the numbers on screen contradict the ones in combat.
 
@@ -63,6 +67,7 @@ import os, sys, io, json, struct, shutil, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from build_statdouble import kill_aow  # noqa: E402
+from aowepack_patch import write_atomic
 
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(os.path.join(HERE, "..", ".."))
 BACKUP_DIR = os.path.join(GAME, "backups")   # rule 2026-09-03: snapshots live here, never the game root
@@ -124,8 +129,9 @@ ROWS = [
  ("combatboost", "Monster Slaying DAM (StrikeDV)",            0x5576658D, ADDESP,   6, 5),
  ("combatboost", "Monster Slaying ATK (CalculateUnitStrikes)",0x5576792A, ADDEBX,   6, 5),
  ("combatboost", "Monster Slaying DAM (CalculateUnitStrikes)",0x5576792D, ADDEBX4,  6, 5),
- ("combatboost", "Charge DAM (CalculateUnitStrikes)",         0x55767872, ADDEBX4,  6, 5),
- ("combatboost", "Charge DAM (CalculateStrikes)",             0x55767BCA, ADDEBX4,  6, 5),
+ # Charge raised +5 -> +8 (user, 2026-11-05); the 7th element is the superseded +5 grade.
+ ("combatboost", "Charge DAM (CalculateUnitStrikes)",         0x55767872, ADDEBX4,  6, 8,  5),
+ ("combatboost", "Charge DAM (CalculateStrikes)",             0x55767BCA, ADDEBX4,  6, 8,  5),
  # Holy/Unholy Champion melee -> +5/+5 (user, 2026-08-24), matching Monster Slaying and Assassin.
  # SIX immediates each: the bonus is applied in THREE strike builders (StrikeDV, and both
  # TMeleeRound tables), ATK and DAM in each. Enumerated by decoding all three functions and
@@ -293,7 +299,7 @@ def main():
         tgt = new if want_new else live
         if d[io_] != (tgt & 0xFF):
             d[io_] = tgt & 0xFF; n += 1
-    open(TARGET, "wb").write(bytes(d))
+    write_atomic(TARGET, bytes(d))
     sync_parents(rows, want_new)
     print("\n%s -- %d immediates written." % ("APPLIED" if want_new else "UNDONE", n))
 

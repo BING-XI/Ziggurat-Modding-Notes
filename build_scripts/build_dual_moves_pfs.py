@@ -6,7 +6,8 @@ are (owner, 2026-10-29: "They're just being reassigned"):
     Ooze            (spell 124, record 134)  Water tier 1 -> Earth/Water tier 1
     Disease Cloud   (spell 104, record 114)  Death tier 2 -> Death/Air tier 2
     Pestilence      (spell 9, record 19)     Death tier 3 -> Death/Air tier 3
-Dual-sphere groundwork: build_dual_sphere.py (their TABLE rows and MOVED rows).  Icons 175-178:
+    Healing Water   (spell 55, record 65)    Water tier 3 -> Life/Water tier 3   (owner, 2026-11-03)
+Dual-sphere groundwork: build_dual_sphere.py (their TABLE rows and MOVED rows).  Icons 175-178 and 180:
 build_dual_spell_icons.py.  Entangle's move (build_entangle_dual_pfs.py) is the template.
 
     python build_scripts/build_dual_moves_pfs.py            dry run + state
@@ -39,11 +40,17 @@ from aowepack_patch import kill_aow                          # noqa: E402
 
 DUAL = 7
 # record: (name, description start, (sphere, tier, research, icon) vanilla, the same as dual)
+# 83's start stops inside "vigo(u)r": build_british_spelling.py respells the word (2026-12-17), and the
+# full start made every run of this script abort on the British text.  114 has both spellings of
+# its first word: build_card_texts_2026_12_17.py wrote "Envelops" (2026-12-17), and its --undo
+# puts "Envelopes" back (bytes.startswith takes a tuple).
 MOVES = {
-    83: ("Healing Showers", b"Restores the vigor in both units and lands", (6, 1, 40, 106), (DUAL, 1, 80, 175)),
+    83: ("Healing Showers", b"Restores the vigo", (6, 1, 40, 106), (DUAL, 1, 80, 175)),
     134: ("Ooze", b"Turns a battlefield area to sticky mud", (6, 1, 20, 108), (DUAL, 1, 80, 176)),
-    114: ("Disease Cloud", b"Envelopes the target area in a deadly cloud", (2, 2, 80, 32), (DUAL, 2, 160, 177)),
+    114: ("Disease Cloud", (b"Envelops the target area in a deadly cloud",
+                            b"Envelopes the target area in a deadly cloud"), (2, 2, 80, 32), (DUAL, 2, 160, 177)),
     19: ("Pestilence", b"Spews forth a cloud of pestilence", (2, 3, 160, 22), (DUAL, 3, 240, 178)),
+    65: ("Healing Water", b"Restores all lost hit points to a unit", (6, 3, 160, 100), (DUAL, 3, 240, 180)),
 }
 
 

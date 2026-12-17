@@ -140,6 +140,8 @@ import struct
 import subprocess
 import sys
 
+from aowepack_patch import write_atomic
+
 # game dir = two levels up from this script (<game>/Modding Resources/<subdir>/);
 # override with the AOW_GAME_DIR environment variable.
 GAME = os.environ.get("AOW_GAME_DIR") or os.path.abspath(
@@ -492,8 +494,7 @@ def do_apply(d, caves, hooks):
         d[off(site):off(site) + len(patch)] = patch
     struct.pack_into("<I", d, off(VMT_TC_SLOT), C_WRAPTC)
 
-    with open(DLL, "wb") as f:
-        f.write(d)
+    write_atomic(DLL, d)
     print("APPLIED: %d caves, %d hooks, 1 vmt slot." % (len(caves), len(hooks)))
 
 
@@ -520,8 +521,7 @@ def do_undo(d, caves, hooks):
     struct.pack_into("<I", d, off(VMT_TC_SLOT), TC_ORIG)
     for va, blob in caves.items():
         d[off(va):off(va) + len(blob)] = bytes(len(blob))
-    with open(DLL, "wb") as f:
-        f.write(d)
+    write_atomic(DLL, d)
     print("UNDONE: hooks restored, vmt slot restored, caves zeroed. No backup touched.")
 
 

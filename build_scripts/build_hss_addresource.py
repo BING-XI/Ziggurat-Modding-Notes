@@ -59,6 +59,11 @@ USAGE
   build_hss_addresource.py --apply  -- write
   build_hss_addresource.py --undo   -- remove exactly the records this script added
 Close every AoW binary first -- the editor locks Release.hss.
+
+FORWARD HAZARD
+  build_roads_underground.py (2026-11-21) lets Construct's Build Roads lay a road on Dirt.  The
+  in-game road builder finds the road resource by terrain and raises "Build Road Failure" when there
+  is none, so undo build_roads_underground.py before undoing this script.
 """
 import argparse, os, shutil, struct, sys
 

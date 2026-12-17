@@ -86,16 +86,21 @@ THE FALL (owner 2026-10-26: as on dispel)  ValidateTerrain may kill units, which
       id, FindUnit, then (as Remove does) its army's hex terrain and TArmy.ValidateTerrain, which
       checks the transporter, drowns / burns / crushes what cannot stand there and validates the
       army (re-entering here with the entry already cleared).  Every map damage source validates
-      its army after its loop; TArmyHS.MoveTo validates too, so a battle's absorbs are drained by
-      the first validation after the battle.
+      its army after its loop; TArmyHS.MoveTo validates too (after the army is placed on its new
+      hex), so a battle's absorbs are drained by the first validation after the battle.
+      HOLD (2026-12-07): cave_val calls cave_hold, which leaves the queue alone while a battle
+      exists ([map+0x120] != 0) and otherwise jumps to the drain.  DestroyCombat validates before
+      a winner moves in -- build_flight_fall.py's re-check of the attacker, enchantment removals in
+      Finalize -- and the drain then read the hex the unit fought from.  <git-name>'s Queen Tulthera
+      won from a water hex with Mistform spent and drowned there instead of on the shipyard she
+      took.  cave_hold sits last in the slot so no earlier cave moved.
 BSS  LAST 0x558FAD24 (4 B), DEFER 0x558FAD28 (1 B), QUEUE 0x558FAD2C..0x558FAD3F (5 unit ids;
   when full the first is overwritten), in the clear gap.
 
 RNG: none (no draw added; every gate is replicated state).
 Slot 0x558BE400-0x558BEBFF, exclusive.  PIC.  Surgical --undo.  The registrations run at package
 init: proved only by launching the exe.
-Couplings: build_panic_cleardamage.py's damage roll (same function's entry) skips a unit holding
-0x54, so an absorbed blow gives no recovery roll; build_staticshield.py reads 0x55 through +0xA8.
+Couplings: build_staticshield.py reads 0x55 through +0xA8.
 
     python build_scripts/build_airwater_ench.py            dry run + state
     python build_scripts/build_airwater_ench.py --apply
@@ -608,10 +613,32 @@ def c_drain(va):
     return pic(src, va, "ebx", {"QUEUE": BSS_QUEUE, "MAP": VAR_AOWHSMAP})
 
 
+def c_hold(va):
+    """The queue is drained only once no battle exists ([map+0x120] = 0): DestroyCombat's own
+    validations (the attacker's re-check after a manual battle, enchantment removals in Finalize)
+    see units still on the hex they fought from, before a winner moves in (2026-12-07)."""
+    src = f"""
+        push ebx
+        {{ANC}}
+        mov  eax, dword ptr [ebx + {{MAP}}]
+        test eax, eax
+        je   h_go
+        cmp  dword ptr [eax + 0x120], 0
+        jne  h_skip
+    h_go:
+        pop  ebx
+        jmp  {A['drain']:#x}
+    h_skip:
+        pop  ebx
+        ret
+    """
+    return pic(src, va, "ebx", {"MAP": VAR_AOWHSMAP})
+
+
 def c_val(va):
     return asm(f"""
         push eax
-        call {A['drain']:#x}
+        call {A['hold']:#x}
         pop  eax
         push ebx
         push esi
@@ -730,6 +757,7 @@ BUILDERS = [
     ("q", c_q), ("raw", c_raw), ("owner", c_owner), ("end", c_end), ("d", c_d), ("fx", c_fx), ("s", c_s),
     ("m", c_m), ("vt", c_vt), ("check", c_check), ("drain", c_drain), ("val", c_val),
     ("reg_ab", c_reg_ab), ("reg_spell", c_reg_spell),
+    ("hold", c_hold),           # appended last (2026-12-07) so no earlier cave moves
 ]
 
 
